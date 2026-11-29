@@ -3,7 +3,6 @@
 // slower.
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -38,7 +37,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("studio.tride:tridekit-compose:0.20.0")
+    implementation("ws.tride:tridekit-compose:0.21.0")
     implementation(platform("androidx.compose:compose-bom:2025.06.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

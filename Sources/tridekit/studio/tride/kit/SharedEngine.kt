@@ -18,11 +18,12 @@
  *   - `SharedEngine.destroyUnused()` — every engine without views destroyed (a background memory trim, `MemoryTrim`);
  *     the next view makes a new one.
  *   - Checks: `retiredRenderers`, `renderers` (made and not destroyed, retired ones included), `swapChains`,
- *     `isDestroyed`.
+ *     `isDestroyed`, `builder` (how an engine is built).
  *
  * Non-obvious constraints:
  *   - The engine lives on the thread that made it (Filament: `FEngine::shutdown` asserts it; the engine is not
- *     thread safe) — the main thread, where every Filament call of the kit runs; another thread is refused.
+ *     thread safe) — the main thread, where every Filament call of the kit runs; another thread is refused, at
+ *     `acquire` too, before an engine is made. The fallback of a backend holds after a memory trim.
  *   - With no views the engine stays, with its provider and built-ins, until a background memory trim; scene
  *     packages and maps do not pile up — each goes with its last user.
  *   - Destroying it: the queue is waited for (the app is in the background), what waited behind it runs, then
@@ -36,8 +37,6 @@
  */
 package studio.tride.kit
 
-import android.os.Handler
-import android.os.Looper
 import com.google.android.filament.Engine
 import com.google.android.filament.Fence
 import com.google.android.filament.Filament
@@ -168,7 +167,7 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
     private val queues = ArrayList<FrameQueue>()
     private val retired = ArrayList<Renderer>()
     private var behindQueue: Fence? = null
-    private val sweeper = Handler(Looper.getMainLooper())
+    private val sweeper = mainQueue
     private val sweep = Runnable { sweepRetired() }
     /** What waits behind the queue ([afterQueue]): run at once if the engine goes first. */
     private class Behind(val fence: Fence, val action: () -> Unit, var poll: Runnable? = null)
@@ -305,6 +304,7 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
         /** Driver ticks after a destroy: Vulkan collects every third, and a destroyed object waits a few collections. */
         private const val GC_TICKS = 12
         private val initialised = lazy {
+            loadHostNatives()
             Filament.init()
             Gltfio.init()
             Utils.init()
@@ -318,9 +318,12 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
         /** The process's engine on [preferred] (or its OpenGL fallback), one view more on it. */
         @Synchronized
         fun acquire(preferred: Engine.Backend): SharedEngine {
+            // Before anything is made: an engine made on another thread would refuse every main-thread view after it.
+            check(isMainThread()) { "a scene view is made on the main thread, where the Filament engine lives" }
             check(initialised.value)
             val known = resolved[preferred]?.let { engines[it] }
-            val shared = known ?: create(preferred).also {
+            // A backend that fell back once is not tried again after a memory trim destroyed its engine.
+            val shared = known ?: create(resolved[preferred] ?: preferred).also {
                 engines[it.backend] = it
                 resolved[preferred] = it.backend
             }
@@ -340,6 +343,9 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
             return gone.size
         }
 
+        /** How an engine is built (checks replace it to make a backend fail). */
+        internal var builder: (Engine.Backend) -> Engine = ::build
+
         private fun build(backend: Engine.Backend): Engine =
             Engine.Builder().backend(backend)
                 // Up to five suns light the scene, the brightest casts the shadow (Filament's rule).
@@ -352,18 +358,19 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
             var created: Engine? = null
             var used = preferred
             try {
-                created = build(preferred)
+                created = builder(preferred)
             } catch (e: Throwable) {
                 TrideLog.warning(TAG) { "Engine($preferred) failed: ${e.message}" }
             }
-            if (created == null && preferred != Engine.Backend.OPENGL) {
-                TrideLog.warning(TAG) { "Engine($preferred) unavailable — falling back to OPENGL" }
-                used = Engine.Backend.OPENGL
+            val fallback = fallbackBackend
+            if (created == null && fallback != null && preferred != fallback) {
+                TrideLog.warning(TAG) { "Engine($preferred) unavailable — falling back to $fallback" }
+                used = fallback
                 engines[used]?.let { return it }
-                created = build(used)
+                created = builder(used)
             }
             val engine = created ?: error("Filament Engine could not be created on any backend")
-            TrideLog.info(TAG) { "Filament ${BuildConfig.FILAMENT_VERSION} engine on ${engine.backend}, shared by the process's views" }
+            TrideLog.info(TAG) { "Filament $filamentVersion engine on ${engine.backend}, shared by the process's views" }
             return SharedEngine(engine, used)
         }
 

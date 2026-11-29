@@ -5,7 +5,8 @@
  *
  * Public API (internal):
  *   - `SurfaceTarget(shared)`; `renderer`, `swapChain` (`null` while given back); `holdsGpu`.
- *   - `attach(surface, flags)` — the swap chain on [surface], made anew (a new window, or the same one resized), and
+ *   - `attach(surface, flags)` / `attachHeadless(width, height, flags)` — the swap chain on [surface] (or without a
+ *     window, desktop), made anew (a new window, or the same one resized), and
  *     a Renderer when the view gave its own back (the first one is made with the target); `detach(waitForDriver)` — the window goes, the Renderer stays;
  *     `giveBack()` — swap chain and Renderer go, the window stays (a view far from the screen, a memory trim);
  *     `destroy()`.
@@ -27,7 +28,6 @@
  */
 package studio.tride.kit
 
-import android.view.Surface
 import com.google.android.filament.Renderer
 import com.google.android.filament.SwapChain
 
@@ -54,11 +54,16 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
     val holdsGpu: Boolean get() = swapChain != null || renderer != null
 
     /** The swap chain on [surface], the one before let go first (in the stream's order: no wait). */
-    fun attach(surface: Surface, flags: Long) {
+    fun attach(surface: Any, flags: Long) = attachSwapChain { engine.createSwapChain(surface, flags) }
+
+    /** A swap chain without a window, [width] × [height] (desktop: the frame is read back into the app's window). */
+    fun attachHeadless(width: Int, height: Int, flags: Long) = attachSwapChain { engine.createSwapChain(width, height, flags) }
+
+    private inline fun attachSwapChain(make: () -> SwapChain) {
         if (destroyed) return
         if (swapChain != null) detach(waitForDriver = false)
         if (renderer == null) renderer = newRenderer()
-        swapChain = engine.createSwapChain(surface, flags)
+        swapChain = make()
         shared.swapChainMade()
         swapChainsMade++
     }

@@ -19,8 +19,6 @@
  */
 package studio.tride.kit
 
-import android.os.Handler
-import android.os.Looper
 import java.lang.ref.WeakReference
 
 internal object CoreNotices {
@@ -32,8 +30,7 @@ internal object CoreNotices {
 
     private val lock = Any()
     private val all = ArrayList<String>()
-    private val scenes = ArrayList<WeakReference<TrideKitScene>>()
-    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private val scenes = ArrayList<WeakReference<SceneImpl>>()
 
     /**
      * The runtime's notices since the last pull, now in the process list and the log. When there are new ones,
@@ -45,7 +42,7 @@ internal object CoreNotices {
         if (fresh.isEmpty()) return fresh
         for (message in fresh) TrideLog.warning(TrideLog.CORE) { message }
         val open = openScenes()
-        if (open.isNotEmpty()) main.post { for (scene in open) scene.deliverCoreNotices() }
+        if (open.isNotEmpty()) mainQueue.post { for (scene in open) scene.deliverCoreNotices() }
         return fresh
     }
 
@@ -59,12 +56,12 @@ internal object CoreNotices {
         TrideKitDiagnostic(TrideKitDiagnosticKind.RUNTIME, "core", message, CODE)
 
     /** [scene] is open: it gets the notices pulled from now on (and the list so far, by its cursor). */
-    fun open(scene: TrideKitScene) = synchronized(lock) {
+    fun open(scene: SceneImpl) = synchronized(lock) {
         scenes.removeAll { it.get() == null }
         scenes += WeakReference(scene)
     }
 
-    private fun openScenes(): List<TrideKitScene> = synchronized(lock) { scenes.mapNotNull { it.get() } }
+    private fun openScenes(): List<SceneImpl> = synchronized(lock) { scenes.mapNotNull { it.get() } }
 
     /** Forget the process list and the scenes (JVM tests only). */
     fun resetForTests() = synchronized(lock) { all.clear(); scenes.clear() }

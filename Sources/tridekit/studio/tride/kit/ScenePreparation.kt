@@ -27,9 +27,6 @@
  */
 package studio.tride.kit
 
-import android.os.Handler
-import android.os.HandlerThread
-import android.os.Process
 import studio.tride.core.TickResult
 import studio.tride.core.TrideDatablockMesh
 import studio.tride.core.TrideEnvironmentFrame
@@ -60,10 +57,7 @@ public enum class TrideKitTickMode {
 internal object ScenePreparation {
     const val THREAD_NAME: String = "tride-scene-prepare"
 
-    private val handler: Handler by lazy {
-        val thread = HandlerThread(THREAD_NAME, Process.THREAD_PRIORITY_DISPLAY).apply { start() }
-        Handler(thread.looper)
-    }
+    private val handler: HostQueue by lazy { preparationQueue(THREAD_NAME) }
 
     fun post(job: Runnable) { handler.post(job) }
 }

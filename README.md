@@ -1,4 +1,4 @@
-# TrideKit for Android — Tride 0.20.0
+# TrideKit for Android — Tride 0.21.0
 
 Plays Tride scenes (`.trd`) in an Android app: the Tride runtime, Filament rendering (Vulkan on a phone,
 OpenGL ES on the emulator) and a Compose view over them. A scene is built in Tride Editor ([tride-editor](https://github.com/trideapp/tride-editor)) and exported
@@ -6,7 +6,7 @@ as `.trd`; the app only writes values into it (bindings) and fires triggers, and
 show. It is the same scene and the same runtime as on the iPhone and in the browser.
 
 This repository is built from the Tride source repository: one commit is one release; changes are not
-accepted here — questions and bugs: support@tride.ws. Licence — `LICENSE` (Tride Players Licence 1.2); third-party
+accepted here — questions and bugs: support@tride.ws. Licence — `LICENSE` (Tride Players Licence 1.3); third-party
 components and their licences — `THIRD_PARTY_NOTICES.md`; which build the release comes from — `SNAPSHOT.md`;
 what is new — `CHANGELOG.md`.
 
@@ -14,11 +14,13 @@ what is new — `CHANGELOG.md`.
 
 | | |
 |---|---|
-| `maven/` | `studio.tride:tride-core`, `tridekit`, `tridekit-compose` 0.20.0 and the Filament they are built on, `studio.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — a Maven repository as a folder, to build with, no token needed |
+| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.21.0 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
+| `maven/` | the same packages as a Maven repository in a folder, to build offline |
 | GitHub Packages | the same packages as this repository's Maven packages — Gradle fetches them with a GitHub token |
 | Releases | `TridePlayer.apk` — the example player, ready to install |
 | `Sources/` | the libraries' Kotlin sources: `tridekit` (the Filament bridge, `TrideKitScene`), `tridekit-compose` (`TrideSceneView`), `tride-core` (the uniffi binding over the prebuilt runtime `.so`). They also sit beside each AAR as a `-sources.jar` — Android Studio shows them when you jump into the library's code |
 | `Examples/TridePlayer` | the example's source — a Gradle project that takes TrideKit from `maven/` |
+| `Examples/TridePlayerKMP` | the Kotlin Multiplatform example — a shared Compose Multiplatform screen on `tridekit-multiplatform`, the Android and desktop apps (see "Kotlin Multiplatform") |
 | `Docs/` | [API](Docs/API.md) |
 
 ## Installing the APK
@@ -33,75 +35,52 @@ of the scene with its current value.
 
 ## Your own app
 
-Requirements: Kotlin 2.4, `compileSdk 37`, `minSdk 24`; ABIs `arm64-v8a` and `x86_64`. Filament comes
-from the TrideKit repository with TrideKit (`studio.tride.filament`, Tride's build of Filament); JNA and
-the rest come from Google and Maven Central by themselves.
+Requirements: Kotlin 2.4, `compileSdk 37`, `minSdk 24`; ABIs `arm64-v8a` and `x86_64`. TrideKit, the
+Filament it is built on (`ws.tride.filament`, Tride's build of Filament), JNA and the rest come from Google
+and Maven Central by themselves.
 
-- The example builds with Android Gradle Plugin 8.11.1 + Gradle 8.14.3 + JDK 22 (Gradle 8.14 runs on JDK
-  17–24). AGP 8.11 then warns that it was tested up to `compileSdk 36` and, with R8 (`isMinifyEnabled =
-  true`), that its R8 cannot read Kotlin 2.4 metadata. The build still passes; for a release with R8 use a
-  newer AGP.
-- Without those warnings, with R8, it is verified on AGP 9.2.1 + Gradle 9.7.0 (Kotlin is built into AGP 9 —
-  the `org.jetbrains.kotlin.android` plugin is not needed, `org.jetbrains.kotlin.plugin.compose` stays).
+- The example builds with Android Gradle Plugin 9.2.1 + Gradle 9.7.0 + JDK 22 (Gradle 9.7 runs on JDK
+  17–26), R8 included. Kotlin is built into AGP 9: the `org.jetbrains.kotlin.android` plugin is not
+  needed, `org.jetbrains.kotlin.plugin.compose` stays.
 - `abiFilters` is required (step 2): the Tride runtime is built only for `arm64-v8a` and `x86_64`, while
   Filament and JNA also bring 32-bit libraries. Without the filter the APK installs on a 32-bit phone, and
   there `TrideKitScene(…)` throws an `IllegalStateException` naming the ABIs; with the filter such a phone
   simply does not install the app. On 64-bit devices the filter also drops the unused 32-bit libraries.
 
-1. Add the TrideKit repository in `settings.gradle.kts`. The simplest is the `maven/` folder of this
-   repository: copy it into the project (e.g. as `tride-maven`), no account or token needed:
+1. The repositories in `settings.gradle.kts` — the usual two; TrideKit and its Filament are on Maven
+   Central:
 
 ```kotlin
 dependencyResolutionManagement {
     repositories {
+        google()
+        mavenCentral()
+    }
+}
+```
+
+   Up to 0.20.0 TrideKit was `studio.tride:*` on GitHub Packages only; from 0.21.0 it is `ws.tride:*`
+   (the Kotlin packages, `studio.tride.kit`, are the same). To build offline, copy this repository's
+   `maven/` folder into the project (e.g. as `tride-maven`) and put it first:
+
+```kotlin
         exclusiveContent {
             forRepository { maven { url = uri(file("tride-maven")) } }
             filter {
-                includeGroup("studio.tride")             // TrideKit
-                includeGroup("studio.tride.filament")    // the Filament TrideKit is built on
+                includeGroup("ws.tride")             // TrideKit
+                includeGroup("ws.tride.filament")    // the Filament TrideKit is built on
             }
         }
-        google()
-        mavenCentral()
-    }
-}
 ```
 
-   Or from GitHub Packages (`trideapp/tride-android`), without copying the folder: Gradle asks it for a
-   token even for a public package — a GitHub token (classic) with `read:packages`, and in
-   `~/.gradle/gradle.properties` — `gprUsername=<login>` and `gprPassword=<token>`:
-
-```kotlin
-dependencyResolutionManagement {
-    repositories {
-        exclusiveContent {
-            forRepository {
-                maven {
-                    name = "gpr"   // credentials from the gprUsername / gprPassword properties
-                    url = uri("https://maven.pkg.github.com/trideapp/tride-android")
-                    credentials(PasswordCredentials::class)
-                }
-            }
-            filter {
-                includeGroup("studio.tride")             // TrideKit
-                includeGroup("studio.tride.filament")    // the Filament TrideKit is built on
-            }
-        }
-        google()
-        mavenCentral()
-    }
-}
-```
-
-   Without the properties the project still configures; the error comes only when Gradle fetches the
-   `studio.tride` and `studio.tride.filament` packages, and it names the missing properties (`The
-   following Gradle properties are missing for 'gpr' credentials: gprUsername, gprPassword`).
+   The same packages are also this repository's GitHub Packages (`https://maven.pkg.github.com/trideapp/tride-android`):
+   Gradle asks it for a GitHub token (classic) with `read:packages` even for a public package.
 
 2. The app module's dependency (the Compose view brings `tridekit` and `tride-core` with it):
 
 ```kotlin
 android { defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "x86_64") } } }   // required, see the requirements
-dependencies { implementation("studio.tride:tridekit-compose:0.20.0") }
+dependencies { implementation("ws.tride:tridekit-compose:0.21.0") }
 ```
 
 3. Put a `.trd` exported from Tride Editor into `src/main/assets/` and show it:
@@ -197,12 +176,57 @@ scroller.setOnScrollChangeListener { _, _, scrollY, _, _ ->
 bindings, `dragAxes()` says whether the scene's drags also claim vertical swipes. A bound input belongs to
 its source: `setBinding` on it throws until `unbindInput`. See [Docs/API.md](Docs/API.md).
 
+## Kotlin Multiplatform
+
+`ws.tride:tridekit-multiplatform` gives the scene and its view to common code (Compose Multiplatform): one
+dependency in `commonMain`, the targets `android` and `jvm` (desktop).
+
+```kotlin
+// shared/build.gradle.kts
+kotlin {
+    sourceSets {
+        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.21.0") }
+    }
+}
+```
+
+```kotlin
+// commonMain
+val scene = remember(bytes) { TrideKitScene(bytes).also { it.play() } }
+DisposableEffect(scene) { onDispose { scene.close() } }   // before the view: the view goes first
+TrideSceneView(scene, Modifier.fillMaxSize())
+```
+
+`TrideKitScene` (package `studio.tride.kit.multiplatform`) has the platform names for what common code needs:
+`play` / `pause` / `isPlaying`, `tickOnce`, `reset`, `availableBindings`, `setBinding` / `getBinding` with a
+`TrideValue` of its own, `trigger`, `pointer` (a finger the app hands on, in dp), `onEvent`, `onStateChange`,
+`close`. Pictures, sound, scrolling and the render knobs stay in `tridekit` / `tridekit-compose`, which
+`androidMain` can use directly. Main thread only.
+
+Desktop does not draw scenes in this release: `TrideKitPlatform.isSupported` is `false` there, and
+`TrideKitScene(bytes)` throws `TrideUnsupportedPlatformException` (and logs it once) — handle it like a file
+that did not load. On Android it is TrideKit itself.
+
+Without the package, TrideKit goes into `androidMain` and the scene is your own `expect` composable; declared
+in `commonMain`, `tridekit-compose` resolves but common code does not see its classes. A library module
+takes Android with `com.android.kotlin.multiplatform.library` (AGP 9 no longer combines `kotlin.multiplatform`
+with `com.android.library`). `Examples/TridePlayerKMP` is the whole recipe: a shared Compose Multiplatform
+screen, the Android app and the desktop app around it.
+
 ## The example from source
 
 ```bash
 cd Examples/TridePlayer
-./gradlew :app:assembleRelease      # JAVA_HOME = JDK 17–24, ANDROID_HOME = an Android SDK with Platform 37
+./gradlew :app:assembleRelease      # JAVA_HOME = JDK 17–26, ANDROID_HOME = an Android SDK with Platform 37
 adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+The Kotlin Multiplatform example:
+
+```bash
+cd Examples/TridePlayerKMP
+./gradlew :androidApp:assembleRelease   # the Android app: androidApp/build/outputs/apk/release/
+./gradlew :desktopApp:run               # the desktop app
 ```
 
 Use `release` for speed: a debuggable build (`assembleDebug`) uploads a scene's meshes several times slower,

@@ -8,7 +8,7 @@
  * Public API:
  *   - `FilamentSceneBridge(backend, target)` — one scene's bridge; [target] is the view's swap chain and Renderer
  *     a scene before drew to (a new one when none); `takeTarget()` hands it to the next scene's bridge.
- *   - `attachSurface` (also to make the swap chain again on a resized surface) / `detachSurface` / `giveBackSurface`
+ *   - `attachSurface` (also to make the swap chain again on a resized surface) / `attachHeadless` + `readBack` (desktop) / `detachSurface` / `giveBackSurface`
  *     (swap chain, Renderer and pixelation targets go, the window stays) / `hasSwapChain` / `holdsGpu` / `resize`,
  *     `loadPlaces(places)`, `render(frameTimeNanos)`, `setFrameRate(refreshRate, interval)` (the view's pace for
  *     Filament's dynamic resolution, `RenderRate.filamentPace`), `dispose` (the engine stays: it is the process's).
@@ -58,7 +58,6 @@
  */
 package studio.tride.kit
 
-import android.view.Surface
 import com.google.android.filament.Camera
 import com.google.android.filament.ColorGrading
 import com.google.android.filament.ToneMapper
@@ -178,6 +177,17 @@ internal class FilamentSceneBridge(
 
     /** A frame is due: a tick moved the scene, a resize, an attached surface. */
     var needsRender = true
+        set(value) {
+            val woke = value && !field
+            field = value
+            if (woke) onWake?.invoke()
+        }
+
+    /**
+     * A frame became due ([needsRender] turned on) or the scene started playing: a host whose frame loop stands
+     * while nothing is due (the desktop's offscreen view) starts it again. Main thread; Android's view never stands.
+     */
+    var onWake: (() -> Unit)? = null
 
     /** The view draws with temporal anti-aliasing: its still frames differ. */
     val temporalAntiAliasing: Boolean get() = view.temporalAntiAliasingOptions.enabled
@@ -269,11 +279,21 @@ internal class FilamentSceneBridge(
      * The swap chain on [surface], made anew: a new surface, or the same one resized (Vulkan reads its size
      * when the swap chain is made). The one before leaves the window first, in the engine's command order.
      */
-    fun attachSurface(surface: Surface, flags: Long) {
+    fun attachSurface(surface: Any, flags: Long) {
         if (disposed) return
         this.surface.attach(surface, flags)
         needsRender = true
     }
+
+    /** A swap chain without a window, [width] × [height] (desktop: [readBack] copies each frame into the app's window). */
+    fun attachHeadless(width: Int, height: Int, flags: Long) {
+        if (disposed) return
+        this.surface.attachHeadless(width, height, flags)
+        needsRender = true
+    }
+
+    /** Called on every drawn frame before `endFrame` (a host that copies the frame reads the swap chain here); `null` on Android. */
+    var readBack: ((Renderer) -> Unit)? = null
 
     /** The window goes; [waitForDriver] = the driver must be out of it on return (a SurfaceView's, `SurfaceTarget`). */
     fun detachSurface(waitForDriver: Boolean = true) {
@@ -361,6 +381,7 @@ internal class FilamentSceneBridge(
         renderer.render(view)
         // The scene view drew into the pixelation pass's frame — its blocks onto the swap chain.
         pixelation?.render(renderer)
+        readBack?.invoke(renderer)
         renderer.endFrame()
         needsRender = false
         return true

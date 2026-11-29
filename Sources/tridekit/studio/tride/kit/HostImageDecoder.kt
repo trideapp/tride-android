@@ -29,9 +29,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.max
 
-/** A picture the host could not decode; [message] is the reason `imageFailed` carries. */
-internal class HostImageDecodeException(message: String, cause: Throwable? = null) : Exception(message, cause)
-
 internal object HostImageDecoder {
     /** Encoded bytes (whatever `BitmapFactory` reads: JPEG, PNG, WebP, HEIF on Android 8+) → upright pixels. */
     fun decode(bytes: ByteArray, maxSide: Int = HostImageSize.MAX_SIDE): HostPixels {

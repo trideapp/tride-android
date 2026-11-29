@@ -1,0 +1,291 @@
+/**
+ * `TrideKitScene` on the desktop JVM — a `.trd` scene for a desktop app (Compose Desktop on Windows x64 and
+ * macOS arm64): load it from its bytes, draw it with `TrideKitOffscreen`, write its inputs and hear its events,
+ * states and diagnostics after the frame that shows them. Every call goes to the scene's one implementation
+ * (`SceneImpl`, shared with Android).
+ *
+ * Public API: `TrideKitScene(trdBytes)`, `buildInfo`, `defaultTickMode`, `DEFAULT_AUDIO_INPUT`; play / pause /
+ * `tickOnce` / `reset` / `advance` / `close`; inputs and bindings (`setInputs`, `setBinding`, `trigger`, …),
+ * layers, `onEvent` / `onStateChange` / `onDiagnostic`, `setViewport` / `pointer` / `pick`, `bindInput` /
+ * `scroll`, render knobs, pictures (`setImage`, `imageLoading`, `clearImage`), `detachAudio` / `audioInputs`,
+ * checks (opt-in `TrideKitChecks`). The words of each call are on it.
+ *
+ * Non-obvious constraints:
+ *   - The same calls and text as Android's `TrideKitScene` but its four Android-only ones (Media3 sound, `Bitmap`
+ *     and `Uri` pictures; `TrideKitSceneFacadeTest`); behaviour lives in `SceneImpl`, never here.
+ *   - No sound on the desktop yet: a scene's audio inputs hear nothing.
+ */
+package studio.tride.kit
+
+import androidx.annotation.MainThread
+import studio.tride.core.TrideBoundInput
+import studio.tride.core.TrideDragAxes
+import studio.tride.core.TrideInputMapping
+import studio.tride.core.TrideInputSource
+import studio.tride.core.TridePointerPhase
+import studio.tride.core.TrideRenderOverrides
+import studio.tride.core.TrideRenderSettings
+import studio.tride.core.TrideValue
+
+public class TrideKitScene(trdBytes: ByteArray) : AutoCloseable {
+    // ---- The calls both platforms share: the same text in tridekit and tridekit-jvm (TrideKitSceneFacadeTest). ----
+
+    /** The scene's implementation, shared by both platforms; every call below goes to it. */
+    internal val impl: SceneImpl = SceneImpl(trdBytes)
+
+    public companion object {
+        /** The input a scene hears when the app names none: its probes are `audio.music.<probe>`. */
+        public const val DEFAULT_AUDIO_INPUT: String = SceneImpl.DEFAULT_AUDIO_INPUT
+
+        /**
+         * Which Tride runtime this app carries: its release version, the commit it was built from (empty
+         * in a local build) and the `.trd` format it reads. No scene needed — the runtime library answers.
+         */
+        @JvmStatic
+        public val buildInfo: TrideKitBuildInfo get() = SceneImpl.buildInfo
+
+        /**
+         * The tick mode of every scene made from now on: [TrideKitTickMode.BACKGROUND] by default. One line takes an
+         * app back to the main-thread tick for this release — `TrideKitScene.defaultTickMode =
+         * TrideKitTickMode.MAIN_THREAD` before the first scene loads; the switch goes in 0.20.0.
+         */
+        @JvmStatic
+        public var defaultTickMode: TrideKitTickMode
+            get() = SceneImpl.defaultTickMode
+            set(value) { SceneImpl.defaultTickMode = value }
+    }
+
+    /** The scene ticks with the view's frames ([play]); `false` after [pause] and [close]. */
+    public val isPlaying: Boolean get() = impl.isPlaying
+
+    /**
+     * Which thread ticks this scene: [TrideKitTickMode.BACKGROUND] — TrideKit's preparation thread, the frame shown
+     * one display frame later; [TrideKitTickMode.MAIN_THREAD] — the main thread, as before 0.19.0. Starts at
+     * [defaultTickMode]. A change applies the frame in flight first and takes effect at the next frame. Main thread.
+     */
+    public var tickMode: TrideKitTickMode
+        get() = impl.tickMode
+        set(value) { impl.tickMode = value }
+
+    /**
+     * Why the scene is drawn only in part — a `requires` Android does not draw yet, a material without values the
+     * record does not carry yet, the reasons joined by `; `; `null` = drawn whole. Set when a view builds the scene. The same text went to [onDiagnostic] (`partialDraw`).
+     */
+    public val partialDrawNotice: String? get() = impl.partialDrawNotice
+
+    /**
+     * The bindings the scene declares. Any thread: it only asks the runtime. A kind this TrideKit does not know
+     * comes back as `OTHER`, and a `LOAD` diagnostic says so on the main thread, after the call.
+     */
+    public fun availableBindings(): List<TrideKitBinding> = impl.availableBindings()
+
+    /** Throws [MissingBindingsException] when the scene does not declare every name in [required]. */
+    public fun validateBindings(required: List<String>): Unit = impl.validateBindings(required)
+
+    /**
+     * Every input of the scene with its limits and labels, and the values [setInputs] takes, as JSON:
+     * `{"inputs":[{name, kind, value, default, options?, min?, max?, maxLength?, multiline?, computed?, doc?,
+     * settings?, missingGlyphs?}], "values":{name: value}}` — the bytes every host gets. An input with
+     * `settings` is the one a settings screen shows; `kind` `"string"` is text.
+     */
+    public fun inputsJson(): String = impl.inputsJson()
+
+    /**
+     * Write a batch of input values at once. [json] is an object of input names and values
+     * (`{"greeting":"Hi","amount":7500}`); the scene checks them all and the good ones land together for the next
+     * tick. A value outside its limits is refused with a code, never cut or clamped (the input keeps its text),
+     * and listed in the report. With [strict] nothing is written unless every value is good. A picture for an
+     * image input goes through `setImage`, not here. Throws `TrideException.InvalidBinding` when [json] is not a
+     * JSON object (nothing is written).
+     */
+    public fun setInputs(json: String, strict: Boolean = false): TrideKitInputsReport = impl.setInputs(json, strict)
+
+    /** Write a binding; the next tick reads it. Throws `TrideException` for an undeclared name or a wrong type. */
+    public fun setBinding(name: String, value: TrideValue): Unit = impl.setBinding(name, value)
+
+    /** A binding's current value (a computed one as the scene derived it). Throws `TrideException` for an undeclared name. */
+    public fun getBinding(name: String): TrideValue = impl.getBinding(name)
+
+    /** Fire a trigger; the next tick reads it. Throws `TrideException` for an undeclared name. */
+    public fun trigger(name: String): Unit = impl.trigger(name)
+
+    /** A glTF-document or scene-domain property as JSON text (`/nodes/0/translation`, `/scene/active_camera`), or `null`. */
+    public fun readProperty(pointer: String): String? = impl.readProperty(pointer)
+
+    /** The current state of the first state-machine layer. */
+    public fun currentState(): String = impl.currentState()
+
+    /**
+     * The render settings the scene sets, before any knob (`null` = the scene sets none: Filament's defaults).
+     * Any thread: it only asks the runtime.
+     */
+    public val sceneRenderSettings: TrideRenderSettings? get() = impl.sceneRenderSettings
+
+    /** The host's render knobs now (a copy); `null` = none, the scene's settings as they are. */
+    public val renderOverrides: TrideRenderOverrides? get() = impl.renderOverrides
+
+    /**
+     * Lays the host's render knobs over the scene's render settings: MSAA on or off and its samples (2, 4 or
+     * 8), bloom / shadows / depth of field off (`true` keeps the scene's — a knob never turns on what the scene
+     * has off). A field left `null` keeps the scene's value; `null` clears every knob. Applied at once on the
+     * view showing the scene, without a reload: the scene plays on and its animated bloom strength, saturation,
+     * fog colour and pixelation stay as they are. A bad sample count keeps the scene's, with one warning.
+     */
+    public fun setRenderOverrides(overrides: TrideRenderOverrides?): Unit = impl.setRenderOverrides(overrides)
+
+    /** How many state-machine layers the scene has. */
+    public val layerCount: Int get() = impl.layerCount
+
+    /** The id of layer [index] (`0 until layerCount`), or `null` out of range. */
+    public fun layerId(index: Int): String? = impl.layerId(index)
+
+    /** The display name of layer [index], or `null` out of range. */
+    public fun layerName(index: Int): String? = impl.layerName(index)
+
+    /** The current state of the layer with id [layerId], or `null` when the scene has no such layer. */
+    public fun currentState(layerId: String): String? = impl.currentState(layerId)
+
+    /** Every scene event, after the frame it happened in. */
+    public fun onEvent(handler: (TrideKitEvent) -> Unit): Subscription = impl.onEvent(handler)
+
+    /** Every state-machine transition, after the frame it happened in. */
+    public fun onStateChange(handler: (TrideKitStateChange) -> Unit): Subscription = impl.onStateChange(handler)
+
+    /**
+     * Problems the scene meets (load, evaluation, changes this kit cannot show, failed calls); the log gets them
+     * too, once, at `WARNING` ([TrideKitLog]). The core's notices (`RUNTIME`, code `core.notice`) come here
+     * whatever the log's level: a handler subscribed after the scene handed some out gets those at once, the rest
+     * after the next tick.
+     */
+    public fun onDiagnostic(handler: (TrideKitDiagnostic) -> Unit): Subscription = impl.onDiagnostic(handler)
+
+    /**
+     * The view's size in dp (px ÷ `displayMetrics.density`) — the space [pointer] and [pick] speak, the points
+     * of iOS and the browser's CSS px: a tap is a press that travels at most 10 of them. The view reports it
+     * itself.
+     */
+    public fun setViewport(width: Float, height: Float): Unit = impl.setViewport(width, height)
+
+    /** A finger in dp from the view's top-left corner; the view forwards its own touches. */
+    public fun pointer(phase: TridePointerPhase, x: Float, y: Float): Unit = impl.pointer(phase, x, y)
+
+    /**
+     * Bind [source] to the scene's number input [input]: from the next tick the runtime writes it from the source,
+     * mapped by [mapping] (`null`: the speed 0…2 screens / s, the pass 0…1, onto 0…1), and `setBinding` on it is refused
+     * until [unbindInput]. Binding again replaces; `reset()` keeps it, a new scene starts with none. A refusal (an
+     * input the scene lacks, not a number, computed or driven by the scene's pointer interactions, an empty or
+     * non-finite range) throws.
+     */
+    public fun bindInput(input: String, source: TrideInputSource, mapping: TrideInputMapping? = null): Unit =
+        impl.bindInput(input, source, mapping)
+
+    /** The app writes [input] again; it keeps its value. `true` when it was bound. */
+    public fun unbindInput(input: String): Boolean = impl.unbindInput(input)
+
+    /** The app's bindings, in the order they were made. */
+    public fun boundInputs(): List<TrideBoundInput> = impl.boundInputs()
+
+    /**
+     * Your scrolling container: how far it is scrolled ([offset]), its visible height ([extent]) and where the scene
+     * sits in it ([sceneTop], [sceneHeight]), in one unit (px or dp). Call it whenever any of them changes while a
+     * scroll source is bound ([bindInput]); the bound inputs read the speed and the scene's pass on the next tick. A
+     * value that is not finite, an [extent] of 0 or less or a negative [sceneHeight] is refused with a diagnostic; the
+     * last report stays.
+     */
+    public fun scroll(offset: Double, extent: Double, sceneTop: Double, sceneHeight: Double): Unit =
+        impl.scroll(offset, extent, sceneTop, sceneHeight)
+
+    /** The directions the scene's drag interactions claim — `y`: it wants vertical swipes a scroll would take. */
+    public fun dragAxes(): TrideDragAxes = impl.dragAxes()
+
+    /** The nodes under a point (dp from the view's top-left) that a scene listener targets (empty when no listener does). */
+    public fun pick(x: Float, y: Float): List<TrideKitHit> = impl.pick(x, y)
+
+    /** The scene stops hearing [input] (its probes read 0); a track attached here stops and is released. */
+    @MainThread
+    public fun detachAudio(input: String): Unit = impl.detachAudio(input)
+
+    /** The inputs the scene hears now. */
+    public val audioInputs: List<String>
+        @MainThread get() = impl.audioInputs
+
+    /**
+     * Hand the scene a picture for image input [name] as encoded [bytes] (JPEG, PNG, WebP; HEIF from
+     * Android 8). The scene sees `loading` at once — a picture it shows already stays until this one lands —
+     * and TrideKit decodes it off the main thread: at most 2048 px on the long side, turned upright by its
+     * EXIF orientation, sRGB. The next tick lays it over every image field the input is bound to (a paused
+     * scene shows it after its next `tickOnce`). The scene hears `image.<name>` through [onEvent]; a picture
+     * that cannot be decoded is [TrideImageResult.Failed] (the scene sees `failed`, its placeholder shows,
+     * [onDiagnostic] hears it once). The latest call per input wins. Throws `TrideException.InvalidImage`
+     * when [name] is not an image input. Runs its scene calls on the main thread whatever the caller's.
+     */
+    public suspend fun setImage(name: String, bytes: ByteArray): TrideImageResult = impl.setImage(name, bytes)
+
+    /**
+     * The app started getting a picture for image input [name] itself (a download): the scene sees
+     * `loading` (a picture it shows stays). Hand the bytes to [setImage] when they arrive; a call of
+     * [setImage] still under way for [name] is overtaken ([TrideImageResult.Superseded]). Throws
+     * `TrideException.InvalidImage` when [name] is not an image input.
+     */
+    @MainThread
+    public fun imageLoading(name: String): Unit = impl.imageLoading(name)
+
+    /**
+     * Image input [name] back to no picture (`empty`): the next tick shows the placeholders, a [setImage]
+     * still under way is overtaken, the pixels are let go. Throws `TrideException.InvalidImage` when [name]
+     * is not an image input.
+     */
+    @MainThread
+    public fun clearImage(name: String): Unit = impl.clearImage(name)
+
+    /** Tick with the view's frames; the runtime is told its loop resumes (the scroll speed is measured afresh). */
+    public fun play(): Unit = impl.play()
+
+    /** Stop ticking; the last frame stays. Allowed after [close]. */
+    public fun pause(): Unit = impl.pause()
+
+    /** One tick of [dtMs] milliseconds, shown as a frame (playing or not). */
+    public fun tickOnce(dtMs: Float): Unit = impl.tickOnce(dtMs)
+
+    /**
+     * Back to the scene's start: every state machine to its initial state (entered again), every binding
+     * to its declared default, every node to its authored pose — then one zero tick, shown as a frame.
+     * A scene's own trigger named `reset` is a different thing: fire it with `trigger("reset")`.
+     */
+    public fun reset(): Unit = impl.reset()
+
+    /**
+     * Run a host script (the JSON steps of `Docs/API.md`) and show its final state as one frame. Text that
+     * is not a host script is `Stopped(0, "not a host script: …")`; a runtime failure throws `TrideException`.
+     */
+    public fun advance(scriptJson: String): TrideKitAdvance = impl.advance(scriptJson)
+
+    /** Idempotent; afterwards every call but [pause] / [close] throws `IllegalStateException`. */
+    public override fun close(): Unit = impl.close()
+
+    /**
+     * The world matrix (16 numbers, column-major) of every node the attached view draws (a light or a camera is its
+     * node), as its TransformManager composes it, by node uid; one the view has no entity for is left out.
+     * Empty without a view. For checks: the drawn worlds against the core's node table (the parity gate).
+     */
+    @TrideKitChecks
+    public fun nodeWorlds(): Map<String, FloatArray> = impl.nodeWorlds()
+
+    /**
+     * The palette check (the parity gate): every palette the core handed last against the one gltfio's
+     * `updateBoneMatrices` makes of the worlds the attached view's TransformManager composed ([BonePaletteCheck]);
+     * `null` without a view.
+     */
+    @TrideKitChecks
+    public fun bonePaletteCheck(): BonePaletteCheck.Result? = impl.bonePaletteCheck()
+
+    /**
+     * The background tick's counters since load: frames of the view, frames applied, frames that found the tick
+     * unfinished, runtime reads the frames missed, and ms the preparation thread ticked and read, the main thread
+     * applied and waited. For hosts measuring the scene.
+     */
+    @TrideKitChecks
+    public fun preparationReport(): Map<String, Double> = impl.preparationReport()
+
+    // ---- End of the calls both platforms share. ----
+}

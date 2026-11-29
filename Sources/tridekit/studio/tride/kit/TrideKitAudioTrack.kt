@@ -15,6 +15,8 @@
  *   - The runtime takes a track in order only: `play()` need not wait for the whole track, but until the
  *     decoding reaches the playback position the scene hears silence there (never a stale frame).
  *   - Audio focus and "becoming noisy" (headphones out) are the player's: another app's sound pauses it.
+ *     Android 15+ (targetSdk 35+) refuses focus to an app with no activity shown and no foreground
+ *     service: `play()` then leaves the player paused.
  *   - Main thread, except the decoding and feeding threads; released with `detachAudio` / the scene's `close`.
  */
 package studio.tride.kit

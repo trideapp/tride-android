@@ -1,8 +1,8 @@
 /**
- * The app's pictures on the Android host: the one store of decoded pixels
+ * The app's pictures on the host (Android, desktop JVM): the one store of decoded pixels
  * by `(input, revision)`, the "latest request wins" rule per input, which revisions the store keeps, and the
  * size arithmetic of the decode (sample size, the exact fit, the EXIF turn). Pure Kotlin, no Android types —
- * the JVM tests cover it; `HostImageDecoder` does the platform half.
+ * the JVM tests cover it; each platform's `HostImageDecoder` does its half (`HostImageDecodeException`, here).
  *
  * Public API (internal):
  *   - `HostPixels` — straight-alpha RGBA8 in sRGB, rows from the top; `HostPictureStore` — `put` / `get` /
@@ -21,6 +21,9 @@ package studio.tride.kit
 import java.nio.ByteBuffer
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+/** A picture the host could not decode; [message] is the reason `imageFailed` carries. */
+internal class HostImageDecodeException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** A decoded picture: `width × height` straight-alpha RGBA8 pixels in sRGB, rows from the top (a direct buffer). */
 internal class HostPixels(val width: Int, val height: Int, val rgba: ByteBuffer) {

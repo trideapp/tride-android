@@ -239,8 +239,16 @@ public class FilamentSurfaceView @JvmOverloads constructor(
             if (old === value) return
             // Refused before anything moves: the shown scene stays.
             if (value != null) {
-                check(!disposed) { "FilamentSurfaceView is disposed: a new view shows the scene" }
-                check(!value.isClosed) { "TrideKitScene is closed" }
+                val refused = when {
+                    disposed -> "FilamentSurfaceView is disposed: a new view shows the scene"
+                    value.isClosed -> "TrideKitScene is closed"
+                    else -> null
+                }
+                if (refused != null) {
+                    // The composable hands this to onLoadError only when the host gave one: the log always says it.
+                    TrideLog.error(TAG) { "the scene is not shown: $refused" }
+                    throw IllegalStateException(refused)
+                }
             }
             if (old != null) {
                 if (finger.isDown && !old.isClosed) old.pointer(TridePointerPhase.CANCEL, lastX, lastY)
@@ -259,7 +267,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
             // The view's knobs before the attach: the first frame is drawn with them.
             renderOverrides?.let { value.setRenderOverrides(it) }
             try {
-                value.attach(bridge, context.assets)
+                value.attach(bridge, AndroidKitAssets(context.assets))
             } catch (e: Exception) {
                 // A scene the bridge refused is not shown: nothing it set up reaches this view's frames.
                 value.detach(bridge)
@@ -516,7 +524,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         val shown = scene?.takeUnless { it.isClosed } ?: return
         renderOverrides?.let { shown.setRenderOverrides(it) }
         try {
-            shown.attach(bridge, context.assets)
+            shown.attach(bridge, AndroidKitAssets(context.assets))
             bridgeUsed = true
         } catch (e: Exception) {
             // Built once already: a refusal now leaves the view empty, the scene and its runtime usable.

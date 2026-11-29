@@ -12,7 +12,9 @@
  */
 package com.example.tride.player
 
+import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -96,7 +98,7 @@ fun PlayerScreen() {
         if (uri == null) return@rememberLauncherForActivityResult
         try {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            if (bytes != null) load(bytes, uri.lastPathSegment?.substringAfterLast('/')?.removeSuffix(".trd") ?: "scene")
+            if (bytes != null) load(bytes, displayName(context, uri).removeSuffix(".trd"))
         } catch (e: Exception) {
             problem = "Could not read: ${e.message}"
         }
@@ -144,3 +146,9 @@ fun PlayerScreen() {
         )
     }
 }
+
+/** The file's name as the picker shows it (the Uri itself carries only a document id, e.g. `msf:31`). */
+private fun displayName(context: Context, uri: Uri): String =
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+    } ?: "scene"
