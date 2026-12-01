@@ -22,7 +22,7 @@ kotlin {
             implementation("org.jetbrains.compose.runtime:runtime:1.11.1")
             implementation("org.jetbrains.compose.foundation:foundation:1.11.1")
             implementation("org.jetbrains.compose.ui:ui:1.11.1")
-            implementation("ws.tride:tridekit-multiplatform:0.21.0")
+            implementation("ws.tride:tridekit-multiplatform:0.22.0")
         }
     }
 }

@@ -41,6 +41,9 @@
  *     Signals reach the handlers on the main thread right after their tick's changes reached the bridge, in the
  *     runtime's order. `tickOnce`, `advance`, `reset`, `pause`, `pick`, an attach and new render knobs apply the
  *     frame in flight first (`settleFrame`); `MAIN_THREAD` is the old path.
+ *   - The zero-time step an attach runs (the view's first frame) is TrideKit's, not the host's: its events and
+ *     state changes go ahead of the next step's (`play`'s first frame, `tickOnce`, `advance`), never inside the
+ *     attach; `reset` drops them (its own step enters the scene afresh).
  *   - The log is `TrideKitLog`'s (one level per process, `WARNING` by default): the tick writes no line at any
  *     level; the core's notices are taken after each load and tick (`CoreNotices`) and reach every open scene's
  *     [onDiagnostic] as `RUNTIME` `core.notice`.
@@ -278,6 +281,13 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     // Signals of the frame being shown, drained after its dispatch (main thread).
     private val inbox = ArrayList<SceneSignal>()
+    /**
+     * Signals of the zero-time step an attach runs (the view's first frame, whole): TrideKit's step, not the
+     * host's, so they wait and go ahead of the next step's ([play]'s first frame, [tickOnce], [advance]), not
+     * inside the attach (a Compose `AndroidView` factory): the initial `onEnter` events reach the handlers
+     * subscribed before [play], as the first step's.
+     */
+    private val heldSignals = ArrayList<SceneSignal>()
     /** The runtime's listener calls, on whichever thread ticks; moved to [inbox] with their frame. */
     private val coreSignals = SceneSignals()
     private val eventHandlers = LinkedHashMap<Long, (TrideKitEvent) -> Unit>()
@@ -413,7 +423,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             is TrideDatablockMesh -> "datablock ${v.contentHash} " + listOf(v.positions, v.normals, v.indices).joinToString { text(it) }
             is studio.tride.core.TridePulseTable -> "pulses ${v.count} ${text(v.rows)}"
             is TrideBonePalette -> "palette ${v.mesh} ${v.part} ${text(v.bones)} ${v.bounds}"
-            is TrideMutation -> "${v.pointer}=${v.valueJson}"
+            is TrideMutation -> "${v.pointer}=${v.typedValue}"
             is List<*> -> v.joinToString(prefix = "[", postfix = "]") { text(it) }
             else -> v.toString()
         }
@@ -790,6 +800,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     public fun reset() {
         checkOpenOnMain()
         settleFrame()
+        // Signals from before the reset are of a scene that is gone: reset's step enters it afresh.
+        heldSignals.clear()
         core.reset()
         // The runtime forgot what it handed out: this frame is whole.
         tickAndDispatch(0f, complete = true)
@@ -801,7 +813,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         audio.hear()
         pushViewport(onlyIfMoved = true)
         val result = core.advance(scriptJson)
-        inbox += coreSignals.drain()
+        takeStepSignals(coreSignals.drain())
         publishDiagnostics(result.tick.diagnostics)
         val b = bridge
         if (b != null) {
@@ -890,8 +902,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         // A new bridge holds nothing the runtime already handed out: the next tick is whole.
         core.requestFullFrame()
         pushViewport()
-        // The first frame: whatever the first tick moved, environment and settings included.
-        tickAndDispatch(0f)
+        // The first frame: whatever the first tick moved, environment and settings included. Its signals wait.
+        tickAndDispatch(0f, holdSignals = true)
         bridge.needsRender = true
         TrideLog.debug(TAG) { "attached: nodes=${nodeIdToIndex.size} lights=${record.lights.size} cameras=${record.cameras.size} activeCamera=${core.activeCamera() ?: "-"}" }
     }
@@ -1350,19 +1362,22 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     // Tick → frame → Filament
     // ---------------------------------------------------------------------------------------------
 
-    /** One tick shown as a frame; [complete] = the runtime hands out the whole frame (after its reset). */
-    private fun tickAndDispatch(dtMs: Float, complete: Boolean = false) {
+    /**
+     * One tick shown as a frame; [complete] = the runtime hands out the whole frame (after its reset); [holdSignals] =
+     * the tick's events and state changes wait for the next step ([heldSignals]).
+     */
+    private fun tickAndDispatch(dtMs: Float, complete: Boolean = false, holdSignals: Boolean = false) {
         tickCount++
         // What each input sounds now — the tick reads it.
         audio.hear()
         // The camera the view draws through, before the tick: tagged objects turn toward it this frame.
         pushViewport(onlyIfMoved = true)
         val result = try { core.tick(dtMs) } catch (e: Exception) {
-            inbox += coreSignals.drain()
+            if (holdSignals) heldSignals += coreSignals.drain() else takeStepSignals(coreSignals.drain())
             reportNow(TrideKitDiagnosticKind.RUNTIME, "tick", e.message ?: e.toString()); return
         }
         // The listeners fired during the tick: this frame's signals, ahead of its problems.
-        inbox += coreSignals.drain()
+        if (holdSignals) heldSignals += coreSignals.drain() else takeStepSignals(coreSignals.drain())
         trace("tick", result.mutations); trace("palettes", result.bonePalettes)
         publishDiagnostics(result.diagnostics)
         val b = bridge
@@ -1436,7 +1451,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         preparation.applied++
         preparation.tickNs += frame.tickNs
         preparation.pullNs += frame.pullNs
-        inbox += frame.signals
+        takeStepSignals(frame.signals)
         val result = frame.result ?: run {
             reportNow(TrideKitDiagnosticKind.RUNTIME, "tick", frame.failure?.let { it.message ?: it.toString() } ?: "no tick result")
             return
@@ -1670,6 +1685,15 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         // A mesh re-uploaded under a hidden host must stay hidden.
         val anyHidden = drawVisible.values.any { !it }
         if ((dirtyGenerators.isNotEmpty() || dirtyDatablocks.isNotEmpty() || dirtyDeformed.isNotEmpty()) && anyHidden) applyNodeVisibility(bridge)
+    }
+
+    /** A step's signals into [inbox], behind those an attach's step held. */
+    private fun takeStepSignals(raised: List<SceneSignal>) {
+        if (heldSignals.isNotEmpty()) {
+            inbox += heldSignals
+            heldSignals.clear()
+        }
+        inbox += raised
     }
 
     /**

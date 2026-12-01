@@ -14,9 +14,10 @@ val scene = TrideKitScene(bytes)   // throws on a broken or newer file (see "Err
 |---|---|
 | `play()` / `pause()` / `isPlaying` | the scene's clock: while it runs, the view steps the scene on every display frame; paused, no steps |
 | `tickOnce(dtMs)` | one step by hand — e.g. `tickOnce(0f)` while paused to apply new values |
-| `availableBindings()` | what the scene declares: `TrideKitBinding(name, kind, options, computed)`; `kind` is `NUMBER`, `BOOL`, `ENUM`, `VEC3`, `QUAT`, `COLOR`, `TRIGGER`, `IMAGE` (or `OTHER` for a kind this TrideKit does not know); `options` are an enum's values; `computed` = the scene derives it from others |
+| `availableBindings()` | what the scene declares: `TrideKitBinding(name, kind, options, computed)`; `kind` is `NUMBER`, `BOOL`, `ENUM`, `STRING`, `VEC3`, `QUAT`, `COLOR`, `TRIGGER`, `IMAGE` (or `OTHER` for a kind this TrideKit does not know); `options` are an enum's values; `computed` = the scene derives it from others |
 | `validateBindings(names)` | check that the scene declares the names your app needs (`MissingBindingsException`) |
-| `setBinding(name, value)` | write a value: `TrideValue.Number(…)`, `TrideValue.Bool(…)`, `TrideValue.String(…)` for an enum. A `VEC3`, `QUAT` or `COLOR` binding cannot be written by the host yet — `TrideValue.Vec3` is refused with `TrideException.InvalidBinding` |
+| `setBinding(name, value)` | write a value: `TrideValue.Number(…)`, `TrideValue.Bool(…)`, `TrideValue.String(…)` for an enum or a text, `TrideValue.Vec3(listOf(…))` for a vector — `x, y, z` for a `VEC3`, a unit quaternion `x, y, z, w` for a `QUAT`, `r, g, b` or `r, g, b, a` for a `COLOR` |
+| `inputsJson()`, `setInputs(json, strict)` | every input with its limits (`min`, `max`, `maxLength`, `multiline`), default and description, as JSON; a batch of values written at once, with a report of what was refused (`TrideKitInputsReport`) |
 | `getBinding(name)` | a binding's current value (`TrideValue`), a computed one as the scene derived it; an image input's status as `TrideValue.String` |
 | `trigger(name)` | fire a trigger (a one-shot signal) |
 | `setImage(name, …)`, `imageLoading(name)`, `clearImage(name)` | the app's picture in an image input — see "Pictures from the app" |
@@ -25,17 +26,17 @@ val scene = TrideKitScene(bytes)   // throws on a broken or newer file (see "Err
 | `onEvent { … }` | the scene's events (`TrideKitEvent`: `name`, `payload`); returns a `Subscription` (`cancel()`) |
 | `onStateChange { … }` | state transitions per layer (`TrideKitStateChange`: `layerIndex`, `layerId`, `from`, `to`, `transition`) |
 | `onDiagnostic { … }` | problems the scene meets (see "Errors") |
-| `currentState()` | the current state of the first layer |
+| `currentState()` | the current state of the last layer (the runtime's main one) |
 | `layerCount`, `layerId(i)`, `layerName(i)`, `currentState(layerId)` | every layer and its current state |
-| `reset()` | back to the scene's start: every layer to its initial state (entered again), every binding to its declared default, every node to its authored pose — then one step `0` |
+| `reset()` | back to the scene's start: every layer to its initial state (entered again), every binding to its declared default (what `setBinding` and `setInputs` wrote included), every node to its authored pose — then one step `0` |
 | `advance(scriptJson)` | run a host script (like "Fast-forward" in the editor) and stop at its end — see below |
-| `readProperty(pointer)` | read a value from the scene's glTF document — see below |
+| `readProperty(pointer)` | read a node's pose or the scene's state — see below |
 | `close()` | release the runtime — after the scene's view is gone (see "Lifecycle") |
 | `TrideKitScene.buildInfo` | which Tride the app carries: `version` (release), `commit`, `formatVersion` (the `.trd` format) — no scene needed; attach it to bug reports |
 
-A written value reaches the scene on its next step. A name the scene does not declare, a value of the
-wrong kind and a write to a `computed` binding throw — check the names your app needs once with
-`validateBindings`.
+A written value reaches the scene on its next step. A wrong write throws and changes nothing; the scene
+never cuts or clamps a value (the refusals are under "Errors", the limits in `inputsJson()`). Check the
+names your app needs once with `validateBindings`.
 
 `reset()` is the runtime's reset. A scene may also declare its own trigger named `reset`: that one is an ordinary trigger — fire it with
 `trigger("reset")`.
@@ -45,17 +46,20 @@ reached the view.
 
 ### Reading: `readProperty`
 
-`readProperty` reads the scene's glTF document — the one the runtime updates on every step — by JSON
-pointer, and the scene's state under `/scene/…`. The answer is the value as JSON text, or `null` when
-nothing is there:
+`readProperty` reads what the runtime holds, by JSON pointer: a node's pose, visibility and morph weights
+as the last step left them (`/node/{uid}/…`), and the scene's state under `/scene/…`. The answer is the
+value as JSON text, or `null` when nothing is there:
 
 ```kotlin
-scene.readProperty("/nodes/0/translation")   // "[0.0,0.0,0.0]"
-scene.readProperty("/nodes/0/name")          // "\"Body\"" — the node's name
-scene.readProperty("/node/$uid/rotation")    // the node's quaternion now; uid e.g. from pick()
-scene.readProperty("/scene/active_camera")   // "\"camera\"" — the active camera
+scene.readProperty("/node/$uid/translation")   // "[0.0,0.0,0.0]"; uid e.g. from pick()
+scene.readProperty("/node/$uid/rotation")      // the node's quaternion now, [x, y, z, w]
+scene.readProperty("/node/$uid/visible")       // "true"
+scene.readProperty("/scene/active_camera")     // "\"camera\"" — the active camera
 ```
 
+A node's property is `translation`, `rotation` or `scale` (whole, or one component: `/0`, `/1`, …),
+`visible` or `weights`. An older pointer `/nodes/{i}/…` names a node by its glTF node index. The runtime
+does not keep the rest of the glTF document (names, meshes, materials): such a pointer reads `null`.
 Bindings are read with `getBinding`, not `readProperty` (`/bindings/…` is always `null`).
 
 ### Fast-forward: `advance`
@@ -67,6 +71,50 @@ script ran to its end, or `TrideKitAdvance.Stopped(step, reason, ticks)` when it
 `until` that never saw its event). Text that is not a host script stops at once:
 `Stopped(0, "not a host script: …", 0)`. Only a failure of the runtime itself throws `TrideException`.
 
+## Order of calls and the first frame
+
+```kotlin
+val scene = withContext(Dispatchers.Default) { TrideKitScene(bytes) }
+scene.onEvent { e -> Log.i("app", e.name) }           // 1. listen: the initial on-enter events come with the first step
+scene.setBinding("progress", TrideValue.Number(0.6))  // 2. the first values and triggers
+scene.trigger("start")
+// 3. TrideSceneView(scene = scene, onViewCreated = { scene.play() }) — the first step takes them
+```
+
+- **Nothing steps before `play()`** (or `tickOnce`, `advance`). Creating the scene and setting it on a
+  view do not step it. Subscribe before `play()`: the first step runs the initial states' `onEnter`
+  actions, and their events go to the handlers subscribed by then.
+- **Writes and triggers before the first step wait for it.** That step first enters the scene at rest
+  (initial states, their `onEnter` actions, every input at its default), then takes what the app wrote.
+  So a value the app wrote wins over what an initial state's `onEnter` action writes to the same input,
+  and a property the scene smooths (a Smooth node in its bindings) eases from the scene at rest to the
+  value, as it does when the value comes a frame later and in the editor; a direct binding takes the
+  value at once.
+- **A trigger waits for its transition's exit time.** A trigger fired while the transition it opens
+  still waits for its exit time is not lost: the transition is taken when the clip reaches the exit
+  time, unless the layer has left the state by then. A trigger itself lasts one step.
+- **Triggers fired together run one after another.** Triggers fired before one step run in the
+  order the app fired them, each on its own pass of that step: `trigger("prepare")` then
+  `trigger("sprout")` leads the scene through both transitions, as with a frame between them. A value
+  written between two triggers is seen by the trigger after it; of two triggers out of the same state
+  the one fired first wins; the same trigger fired twice counts twice. Setting a trigger off
+  (`setBinding(name, false)`) takes back its latest fire still waiting.
+- **Scene time is not wall time.** Each display frame hands the scene the time since the last one,
+  counted as at most two frames of the view's rate (33 ms at 60, 67 ms at `preferredFps` 30). When
+  frames come further apart (a stall, a phone that cannot keep the rate) the scene runs slower than the
+  clock rather than jumping. The first step after `play()` is one 60 Hz frame long.
+
+`tick` across the hosts — the same scene, different units:
+
+| Host | Call | Takes |
+|---|---|---|
+| TrideKit for Android, TrideKit (iOS, macOS) | `tickOnce(dtMs)` / `tickOnce(dtMs:)` | the step in milliseconds |
+| `tride-core` (the runtime under TrideKit) | `tick(dtMs)` | milliseconds since the previous tick |
+| Tride Web, `TrideScene` | `tick(dtSec)` | seconds since the previous tick, at most 0.1 |
+| `advance` scripts, every host | `deltaMs` | milliseconds |
+
+The scene's logic steps a fixed 60 times a second over the time it is given, whichever the host.
+
 ## `TrideSceneView` — the view (`studio.tride.kit.compose`)
 
 A composable over `FilamentSurfaceView` (a `SurfaceView`) that draws the scene with Filament.
@@ -76,7 +124,7 @@ A composable over `FilamentSurfaceView` (a `SurfaceView`) that draws the scene w
 | `scene` | the scene; a new scene = a new view and a new Filament engine |
 | `renderPolicy` | `ON_DEMAND` (default) — a frame is drawn only when a step changed something; `CONTINUOUS` — every display frame |
 | `pixelScale` | drawable pixels per dp; below the screen's (e.g. `2f` on a 3× phone) is cheaper for the GPU; `null` — the screen's (also after another value) |
-| `preferredFps` | frames drawn a second, e.g. `30` on a slow or hot phone; the scene's logic is woken no more often but still runs 60 steps a second (animations and timings stay the same). `null` (default) — every display frame; above the screen's rate — the screen's; 0 or less — the default and one diagnostic. Change it at any time: the scene is not reloaded (also `FilamentSurfaceView.preferredFps`) |
+| `preferredFps` | frames drawn a second, e.g. `30` on a slow or hot phone; the scene's logic is woken no more often but still runs 60 steps a second (animations and timings stay the same while the phone keeps that rate, see "Order of calls and the first frame"). `null` (default) — every display frame; above the screen's rate — the screen's; 0 or less — the default and one diagnostic. Change it at any time: the scene is not reloaded (also `FilamentSurfaceView.preferredFps`) |
 | `renderOverrides` | render switches over the scene's own settings, see "Render knobs"; `null` (default) — the scene's settings. Change it at any time: the scene is not reloaded (also `FilamentSurfaceView.renderOverrides`) |
 | `backend` | `AUTO` — Vulkan on a device that declares Vulkan 1.1 (Android 10+), OpenGL ES on the emulator and elsewhere; `VULKAN`, `OPENGL` — explicitly |
 | `onViewCreated` | the view exists — call `scene.play()` here; the `FilamentSurfaceView` is passed in |
@@ -344,7 +392,8 @@ These throw:
 | `TrideKitScene(bytes)` | `TrideException.LoadFailed` | not a `.trd`; a file that unpacks to more than 1 GiB; a broken manifest or schema; damaged 3D content (an index pointing nowhere, data past the end of its buffer, an index past its mesh's vertices — what the renderer would refuse); the scene's logic does not compile (a formula, the state machine, the bindings graph). The message says which |
 | | `TrideException.NewerFormat` | the scene comes from a newer editor than the TrideKit in the app |
 | | `IllegalStateException` | the device's ABI has no runtime build (a 32-bit phone); the message names the device's ABIs and the supported `arm64-v8a`, `x86_64` |
-| `setBinding`, `getBinding` | `TrideException.InvalidBinding` | the name is not declared, the value is of the wrong kind (a `TrideValue.Vec3` always: the host cannot write a vector yet), a value not among an enum's `options`, a write to a `computed` binding or to an input bound to a scroll source |
+| `setBinding` | `TrideException.InvalidBinding` | the name is not declared; the value is of the wrong kind; a string not among an enum's `options`; a number outside the input's `min` / `max`; a text longer than the input's `maxLength`, or with a line break in a single-line input; a `QUAT` that is not a unit quaternion, a vector component that is not finite; a write to a `computed` binding, an image input or an input bound to a scroll source |
+| `getBinding` | `TrideException.InvalidBinding` | the name is not declared |
 | `trigger` | `TrideException.InvalidTrigger` | the name is not declared or is not a trigger |
 | `advance` | `TrideException` | the runtime itself failed (not a bad script — that is `Stopped(0, …)`) |
 | `validateBindings` | `MissingBindingsException` | `missing` — what is absent, `declared` — what there is |

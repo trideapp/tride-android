@@ -1,4 +1,4 @@
-# TrideKit for Android — Tride 0.21.0
+# TrideKit for Android — Tride 0.22.0
 
 Plays Tride scenes (`.trd`) in an Android app: the Tride runtime, Filament rendering (Vulkan on a phone,
 OpenGL ES on the emulator) and a Compose view over them. A scene is built in Tride Editor ([tride-editor](https://github.com/trideapp/tride-editor)) and exported
@@ -14,7 +14,7 @@ what is new — `CHANGELOG.md`.
 
 | | |
 |---|---|
-| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.21.0 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
+| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.22.0 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
 | `maven/` | the same packages as a Maven repository in a folder, to build offline |
 | GitHub Packages | the same packages as this repository's Maven packages — Gradle fetches them with a GitHub token |
 | Releases | `TridePlayer.apk` — the example player, ready to install |
@@ -80,7 +80,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 android { defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "x86_64") } } }   // required, see the requirements
-dependencies { implementation("ws.tride:tridekit-compose:0.21.0") }
+dependencies { implementation("ws.tride:tridekit-compose:0.22.0") }
 ```
 
 3. Put a `.trd` exported from Tride Editor into `src/main/assets/` and show it:
@@ -89,16 +89,33 @@ dependencies { implementation("ws.tride:tridekit-compose:0.21.0") }
 @Composable
 fun SceneView() {
     val context = LocalContext.current
-    val scene = remember { TrideKitScene(context.assets.open("scene.trd").use { it.readBytes() }) }
-    // Before the view: Compose disposes in reverse order — the view goes first, then the scene closes.
-    DisposableEffect(scene) { onDispose { scene.pause(); scene.close() } }
-    TrideSceneView(scene = scene, modifier = Modifier.fillMaxSize(), pixelScale = 2f, onViewCreated = { scene.play() })
+    var scene by remember { mutableStateOf<TrideKitScene?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            // Reading the file is real work: off the main thread.
+            scene = withContext(Dispatchers.Default) {
+                TrideKitScene(context.assets.open("scene.trd").use { it.readBytes() })
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            loadError = e.message   // a broken file, a scene from a newer editor, a 32-bit phone
+        }
+    }
+    scene?.let { s ->
+        // Before the view: Compose disposes in reverse order — the view goes first, then the scene closes.
+        DisposableEffect(s) { onDispose { s.pause(); s.close() } }
+        TrideSceneView(scene = s, modifier = Modifier.fillMaxSize(), pixelScale = 2f, onViewCreated = { s.play() })
+    }
+    loadError?.let { Text(it) }
 }
 ```
 
 Then `scene.setBinding("<name>", TrideValue.Number(value))` for the scene's inputs, `scene.trigger("<name>")`
 for its triggers, `scene.onEvent { … }` for the scene's events and `scene.onDiagnostic { … }` for problems it
-meets. The whole API is in [Docs/API.md](Docs/API.md). Which Tride the app carries —
+meets. Subscribe and write the first values before `play()`: the first step takes them and brings the
+initial events (see "Order of calls and the first frame" in [Docs/API.md](Docs/API.md)). The whole API is in [Docs/API.md](Docs/API.md). Which Tride the app carries —
 `TrideKitScene.buildInfo` (release, commit, `.trd` format); attach it to bug reports.
 
 ## Sound the scene hears
@@ -185,7 +202,7 @@ dependency in `commonMain`, the targets `android` and `jvm` (desktop).
 // shared/build.gradle.kts
 kotlin {
     sourceSets {
-        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.21.0") }
+        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.22.0") }
     }
 }
 ```
@@ -200,12 +217,26 @@ TrideSceneView(scene, Modifier.fillMaxSize())
 `TrideKitScene` (package `studio.tride.kit.multiplatform`) has the platform names for what common code needs:
 `play` / `pause` / `isPlaying`, `tickOnce`, `reset`, `availableBindings`, `setBinding` / `getBinding` with a
 `TrideValue` of its own, `trigger`, `pointer` (a finger the app hands on, in dp), `onEvent`, `onStateChange`,
-`close`. Pictures, sound, scrolling and the render knobs stay in `tridekit` / `tridekit-compose`, which
+`close`. Diagnostics (`onDiagnostic`), `setInputs` and `validateBindings` are not in common code in this
+release. Pictures, sound, scrolling and the render knobs stay in `tridekit` / `tridekit-compose`, which
 `androidMain` can use directly. Main thread only.
 
-Desktop does not draw scenes in this release: `TrideKitPlatform.isSupported` is `false` there, and
-`TrideKitScene(bytes)` throws `TrideUnsupportedPlatformException` (and logs it once) — handle it like a file
-that did not load. On Android it is TrideKit itself.
+On Android it is TrideKit itself. On the desktop (`jvm`) it is TrideKit for desktop (`ws.tride:tridekit-jvm`,
+which the package brings) and draws on Windows x64 (Vulkan) and macOS arm64 (Metal). The native library
+comes in a runtime jar per platform, which the desktop app adds itself:
+
+```kotlin
+// desktopApp/build.gradle.kts
+dependencies {
+    implementation("ws.tride:tridekit-jvm-runtime-macos-arm64:0.22.0")   // or tridekit-jvm-runtime-windows-x64
+}
+```
+
+Elsewhere (Linux, another architecture, Windows without a Vulkan loader, a desktop app without the runtime
+jar) `TrideKitPlatform.isSupported` is `false` and `TrideKitScene(bytes)` throws
+`TrideUnsupportedPlatformException` naming the reason (and logs it once) — handle it like a file that did
+not load. The desktop plays no sound yet. `Examples/TridePlayerKMP/desktopApp/build.gradle.kts` picks the
+runtime jar of the platform it builds on.
 
 Without the package, TrideKit goes into `androidMain` and the scene is your own `expect` composable; declared
 in `commonMain`, `tridekit-compose` resolves but common code does not see its classes. A library module

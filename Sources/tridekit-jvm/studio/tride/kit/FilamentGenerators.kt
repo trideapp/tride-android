@@ -201,6 +201,18 @@ internal class FilamentGenerators(
     private fun familyName(base: String, thin: Boolean, masked: Boolean) =
         base + (if (thin) "-thin" else "") + (if (masked) "-masked" else "")
 
+    /** A built-in package and the family it is: its flags say which parameters its instances take. */
+    private class Family(val material: Material, val thin: Boolean, val masked: Boolean)
+
+    /**
+     * The package of [base]'s family the look asks for ([thin], [masked]), else — missing or refused, said once —
+     * the plain [base], flagged as what it is: a thin or mask parameter on a package without it is a Filament
+     * precondition.
+     */
+    private fun family(base: String, thin: Boolean, masked: Boolean): Family? =
+        material(familyName(base, thin, masked))?.let { Family(it, thin, masked) }
+            ?: material(base)?.takeIf { thin || masked }?.let { Family(it, thin = false, masked = false) }
+
     // ---- palette textures -------------------------------------------------------------------
     private var whiteTexture: Texture? = null
     private val nearestSampler = TextureSampler(TextureSampler.MinFilter.NEAREST, TextureSampler.MagFilter.NEAREST, TextureSampler.WrapMode.CLAMP_TO_EDGE)
@@ -285,18 +297,13 @@ internal class FilamentGenerators(
     /** A built-in instance carrying the core's look for `slug`, else the bark. */
     fun generatedMaterialForSlug(slug: String?, params: TrideMaterialParams?): MaterialInstance? {
         if (!slug.isNullOrEmpty()) {
-            val thin = params?.thin == true
             if (params != null) {
                 val cutoff = maskCutoff(params, slug)
-                val masked = cutoff != null
-                val material = material(familyName("tride-generated", thin, masked))
-                    ?: (if (masked || thin) material("tride-generated") else null)
-                    ?: return null
-                val usedMasked = masked && material.name.contains("masked")
-                val key = slug + (if (thin) "#thin" else "") + (if (usedMasked) "#mask" else "")
-                val mi = paletteInstances.getOrPut(key) { material.createInstance(slug) }
-                if (usedMasked) mi.setMaskThreshold(cutoff)
-                applyGeneratedParams(mi, params, thin)
+                val family = family("tride-generated", params.thin, cutoff != null) ?: return null
+                val key = slug + (if (family.thin) "#thin" else "") + (if (family.masked) "#mask" else "")
+                val mi = paletteInstances.getOrPut(key) { family.material.createInstance(slug) }
+                if (family.masked && cutoff != null) mi.setMaskThreshold(cutoff)
+                applyGeneratedParams(mi, params, family.thin)
                 return mi
             }
             warnOnce("slug:$slug", "generated mesh material '$slug' has no look in the palette — lit default")
@@ -1894,11 +1901,14 @@ internal class FilamentGenerators(
         var count = 0
         var visible = false
         var bounds: Box = Box(0f, 0f, 0f, 1e-4f, 1e-4f, 1e-4f)
+        /** The core's transforms the batch draws (`count` rows from row `first`): its box over a new mesh radius. */
+        var rows: ByteArray? = null
+        var first = 0
     }
     private val moduleMeshes = HashMap<String, ModuleMesh>()
     private val batches = LinkedHashMap<String, Batch>()
 
-    /** Upload (or replace) the datablock mesh module instances draw; existing batches move to the new buffers. */
+    /** Upload (or replace) the datablock mesh module instances draw; existing batches move to the new buffers, their boxes over its radius. */
     fun registerModuleMesh(uid: String, mesh: TrideDatablockMesh): Boolean {
         val existing = moduleMeshes[uid]
         if (existing != null && existing.contentHash == mesh.contentHash) return true
@@ -1920,6 +1930,8 @@ internal class FilamentGenerators(
             for (batch in batches.values) {
                 if (batch.meshUid != uid || !rm.hasComponent(batch.entity)) continue
                 rm.destroy(batch.entity)
+                // The mesh grew or shrank under the same instances (a parametric module: no instance sync follows).
+                batch.rows?.let { batch.bounds = instancesBounds(rowsOf(it, batch.first, batch.count), batch.count, entry.radius) }
                 buildBatchRenderable(batch, entry)
             }
             engine.destroyVertexBuffer(existing.vb); engine.destroyIndexBuffer(existing.ib)
@@ -1936,6 +1948,10 @@ internal class FilamentGenerators(
             .instances(batch.count)
             .build(engine, batch.entity)
     }
+
+    /** Rows `first` … `first + count` of the core's column-major `mat4` stream. */
+    private fun rowsOf(transforms: ByteArray, first: Int, count: Int): ByteBuffer =
+        ByteBuffer.wrap(transforms, first * TRANSFORM_STRIDE_BYTES, count * TRANSFORM_STRIDE_BYTES).slice().order(ByteOrder.LITTLE_ENDIAN)
 
     private fun instancesBounds(m: ByteBuffer, count: Int, meshRadius: Float): Box {
         val mn = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE)
@@ -2051,9 +2067,10 @@ internal class FilamentGenerators(
         val graph = drawGraph(look?.slug, "instanced")
         val graphKey = look?.slug?.takeIf { graph != null }?.let { graphKeyOf(it, "instanced") }
         val cutoff = if (graph != null) null else maskCutoff(params, look?.slug ?: key)
-        val masked = cutoff != null
-        val thin = params?.thin == true
-        val material = graph?.material ?: material(familyName("tride-generated-instanced", thin, masked)) ?: material("tride-generated-instanced")
+        val family = if (graph != null) null else family("tride-generated-instanced", params?.thin == true, cutoff != null)
+        val masked = family?.masked == true
+        val thin = family?.thin == true
+        val material = graph?.material ?: family?.material
         fun freshInstance(m: Material) = if (graph != null) newGraphInstance(graph, 0f) else m.createInstance(key)
         val rm = engine.renderableManager
         if (batch == null) {
@@ -2084,11 +2101,10 @@ internal class FilamentGenerators(
             it.put(transforms, first * TRANSFORM_STRIDE_BYTES, count * TRANSFORM_STRIDE_BYTES)
             it.zeroRest()
         }
-        val src = ByteBuffer.wrap(transforms, first * TRANSFORM_STRIDE_BYTES, count * TRANSFORM_STRIDE_BYTES)
-            .slice().order(ByteOrder.LITTLE_ENDIAN)
         batch.mi.setParameter("instanceTransforms", batch.texture!!, nearestSampler)
         uploadInstanceColors(batch, colors, first, count)
-        batch.bounds = instancesBounds(src, count, mesh.radius)
+        batch.rows = transforms; batch.first = first
+        batch.bounds = instancesBounds(rowsOf(transforms, first, count), count, mesh.radius)
         if (batch.count != count || !rm.hasComponent(batch.entity)) {
             if (rm.hasComponent(batch.entity)) rm.destroy(batch.entity)
             batch.count = count
@@ -2133,6 +2149,17 @@ internal class FilamentGenerators(
         val rm = engine.renderableManager
         return batches.entries.count { (k, b) -> k.startsWith("$id\u0000") && b.visible && rm.hasComponent(b.entity) && rm.isShadowCaster(rm.getInstance(b.entity)) }
     }
+
+    /** The culling boxes of the visible batches of `id`, in batch order. Test introspection. */
+    fun moduleBatchBoxes(id: String): List<Box> {
+        val rm = engine.renderableManager
+        return batches.entries.filter { (k, b) -> k.startsWith("$id\u0000") && b.visible && rm.hasComponent(b.entity) }
+            .map { (_, b) -> rm.getAxisAlignedBoundingBox(rm.getInstance(b.entity), Box()) }
+    }
+
+    /** The material of each visible batch of `id`, by name, in batch order. Test introspection. */
+    fun moduleBatchMaterials(id: String): List<String> =
+        batches.entries.filter { (k, b) -> k.startsWith("$id\u0000") && b.visible }.map { (_, b) -> b.mi.material.name }
 
     /** Whether the trunk of `id` casts shadows; `false` when unknown. Test introspection. */
     fun generatedMeshCastsShadows(id: String): Boolean {

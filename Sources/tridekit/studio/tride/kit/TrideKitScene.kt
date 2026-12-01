@@ -49,8 +49,8 @@ public class TrideKitScene(trdBytes: ByteArray) : AutoCloseable {
 
         /**
          * The tick mode of every scene made from now on: [TrideKitTickMode.BACKGROUND] by default. One line takes an
-         * app back to the main-thread tick for this release — `TrideKitScene.defaultTickMode =
-         * TrideKitTickMode.MAIN_THREAD` before the first scene loads; the switch goes in 0.20.0.
+         * app back to the main-thread tick — `TrideKitScene.defaultTickMode = TrideKitTickMode.MAIN_THREAD` before
+         * the first scene loads; the switch stays until a later release removes it and says so in its notes.
          */
         @JvmStatic
         public var defaultTickMode: TrideKitTickMode
@@ -103,7 +103,10 @@ public class TrideKitScene(trdBytes: ByteArray) : AutoCloseable {
      */
     public fun setInputs(json: String, strict: Boolean = false): TrideKitInputsReport = impl.setInputs(json, strict)
 
-    /** Write a binding; the next tick reads it. Throws `TrideException` for an undeclared name or a wrong type. */
+    /**
+     * Write a binding; the next tick reads it. Throws `TrideException` for an undeclared name, a wrong type or a
+     * value outside the input's limits (never clamped).
+     */
     public fun setBinding(name: String, value: TrideValue): Unit = impl.setBinding(name, value)
 
     /** A binding's current value (a computed one as the scene derived it). Throws `TrideException` for an undeclared name. */
@@ -112,10 +115,13 @@ public class TrideKitScene(trdBytes: ByteArray) : AutoCloseable {
     /** Fire a trigger; the next tick reads it. Throws `TrideException` for an undeclared name. */
     public fun trigger(name: String): Unit = impl.trigger(name)
 
-    /** A glTF-document or scene-domain property as JSON text (`/nodes/0/translation`, `/scene/active_camera`), or `null`. */
+    /**
+     * A node's pose, visibility or weights (`/node/{uid}/translation`) or the scene's state
+     * (`/scene/active_camera`) as JSON text, or `null`.
+     */
     public fun readProperty(pointer: String): String? = impl.readProperty(pointer)
 
-    /** The current state of the first state-machine layer. */
+    /** The current state of the last state-machine layer (the runtime's main one); per layer: `currentState(layerId)`. */
     public fun currentState(): String = impl.currentState()
 
     /**

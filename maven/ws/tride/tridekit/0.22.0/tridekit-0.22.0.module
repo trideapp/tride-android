@@ -1,0 +1,187 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "ws.tride",
+    "module": "tridekit",
+    "version": "0.22.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "ws.tride",
+          "module": "tride-core",
+          "version": {
+            "requires": "0.22.0"
+          }
+        },
+        {
+          "group": "ws.tride.filament",
+          "module": "filament-android",
+          "version": {
+            "requires": "1.77.1"
+          }
+        },
+        {
+          "group": "ws.tride.filament",
+          "module": "gltfio-android",
+          "version": {
+            "requires": "1.77.1"
+          }
+        },
+        {
+          "group": "ws.tride.filament",
+          "module": "filament-utils-android",
+          "version": {
+            "requires": "1.77.1"
+          }
+        },
+        {
+          "group": "androidx.media3",
+          "module": "media3-exoplayer",
+          "version": {
+            "requires": "1.10.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "tridekit-0.22.0.aar",
+          "url": "tridekit-0.22.0.aar",
+          "size": 5275090,
+          "sha512": "6141fe31d34b0eac9f7f05478a625720d777ffa25e7f6dd8298d3c39e561ae9576ded7529dfdd47d9244563e96361324f32d8ac444034409a11d9ab1277e929e",
+          "sha256": "def988c209257cce1e0aea002cb88a29041782e798ed739144c2488438b99adc",
+          "sha1": "f30e7d7c8796f958732d9953a13727191d36a82e",
+          "md5": "d969e7ee628965192f5c4ce6cc266565"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.annotation",
+          "module": "annotation",
+          "version": {
+            "requires": "1.9.1"
+          }
+        },
+        {
+          "group": "androidx.exifinterface",
+          "module": "exifinterface",
+          "version": {
+            "requires": "1.3.6"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-android",
+          "version": {
+            "requires": "1.11.0"
+          }
+        },
+        {
+          "group": "ws.tride",
+          "module": "tride-core",
+          "version": {
+            "requires": "0.22.0"
+          }
+        },
+        {
+          "group": "ws.tride.filament",
+          "module": "filament-android",
+          "version": {
+            "requires": "1.77.1"
+          }
+        },
+        {
+          "group": "ws.tride.filament",
+          "module": "gltfio-android",
+          "version": {
+            "requires": "1.77.1"
+          }
+        },
+        {
+          "group": "ws.tride.filament",
+          "module": "filament-utils-android",
+          "version": {
+            "requires": "1.77.1"
+          }
+        },
+        {
+          "group": "androidx.media3",
+          "module": "media3-exoplayer",
+          "version": {
+            "requires": "1.10.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "tridekit-0.22.0.aar",
+          "url": "tridekit-0.22.0.aar",
+          "size": 5275090,
+          "sha512": "6141fe31d34b0eac9f7f05478a625720d777ffa25e7f6dd8298d3c39e561ae9576ded7529dfdd47d9244563e96361324f32d8ac444034409a11d9ab1277e929e",
+          "sha256": "def988c209257cce1e0aea002cb88a29041782e798ed739144c2488438b99adc",
+          "sha1": "f30e7d7c8796f958732d9953a13727191d36a82e",
+          "md5": "d969e7ee628965192f5c4ce6cc266565"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "tridekit-0.22.0-sources.jar",
+          "url": "tridekit-0.22.0-sources.jar",
+          "size": 187052,
+          "sha512": "3787ca666a86580b6a3ce72295d9ae7010022a7d1f45c0cb88826ddae8bacc76da1ccb907691f69d66684d93bd1ca34d1e81f29927f73772224ca4e911d2e29b",
+          "sha256": "72a0ad56d042ebaea2ce76b1f41c8b7833763fd77bad830d994ebd764bad5d42",
+          "sha1": "735376962cd8451cd709e060ae094a772c8922ff",
+          "md5": "ef19131cb276ddcb11d7b60650a70652"
+        }
+      ]
+    }
+  ]
+}

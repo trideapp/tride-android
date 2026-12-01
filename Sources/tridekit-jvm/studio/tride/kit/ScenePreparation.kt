@@ -5,7 +5,7 @@
  *
  * Public API:
  *   - `TrideKitTickMode` — `BACKGROUND` (the default: the tick on TrideKit's preparation thread) or `MAIN_THREAD`
- *     (the tick on the main thread in the same wake, as before 0.19.0 — kept for one release).
+ *     (the tick on the main thread in the same wake, as before 0.19.0 — kept as a way back until a later release removes it).
  *
  * Internal API:
  *   - `ScenePreparation.post(job)` — the one preparation thread (`HandlerThread`, `THREAD_PRIORITY_DISPLAY`) every
@@ -49,7 +49,7 @@ public enum class TrideKitTickMode {
      */
     BACKGROUND,
 
-    /** The tick on the main thread, shown in the same wake — TrideKit before 0.19.0. Kept for one release as a way back. */
+    /** The tick on the main thread, shown in the same wake — TrideKit before 0.19.0. Kept as a way back until a later release removes it. */
     MAIN_THREAD,
 }
 

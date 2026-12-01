@@ -17,8 +17,9 @@
  *   - Letting go of a swap chain waits for the driver only when asked ([waitForDriver]: a SurfaceView's window
  *     is going — Android wants the driver out of it before `surfaceDestroyed` returns; the wait covers the whole
  *     queue, a neighbour's compile too). A swap chain given back without waiting counts too: the window going
- *     after it still waits. The engine's one command stream orders the rest: the old swap chain goes before a
- *     new one on the same window is made.
+ *     after it waits, unless a fence put behind that destroy has signalled already (a view far from the screen
+ *     long ago). The engine's one command stream orders the rest: the old swap chain goes before a new one on
+ *     the same window is made.
  *   - A Renderer let go of is retired to the engine (`SharedEngine.retire`): Filament's destroy of it waits for
  *     the whole queue, a neighbour's compile included. A new one gets what the old one held: the clear options
  *     and the pace (its frame history starts empty).
@@ -28,6 +29,7 @@
  */
 package studio.tride.kit
 
+import com.google.android.filament.Fence
 import com.google.android.filament.Renderer
 import com.google.android.filament.SwapChain
 
@@ -38,8 +40,8 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
     var swapChain: SwapChain? = null
         private set
     private var destroyed = false
-    /** A swap chain went without a wait: the driver may still be in the window. */
-    private var unsettled = false
+    /** A swap chain went without a wait: signalled once the driver is out of the window (`null` = settled). */
+    private var unsettled: Fence? = null
     /** The pace was set once: every Renderer of this view gets it. */
     private var paced = false
 
@@ -74,14 +76,25 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
             swapChain = null
             engine.destroySwapChain(sc)
             shared.swapChainGone()
-        } else if (!unsettled) return
+        } else {
+            val fence = unsettled ?: return
+            // The swap chain that went without a wait is destroyed already: nothing of this view is in the window.
+            if (fence.wait(Fence.Mode.DONT_FLUSH, 0) == Fence.FenceStatus.CONDITION_SATISFIED) { settle(); return }
+        }
         if (waitForDriver) {
             engine.flushAndWait()
-            unsettled = false
+            settle()
         } else {
+            // The engine's one stream: a fence behind the destroy signals once the driver let go of the window.
+            unsettled?.let { engine.destroyFence(it) }
+            unsettled = engine.createFence()
             engine.flush()
-            unsettled = true
         }
+    }
+
+    private fun settle() {
+        unsettled?.let { engine.destroyFence(it) }
+        unsettled = null
     }
 
     /** Swap chain and Renderer go; the window stays the view's (nothing waits). */
@@ -97,6 +110,8 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
         if (destroyed) return
         // A window still attached outlives this swap chain: nothing to wait for.
         giveBack()
+        // No window of this view is waited for after it (the view is gone): the fence goes with it.
+        settle()
         destroyed = true
     }
 

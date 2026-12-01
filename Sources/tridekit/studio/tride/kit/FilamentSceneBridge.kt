@@ -437,7 +437,7 @@ internal class FilamentSceneBridge(
     fun loadPlaces(places: List<RecordPlace>) {
         check(!disposed) { "FilamentSceneBridge is disposed" }
         check(placeEntities.isEmpty()) { "re-load is not supported — create a new bridge" }
-        nodeStates.clear(); indexToSlot.clear()
+        nodeStates.clear(); indexToSlot.clear(); hiddenPlaces.clear()
         val tm = engine.transformManager
         for ((i, place) in places.withIndex()) {
             val e = EntityManager.get().create()
@@ -591,6 +591,12 @@ internal class FilamentSceneBridge(
         needsRender = true
     }
 
+    /** The places [setNodeVisible] hides now. */
+    private val hiddenPlaces = HashSet<Int>()
+
+    /** The places hidden now, by the core's `drawVisible`. Test introspection. */
+    fun hiddenPlaces(): Set<Int> = HashSet(hiddenPlaces)
+
     /**
      * Visibility layer bit 0 on the node and every TransformManager descendant; the node's light (if it holds
      * one) shines only while the node is drawn — a hidden group darkens the lights under it.
@@ -598,6 +604,7 @@ internal class FilamentSceneBridge(
     fun setNodeVisible(place: Int, visible: Boolean) {
         if (disposed) return
         val slot = indexToSlot[place] ?: return
+        if (visible) hiddenPlaces.remove(place) else hiddenPlaces.add(place)
         val entity = nodeStates[slot].entity
         if (engine.lightManager.hasComponent(entity)) {
             if (visible) filamentScene.addEntity(entity) else filamentScene.removeEntity(entity)
