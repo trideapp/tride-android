@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Tride commit | `b769a71b7` |
-| Date | 2026-12-01 |
+| Tride commit | `f71b33f4d` |
+| Date | 2026-12-02 |
 | Scene format | 0.78.0 — TrideKit opens `.trd` files of this format and older |
 | Runtime (FFI) | 0.0.85 |
 | Filament | 1.77.1, Tride's build from source (`ws.tride.filament`, in `maven/`) |
