@@ -14,7 +14,8 @@
  *     calls it; `TrideSceneView` does it itself).
  *   - `pixelCopy(bitmap, listener, handler)` — the scene's last frame (`PixelCopy` of either surface).
  *   - `pixelScale` — drawable pixels per dp (`null` = the screen's): a soft scene at 2 on a 3× phone draws
- *     44 % of the pixels; the compositor scales the buffer up.
+ *     44 % of the pixels. A SurfaceView's buffer is scaled up by the compositor; a TextureView is laid out at the
+ *     buffer's size and scaled up to the view, since it sets its buffer to its own size (`onMeasure`).
  *   - `orbitFreeCamera` / `useSceneCamera` — look around with the view's own camera, and back.
  *   - `preferredFps` — frames drawn a second, and the most the scene's logic is woken (it still steps 60 Hz);
  *     `null` = every vsync, as before; changes live (`FramePacer`); Filament's dynamic resolution aims at the
@@ -84,6 +85,7 @@ import com.google.android.filament.Fence
 import com.google.android.filament.android.UiHelper
 import studio.tride.core.TridePointerPhase
 import studio.tride.core.TrideRenderOverrides
+import kotlin.math.max
 
 private const val TAG = TrideLog.VIEW
 
@@ -323,10 +325,11 @@ public class FilamentSurfaceView @JvmOverloads constructor(
             bridge.detachSurface(waitForDriver = surfaceKind == SurfaceKind.SURFACE_VIEW)
         }
         override fun onResized(width: Int, height: Int) {
+            // A TextureView's buffer is its own laid-out size (`onMeasure`), which `UiHelper` reports.
             bufferWidth = width
             bufferHeight = height
             // The swap chain made for the size before would draw this frame at that size (`SwapChainSize`). A
-            // TextureView's `UiHelper` hands the window over again after a resize itself.
+            // TextureView's is made again by `UiHelper` on its resize.
             val stale = swapChainSize.resized(width, height)
             val surface = currentSurface
             if (stale && surfaceKind == SurfaceKind.SURFACE_VIEW && surface != null) bridge.attachSurface(surface, uiHelper.swapChainFlags)
@@ -583,27 +586,66 @@ public class FilamentSurfaceView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        applyPixelScale()
+        // A TextureView's buffer follows in this layout pass (`onMeasure`); a SurfaceView's is set here.
+        if (target is SurfaceView) applyPixelScale()
     }
 
     /**
      * The surface's buffer at [pixelScale] px per dp; pointer and viewport stay in dp (`reportSize`).
-     * No scale (or one at the screen's density or above) hands the buffer back to the layout's size.
+     * No scale (or one at the screen's density or above) hands the buffer back to the layout's size. Sizes are of
+     * the inner size (the view's less its padding). A SurfaceView's through `UiHelper` (`setFixedSize`); a
+     * TextureView's is its own size, set in the layout pass (`onMeasure` / `onLayout`).
      */
     private fun applyPixelScale() {
-        if (width <= 0 || height <= 0) return
-        val density = resources.displayMetrics.density
-        val scale = pixelScale?.takeIf { it < density }
-        if (scale == null) {
-            if (uiHelper.desiredWidth > 0) when (val v = target) {
-                is SurfaceView -> { uiHelper.setDesiredSize(0, 0); v.holder.setSizeFromLayout() }
-                // A TextureView's buffer is set, not followed: the layout's size, kept at each size change.
-                else -> uiHelper.setDesiredSize(width, height)
-            }
-            return
+        val v = target
+        if (v is TextureView) { requestLayout(); return }
+        val innerW = innerWidth(width)
+        val innerH = innerHeight(height)
+        if (innerW <= 0 || innerH <= 0) return
+        val (w, h) = bufferFor(innerW, innerH)
+        when {
+            w != innerW || h != innerH -> uiHelper.setDesiredSize(w, h)
+            // `newTarget` makes a TextureView or a SurfaceView: not a TextureView, so a SurfaceView.
+            uiHelper.desiredWidth > 0 -> { uiHelper.setDesiredSize(0, 0); (v as SurfaceView).holder.setSizeFromLayout() }
         }
-        uiHelper.setDesiredSize((width * scale / density).toInt(), (height * scale / density).toInt())
     }
+
+    /** The buffer for an inner size of [w] × [h] px at [pixelScale]. */
+    private fun bufferFor(w: Int, h: Int): Pair<Int, Int> {
+        val density = resources.displayMetrics.density
+        val scale = pixelScale?.takeIf { it < density } ?: return w to h
+        return max(1, (w * scale / density).toInt()) to max(1, (h * scale / density).toInt())
+    }
+
+    /**
+     * A TextureView's buffer is its own size: the view sets it whenever it makes its layer (`getTextureLayer`, again
+     * after the app's layers went in the background) and on every resize, over whatever was set before. So the
+     * surface ([target]) is measured and laid out at the buffer's size in this same pass and scaled up to the inner
+     * size; a new size reaches the swap chain as its resize (`onSurfaceTextureSizeChanged` → `onResized`). Every
+     * other child is a FrameLayout child as usual.
+     */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val v = target
+        if (v is TextureView) {
+            val (w, h) = bufferFor(innerWidth(measuredWidth), innerHeight(measuredHeight))
+            v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        val v = target
+        if (v is TextureView && v.measuredWidth > 0 && v.measuredHeight > 0) {
+            v.pivotX = 0f
+            v.pivotY = 0f
+            v.scaleX = innerWidth(right - left).toFloat() / v.measuredWidth
+            v.scaleY = innerHeight(bottom - top).toFloat() / v.measuredHeight
+        }
+    }
+
+    private fun innerWidth(outer: Int) = max(0, outer - paddingLeft - paddingRight)
+    private fun innerHeight(outer: Int) = max(0, outer - paddingTop - paddingBottom)
 
     override fun onDetachedFromWindow() {
         attachedToWindow = false

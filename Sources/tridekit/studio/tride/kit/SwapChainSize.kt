@@ -13,7 +13,7 @@
  *     `queueBuffer`, not from the resized window; Filament's driver recreates its swap chain from that
  *     cache, so after a turn it took the size before the turn. A swap chain made anew connects to the
  *     window afresh and reads the new size (AOSP `Surface::connect`). Filament's `UiHelper` does the same
- *     for a resized `TextureView`.
+ *     for a resized `TextureView`, whose buffer is its own laid-out size (`FilamentSurfaceView.onMeasure`).
  *   - Same size again (a format change, a 180° turn) keeps the swap chain.
  */
 package studio.tride.kit
