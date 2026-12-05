@@ -1498,28 +1498,28 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
-    if (lib.uniffi_tride_ffi_checksum_func_audio_corpus_observe() != 62224.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_audio_corpus_observe() != 21162.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_func_build_info() != 23486.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_camera_corpus_observe() != 36241.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_camera_corpus_observe() != 38773.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_cloner_corpus_observe() != 21259.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_cloner_corpus_observe() != 54005.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_deformers_corpus_observe() != 22991.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_deformers_corpus_observe() != 52645.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_func_euler_to_quat() != 25503.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_inputs_corpus_observe() != 63285.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_inputs_corpus_observe() != 1100.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_lsystem_corpus_observe() != 411.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_lsystem_corpus_observe() != 1302.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_func_material_object_seed() != 29860.toShort()) {
@@ -1528,13 +1528,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_func_material_package_info() != 28650.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_material_record_corpus_observe() != 58553.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_material_record_corpus_observe() != 5508.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_noise_corpus_observe() != 22356.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_noise_corpus_observe() != 20169.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_noise_palette_corpus_observe() != 2123.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_noise_palette_corpus_observe() != 34698.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_func_pixelation_grid() != 34165.toShort()) {
@@ -1543,16 +1543,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_func_quat_to_euler() != 49064.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_tags_corpus_observe() != 34144.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_tags_corpus_observe() != 45212.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_func_take_core_notices() != 50196.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_text_corpus_observe() != 58818.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_text_corpus_observe() != 51322.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_timeline_corpus_observe() != 55639.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_func_timeline_corpus_observe() != 13281.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_func_tone_curve() != 5998.toShort()) {
@@ -4350,13 +4350,7 @@ public object FfiConverterTypeEvalDiagnostic: FfiConverterRustBuffer<EvalDiagnos
  */
 data class TickResult (
     /**
-     * JSON Pointers (RFC 6901) of every property mutated by this tick.
-     *
-     * Deprecated since 0.22.0, removed in 0.23.0: use `mutations[i].pointer`.
-     */
-    var `dirtyPointers`: List<kotlin.String>, 
-    /**
-     * Same mutations carried with their JSON-encoded values.
+     * Every property this tick mutated: its JSON Pointer and its typed value.
      */
     var `mutations`: List<TrideMutation>, 
     /**
@@ -4380,7 +4374,6 @@ data class TickResult (
 public object FfiConverterTypeTickResult: FfiConverterRustBuffer<TickResult> {
     override fun read(buf: ByteBuffer): TickResult {
         return TickResult(
-            FfiConverterSequenceString.read(buf),
             FfiConverterSequenceTypeTrideMutation.read(buf),
             FfiConverterSequenceTypeEvalDiagnostic.read(buf),
             FfiConverterSequenceTypeTrideBonePalette.read(buf),
@@ -4388,14 +4381,12 @@ public object FfiConverterTypeTickResult: FfiConverterRustBuffer<TickResult> {
     }
 
     override fun allocationSize(value: TickResult) = (
-            FfiConverterSequenceString.allocationSize(value.`dirtyPointers`) +
             FfiConverterSequenceTypeTrideMutation.allocationSize(value.`mutations`) +
             FfiConverterSequenceTypeEvalDiagnostic.allocationSize(value.`diagnostics`) +
             FfiConverterSequenceTypeTrideBonePalette.allocationSize(value.`bonePalettes`)
     )
 
     override fun write(value: TickResult, buf: ByteBuffer) {
-            FfiConverterSequenceString.write(value.`dirtyPointers`, buf)
             FfiConverterSequenceTypeTrideMutation.write(value.`mutations`, buf)
             FfiConverterSequenceTypeEvalDiagnostic.write(value.`diagnostics`, buf)
             FfiConverterSequenceTypeTrideBonePalette.write(value.`bonePalettes`, buf)
@@ -5240,6 +5231,47 @@ public object FfiConverterTypeTrideDynamicResolutionOptions: FfiConverterRustBuf
             FfiConverterFloat.write(value.`minScale`, buf)
             FfiConverterFloat.write(value.`maxScale`, buf)
             FfiConverterTypeTrideQualityLevel.write(value.`quality`, buf)
+    }
+}
+
+
+
+/**
+ * The host's dynamic resolution: on or off, and the scales Filament may draw at (the share of the
+ * view's pixels along one axis). Clamped as Filament does — `min_scale` within 1/1024…2,
+ * `max_scale` within `min_scale`…2 — each clamp said once; off keeps the scene's scales.
+ */
+data class TrideDynamicResolutionOverride (
+    var `enabled`: kotlin.Boolean, 
+    var `minScale`: kotlin.Float = 0.5f, 
+    var `maxScale`: kotlin.Float = 1.0f
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideDynamicResolutionOverride: FfiConverterRustBuffer<TrideDynamicResolutionOverride> {
+    override fun read(buf: ByteBuffer): TrideDynamicResolutionOverride {
+        return TrideDynamicResolutionOverride(
+            FfiConverterBoolean.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrideDynamicResolutionOverride) = (
+            FfiConverterBoolean.allocationSize(value.`enabled`) +
+            FfiConverterFloat.allocationSize(value.`minScale`) +
+            FfiConverterFloat.allocationSize(value.`maxScale`)
+    )
+
+    override fun write(value: TrideDynamicResolutionOverride, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`enabled`, buf)
+            FfiConverterFloat.write(value.`minScale`, buf)
+            FfiConverterFloat.write(value.`maxScale`, buf)
     }
 }
 
@@ -6290,7 +6322,7 @@ public object FfiConverterTypeTrideMaterialGraphValue: FfiConverterRustBuffer<Tr
 
 
 /**
- * Filament 1.77.1's `gltfio::MaterialKey` (`MaterialProvider.h:48-106`), field for field: what
+ * Filament 1.81.0's `gltfio::MaterialKey` (`MaterialProvider.h:52-126`), field for field: what
  * the host passes to `UbershaderProvider::createMaterialInstance` — the key gltfio's
  * `getMaterialKey` computes for the primitive (`alpha_mode`: `opaque` / `mask` / `blend`).
  */
@@ -6336,7 +6368,23 @@ data class TrideMaterialKey (
     var `hasSpecularTexture`: kotlin.Boolean, 
     var `hasSpecularColorTexture`: kotlin.Boolean, 
     var `specularTextureUv`: kotlin.UByte, 
-    var `specularColorTextureUv`: kotlin.UByte
+    var `specularColorTextureUv`: kotlin.UByte, 
+    var `hasRetroreflection`: kotlin.Boolean, 
+    var `hasRetroreflectionTexture`: kotlin.Boolean, 
+    var `retroreflectionUv`: kotlin.UByte, 
+    var `hasIridescenceTexture`: kotlin.Boolean, 
+    var `iridescenceUv`: kotlin.UByte, 
+    var `hasIridescenceThicknessTexture`: kotlin.Boolean, 
+    var `iridescenceThicknessUv`: kotlin.UByte, 
+    var `hasIridescence`: kotlin.Boolean, 
+    var `anisotropyUv`: kotlin.UByte, 
+    var `hasAnisotropyTexture`: kotlin.Boolean, 
+    var `diffuseTransmissionUv`: kotlin.UByte, 
+    var `hasAnisotropy`: kotlin.Boolean, 
+    var `diffuseTransmissionColorUv`: kotlin.UByte, 
+    var `hasDiffuseTransmissionTexture`: kotlin.Boolean, 
+    var `hasDiffuseTransmissionColorTexture`: kotlin.Boolean, 
+    var `hasDiffuseTransmission`: kotlin.Boolean
 ) {
     
     companion object
@@ -6390,6 +6438,22 @@ public object FfiConverterTypeTrideMaterialKey: FfiConverterRustBuffer<TrideMate
             FfiConverterBoolean.read(buf),
             FfiConverterUByte.read(buf),
             FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -6435,7 +6499,23 @@ public object FfiConverterTypeTrideMaterialKey: FfiConverterRustBuffer<TrideMate
             FfiConverterBoolean.allocationSize(value.`hasSpecularTexture`) +
             FfiConverterBoolean.allocationSize(value.`hasSpecularColorTexture`) +
             FfiConverterUByte.allocationSize(value.`specularTextureUv`) +
-            FfiConverterUByte.allocationSize(value.`specularColorTextureUv`)
+            FfiConverterUByte.allocationSize(value.`specularColorTextureUv`) +
+            FfiConverterBoolean.allocationSize(value.`hasRetroreflection`) +
+            FfiConverterBoolean.allocationSize(value.`hasRetroreflectionTexture`) +
+            FfiConverterUByte.allocationSize(value.`retroreflectionUv`) +
+            FfiConverterBoolean.allocationSize(value.`hasIridescenceTexture`) +
+            FfiConverterUByte.allocationSize(value.`iridescenceUv`) +
+            FfiConverterBoolean.allocationSize(value.`hasIridescenceThicknessTexture`) +
+            FfiConverterUByte.allocationSize(value.`iridescenceThicknessUv`) +
+            FfiConverterBoolean.allocationSize(value.`hasIridescence`) +
+            FfiConverterUByte.allocationSize(value.`anisotropyUv`) +
+            FfiConverterBoolean.allocationSize(value.`hasAnisotropyTexture`) +
+            FfiConverterUByte.allocationSize(value.`diffuseTransmissionUv`) +
+            FfiConverterBoolean.allocationSize(value.`hasAnisotropy`) +
+            FfiConverterUByte.allocationSize(value.`diffuseTransmissionColorUv`) +
+            FfiConverterBoolean.allocationSize(value.`hasDiffuseTransmissionTexture`) +
+            FfiConverterBoolean.allocationSize(value.`hasDiffuseTransmissionColorTexture`) +
+            FfiConverterBoolean.allocationSize(value.`hasDiffuseTransmission`)
     )
 
     override fun write(value: TrideMaterialKey, buf: ByteBuffer) {
@@ -6481,6 +6561,22 @@ public object FfiConverterTypeTrideMaterialKey: FfiConverterRustBuffer<TrideMate
             FfiConverterBoolean.write(value.`hasSpecularColorTexture`, buf)
             FfiConverterUByte.write(value.`specularTextureUv`, buf)
             FfiConverterUByte.write(value.`specularColorTextureUv`, buf)
+            FfiConverterBoolean.write(value.`hasRetroreflection`, buf)
+            FfiConverterBoolean.write(value.`hasRetroreflectionTexture`, buf)
+            FfiConverterUByte.write(value.`retroreflectionUv`, buf)
+            FfiConverterBoolean.write(value.`hasIridescenceTexture`, buf)
+            FfiConverterUByte.write(value.`iridescenceUv`, buf)
+            FfiConverterBoolean.write(value.`hasIridescenceThicknessTexture`, buf)
+            FfiConverterUByte.write(value.`iridescenceThicknessUv`, buf)
+            FfiConverterBoolean.write(value.`hasIridescence`, buf)
+            FfiConverterUByte.write(value.`anisotropyUv`, buf)
+            FfiConverterBoolean.write(value.`hasAnisotropyTexture`, buf)
+            FfiConverterUByte.write(value.`diffuseTransmissionUv`, buf)
+            FfiConverterBoolean.write(value.`hasAnisotropy`, buf)
+            FfiConverterUByte.write(value.`diffuseTransmissionColorUv`, buf)
+            FfiConverterBoolean.write(value.`hasDiffuseTransmissionTexture`, buf)
+            FfiConverterBoolean.write(value.`hasDiffuseTransmissionColorTexture`, buf)
+            FfiConverterBoolean.write(value.`hasDiffuseTransmission`, buf)
     }
 }
 
@@ -6845,13 +6941,6 @@ data class TrideMutation (
      */
     var `pointer`: kotlin.String, 
     /**
-     * The value JSON-encoded.
-     *
-     * Deprecated since 0.22.0, removed in 0.23.0: use `typed_value` (`Json { raw }` carries the
-     * same text for shapes without a typed variant).
-     */
-    var `valueJson`: kotlin.String, 
-    /**
      * Typed payload — avoids JSON serialization overhead (OPT-4).
      */
     var `typedValue`: TrideTypedValue
@@ -6867,20 +6956,17 @@ public object FfiConverterTypeTrideMutation: FfiConverterRustBuffer<TrideMutatio
     override fun read(buf: ByteBuffer): TrideMutation {
         return TrideMutation(
             FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
             FfiConverterTypeTrideTypedValue.read(buf),
         )
     }
 
     override fun allocationSize(value: TrideMutation) = (
             FfiConverterString.allocationSize(value.`pointer`) +
-            FfiConverterString.allocationSize(value.`valueJson`) +
             FfiConverterTypeTrideTypedValue.allocationSize(value.`typedValue`)
     )
 
     override fun write(value: TrideMutation, buf: ByteBuffer) {
             FfiConverterString.write(value.`pointer`, buf)
-            FfiConverterString.write(value.`valueJson`, buf)
             FfiConverterTypeTrideTypedValue.write(value.`typedValue`, buf)
     }
 }
@@ -7763,9 +7849,10 @@ public object FfiConverterTypeTrideRecordStandard: FfiConverterRustBuffer<TrideR
 
 /**
  * The host's render knobs over the scene's render settings; every `None` keeps the
- * scene's value. Bloom, shadows and depth of field only switch off: `Some(true)` keeps the
- * scene's. `temporal_effects: Some(false)` switches off what makes a frame depend on the frames
- * before it — dithering, temporal anti-aliasing, dynamic resolution — for output that repeats.
+ * scene's value. MSAA and dynamic resolution go both ways. Bloom, shadows and depth of field only
+ * switch off: `Some(true)` keeps the scene's. `temporal_effects: Some(false)` switches off what
+ * makes a frame depend on the frames before it — dithering, temporal anti-aliasing, dynamic
+ * resolution — for output that repeats, and wins over `dynamic_resolution`.
  */
 data class TrideRenderOverrides (
     var `msaa`: kotlin.Boolean? = null, 
@@ -7776,7 +7863,8 @@ data class TrideRenderOverrides (
     var `bloom`: kotlin.Boolean? = null, 
     var `shadows`: kotlin.Boolean? = null, 
     var `depthOfField`: kotlin.Boolean? = null, 
-    var `temporalEffects`: kotlin.Boolean? = null
+    var `temporalEffects`: kotlin.Boolean? = null, 
+    var `dynamicResolution`: TrideDynamicResolutionOverride? = null
 ) {
     
     companion object
@@ -7794,6 +7882,7 @@ public object FfiConverterTypeTrideRenderOverrides: FfiConverterRustBuffer<Tride
             FfiConverterOptionalBoolean.read(buf),
             FfiConverterOptionalBoolean.read(buf),
             FfiConverterOptionalBoolean.read(buf),
+            FfiConverterOptionalTypeTrideDynamicResolutionOverride.read(buf),
         )
     }
 
@@ -7803,7 +7892,8 @@ public object FfiConverterTypeTrideRenderOverrides: FfiConverterRustBuffer<Tride
             FfiConverterOptionalBoolean.allocationSize(value.`bloom`) +
             FfiConverterOptionalBoolean.allocationSize(value.`shadows`) +
             FfiConverterOptionalBoolean.allocationSize(value.`depthOfField`) +
-            FfiConverterOptionalBoolean.allocationSize(value.`temporalEffects`)
+            FfiConverterOptionalBoolean.allocationSize(value.`temporalEffects`) +
+            FfiConverterOptionalTypeTrideDynamicResolutionOverride.allocationSize(value.`dynamicResolution`)
     )
 
     override fun write(value: TrideRenderOverrides, buf: ByteBuffer) {
@@ -7813,6 +7903,7 @@ public object FfiConverterTypeTrideRenderOverrides: FfiConverterRustBuffer<Tride
             FfiConverterOptionalBoolean.write(value.`shadows`, buf)
             FfiConverterOptionalBoolean.write(value.`depthOfField`, buf)
             FfiConverterOptionalBoolean.write(value.`temporalEffects`, buf)
+            FfiConverterOptionalTypeTrideDynamicResolutionOverride.write(value.`dynamicResolution`, buf)
     }
 }
 
@@ -10326,6 +10417,38 @@ public object FfiConverterOptionalTypeTrideDatablockMesh: FfiConverterRustBuffer
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeTrideDynamicResolutionOverride: FfiConverterRustBuffer<TrideDynamicResolutionOverride?> {
+    override fun read(buf: ByteBuffer): TrideDynamicResolutionOverride? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeTrideDynamicResolutionOverride.read(buf)
+    }
+
+    override fun allocationSize(value: TrideDynamicResolutionOverride?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeTrideDynamicResolutionOverride.allocationSize(value)
+        }
+    }
+
+    override fun write(value: TrideDynamicResolutionOverride?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeTrideDynamicResolutionOverride.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeTrideEnvironmentDescriptor: FfiConverterRustBuffer<TrideEnvironmentDescriptor?> {
     override fun read(buf: ByteBuffer): TrideEnvironmentDescriptor? {
         if (buf.get().toInt() == 0) {
@@ -12052,7 +12175,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * chunk schedule) and return the observation JSON (`{frames, latestFrame, spectrumHash,
          * tableHash, table}`) — or `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `audioCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -12083,7 +12206,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * camera's lanes as loaded and its world matrices as FNV-1a hashes of their bits) — or
          * `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `cameraCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -12102,7 +12225,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * `audio.<input>.<probe>` as `name=<f32 hex bits>`, is absent without a Sound probe) — or
          * `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `clonerCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -12119,7 +12242,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * `tools/fixtures/core-parity/deformers-corpus.json` and return the observation JSON (`{nodes}` —
          * every bent node's streams hashed bit for bit) — or `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `deformersCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -12153,7 +12276,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * JSON array (one per step: the snapshot, the report, a write's answer, the state after a tick)
          * — or `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `inputsCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -12172,7 +12295,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * topology, contentHash}`) — or `{"error": "…"}`. Swift/Kotlin corpus tests
          * compare it byte-for-byte with the Rust-recorded `expected` block.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `lsystemCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -12216,7 +12339,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * fixture of `tools/fixtures/core-parity/material-record-corpus.json` and return its probes as a
          * JSON array (package named, problem, table, values hash, graph key) — or `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `materialRecordCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -12233,7 +12356,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * fixture of `tools/fixtures/core-parity/noise-corpus.json` and return the observation JSON
          * (`{samples, contentHash, loopExact, minBits, maxBits, headBits}`) — or `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `noiseCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -12250,7 +12373,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * fixture of `tools/fixtures/core-parity/noise-palette-corpus.json` and return the observation
          * JSON (`{samples, contentHash, loopExact, minBits, maxBits, headBits}`) — or `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `noisePaletteCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -12297,7 +12420,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * (`{nodes, contentHash?, turned}` — every turned node's quaternion as `f32` hex bits, the
          * clones' instance hash after the turn pass) — or `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `tagsCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
@@ -12332,7 +12455,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * layout and each Extrude's solid as hashes, the `text.<input>` events, `missingGlyphs`) — or
          * `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `textCorpusObserve`(`fixtureJson`: kotlin.String, `fonts`: List<kotlin.ByteArray>): kotlin.String {
             return FfiConverterString.lift(
@@ -12350,7 +12473,7 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
          * (`{samplesHash, tangentsHash, values, mid}` — the channel's samples and resolved handles as
          * FNV-1a hashes of their `f64` bits) — or `{"error": "…"}`.
          *
-         * Deprecated since 0.22.0, removed in 0.23.0: a probe of Tride's own parity tests, no
+         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
          * replacement.
          */ fun `timelineCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(

@@ -3,8 +3,9 @@
  * `HandlerThread` for the scene's preparation, Logcat, the app's `AssetManager`, the ABIs the device runs.
  *
  * Public API (internal): `mainQueue`, `isMainThread()`, `preparationQueue(name)`, `hostLogLine`,
- * `hostDebugPinned`, `runtimeUnavailable`, `loadHostNatives`, `fallbackBackend`, `filamentVersion`, `AndroidKitAssets`; `isEmulator()` lives with
- * the view (`FilamentSurfaceView.kt`).
+ * `hostDebugPinned`, `runtimeUnavailable`, `loadHostNatives`, `fallbackBackend`, `hostEngineOptions`, `hostKeepsPipelines`,
+ * `hostPipelinesUnsaved`, `hostDestroySwapChain`, `hostReleaseWindow`, `filamentVersion`, `AndroidKitAssets`; `rememberHostContext` (the first view); `isEmulator()` lives with the view
+ * (`FilamentSurfaceView.kt`).
  *
  * Non-obvious constraints:
  *   - Behaviour is the one TrideKit-Android had before the bridge was shared: the same `Handler` calls, the
@@ -12,6 +13,7 @@
  */
 package studio.tride.kit
 
+import android.content.Context
 import android.content.res.AssetManager
 import android.os.Build
 import android.os.Handler
@@ -20,6 +22,8 @@ import android.os.Looper
 import android.os.Process
 import android.util.Log
 import com.google.android.filament.Engine
+import com.google.android.filament.SwapChain
+import java.io.File
 
 /** A `Handler` as a [HostQueue]. */
 private class HandlerQueue(private val handler: Handler) : HostQueue {
@@ -75,6 +79,44 @@ internal fun loadHostNatives() = Unit
 
 /** A Vulkan engine that cannot be made falls back to OpenGL ES. */
 internal val fallbackBackend: Engine.Backend? = Engine.Backend.OPENGL
+
+/** The file a Vulkan engine keeps its pipeline cache in across runs, once a view gave the app's cache. */
+@Volatile private var pipelineCacheFile: File? = null
+
+/**
+ * The app's cache directory, from the first view, before its engine is made. Named without touching the disk
+ * (`Context.getCacheDir` checks and makes it: a StrictMode disk violation on the main thread): Android's
+ * `dataDir/cache`. Filament makes the directory when it first writes the file.
+ */
+internal fun rememberHostContext(context: Context) {
+    if (pipelineCacheFile == null) pipelineCacheFile = pipelineCachePath(context)
+}
+
+/** `cacheDir/tride/vk-pipeline-cache.bin` of the app, without a disk access. */
+internal fun pipelineCachePath(context: Context): File? =
+    context.applicationContext.applicationInfo.dataDir?.let { File(File(File(it, "cache"), "tride"), "vk-pipeline-cache.bin") }
+
+private fun pipelineCacheFor(backend: Engine.Backend): File? = pipelineCacheFile?.takeIf { backend == Engine.Backend.VULKAN }
+
+/** What this platform adds to an engine it makes: a Vulkan engine keeps its pipelines in a file. */
+internal fun hostEngineOptions(builder: Engine.Builder, backend: Engine.Backend) {
+    pipelineCacheFor(backend)?.let { builder.pipelineCacheFile(it.path) }
+}
+
+/** An engine of [backend] made now keeps its pipelines across runs ([hostEngineOptions]). */
+internal fun hostKeepsPipelines(backend: Engine.Backend): Boolean = pipelineCacheFor(backend) != null
+
+/** The process's Vulkan engine has pipelines its file does not hold yet, as of the driver's last collection. */
+internal fun hostPipelinesUnsaved(): Boolean = Engine.isPipelineCacheUnsaved()
+
+/**
+ * [swapChain] destroyed; the reference to its window that Filament took when it was made comes back (0 for none):
+ * Filament keeps it otherwise, and the window, its buffers and a sync fence's descriptor with it, for good.
+ */
+internal fun hostDestroySwapChain(engine: Engine, swapChain: SwapChain): Long = engine.destroySwapChainKeepingWindow(swapChain)
+
+/** A window reference [hostDestroySwapChain] handed over, given back once the driver is past the destroy. */
+internal fun hostReleaseWindow(window: Long) = Engine.releaseNativeWindow(window)
 
 /** The Filament version TrideKit was built with. */
 internal val filamentVersion: String get() = BuildConfig.FILAMENT_VERSION

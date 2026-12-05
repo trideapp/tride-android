@@ -136,11 +136,28 @@ public class TrideKitScene(trdBytes: ByteArray) : AutoCloseable {
     /**
      * Lays the host's render knobs over the scene's render settings: MSAA on or off and its samples (2, 4 or
      * 8), bloom / shadows / depth of field off (`true` keeps the scene's — a knob never turns on what the scene
-     * has off). A field left `null` keeps the scene's value; `null` clears every knob. Applied at once on the
+     * has off), dynamic resolution on or off with its scales (`TrideDynamicResolutionOverride`: Filament draws
+     * the scene at fewer pixels while the GPU is behind; scales clamped as Filament does, minScale 1/1024…2,
+     * maxScale minScale…2, each clamp said once; `temporalEffects = false` switches it off whatever this says).
+     * A field left `null` keeps the scene's value; `null` clears every knob. Applied at once on the
      * view showing the scene, without a reload: the scene plays on and its animated bloom strength, saturation,
      * fog colour and pixelation stay as they are. A bad sample count keeps the scene's, with one warning.
      */
     public fun setRenderOverrides(overrides: TrideRenderOverrides?): Unit = impl.setRenderOverrides(overrides)
+
+    /**
+     * The frames of the view the scene is shown in, counted since that view took the scene: drawn, skipped by
+     * Filament because the GPU was behind, display periods the main thread came late by, wakes the background
+     * tick was not ready for, the GPU time of the last frame Filament timed and the dynamic resolution scale.
+     * `null` while no view shows the scene (and after [close]). The counters only grow: take the difference of
+     * two reads over the window you want — lower quality (`pixelScale`, `preferredFps`, render knobs) when
+     * `framesDroppedByGpu` (the GPU is behind) or `vsyncsMissed` (the main thread is) grow, or turn on dynamic
+     * resolution and let Filament do it. Not on `gpuMillis`: a phone's GPU clock follows the load, so the time
+     * falls when the GPU speeds up, and with several views on the screen the one drawn second counts its
+     * neighbour's work too (do not add the views' numbers). Dynamic resolution reads the same time: use it on a
+     * screen with one playing scene, the others paused. Main thread.
+     */
+    public fun frameStats(): TrideFrameStats? = impl.frameStats()
 
     /** How many state-machine layers the scene has. */
     public val layerCount: Int get() = impl.layerCount

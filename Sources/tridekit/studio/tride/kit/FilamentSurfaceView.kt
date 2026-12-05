@@ -55,6 +55,9 @@
  *     preparation thread and lands one frame later (`TrideKitScene.tickMode`).
  *   - A render rate skips vsyncs by elapsed time: a skipped vsync neither ticks nor draws (it only polls the
  *     drawn-frame fence). Above the screen's rate = every vsync; 0 or less = the default and one diagnostic.
+ *   - The scene's frame statistics count here: a due frame's wake late by display periods the loop never heard
+ *     (the period of the display's refresh rate, followed while the view is attached: an adaptive-rate screen
+ *     going from 120 to 60 Hz changes it, and Filament's pace with it), Filament's answer to each frame (the bridge).
  *   - The frame loop (the scene's tick and the frame) runs while the view is attached to a window that is
  *     shown: a stopped activity — the app in the background — takes no steps and draws nothing (iOS's display
  *     link stops with the app the same way); back on screen the scene goes on from where it stood.
@@ -70,6 +73,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.view.Choreographer
@@ -159,17 +163,11 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         set(value) {
             if (field == value) return
             field = value
-            val rate = RenderRate.resolve(value)
-            if (rate.refused && value != null && !refusedRateReported) {
-                refusedRateReported = true
-                val message = RenderRate.refusalMessage(value)
-                scene?.takeUnless { it.isClosed }?.reportFromView("preferredFps", message) ?: TrideLog.warning(TAG) { message }
-            }
-            pacer.setRate(rate.fps)
+            preferredRate.set(value, scene)
             handPace()
         }
     private val pacer = FramePacer()
-    private var refusedRateReported = false
+    private val preferredRate = PreferredRate(pacer, TAG)
 
     /**
      * The host's render knobs (MSAA, bloom, shadows, depth of field) over the scene's render settings; a field
@@ -307,6 +305,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
             Backend.AUTO -> if (!isEmulator() && supportsVulkan(context)) Engine.Backend.VULKAN else Engine.Backend.OPENGL
         }
         requestedBackend = requested
+        rememberHostContext(context)
         bridge = FilamentSceneBridge(requested)
         bridge.shared.watch(frameQueue)
         MemoryTrim.register(this)
@@ -436,6 +435,8 @@ public class FilamentSurfaceView @JvmOverloads constructor(
                     ScreenDistance.NEAR -> !drewOnSwapChain
                     ScreenDistance.FAR -> false
                 }
+                // A frame due on a wake the busy main thread delayed: the scene's `vsyncsMissed`.
+                if (shown != null && due) bridge.frameCounters.frameDue(pacer.lateVsyncs)
                 if (shown != null && uiHelper.isReadyToRender && due && bridge.render(frameTimeNanos)) {
                     frameCount++
                     drewOnSwapChain = true
@@ -566,14 +567,55 @@ public class FilamentSurfaceView @JvmOverloads constructor(
 
     /** The render rate and this display's refresh rate to Filament (`RenderRate.filamentPace`). */
     private fun handPace() {
-        val (hz, interval) = RenderRate.filamentPace(pacer.fps, display?.refreshRate ?: 60f)
+        val displayHz = displayRate()
+        pacedDisplayHz = displayHz
+        pacer.setDisplayRate(displayHz)
+        val (hz, interval) = RenderRate.filamentPace(pacer.fps, displayHz)
         bridge.setFrameRate(hz, interval)
+    }
+
+    /** The display's refresh rate now (checks may stand in for it). */
+    private fun displayRate(): Float = displayRateForChecks ?: display?.refreshRate ?: 60f
+    internal var displayRateForChecks: Float? = null
+    /** The rate [handPace] last handed on (checks). */
+    internal var pacedDisplayHz = 0f
+        private set
+
+    /** The display's refresh rate changed (an adaptive-rate screen dropping to 60 Hz): the pace follows it. */
+    internal val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            if (disposed || !attachedToWindow || displayId != display?.displayId) return
+            if (displayRate() != pacedDisplayHz) handPace()
+        }
+    }
+    /** [displayListener] is registered (while attached; checks). */
+    internal var followsDisplay = false
+        private set
+
+    private fun followDisplay(on: Boolean) {
+        if (on == followsDisplay) return
+        val displays = context.getSystemService(DisplayManager::class.java) ?: return
+        followsDisplay = on
+        when {
+            !on -> displays.unregisterDisplayListener(displayListener)
+            // From Android 16 a refresh rate change is its own event, delivered only when asked for.
+            Build.VERSION.SDK_INT >= 36 -> displays.registerDisplayListener(
+                context.mainExecutor,
+                DisplayManager.EVENT_TYPE_DISPLAY_CHANGED or DisplayManager.EVENT_TYPE_DISPLAY_REFRESH_RATE,
+                displayListener,
+            )
+            // On this thread's looper: the main one.
+            else -> displays.registerDisplayListener(displayListener, null)
+        }
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        // The display is known from here: its refresh rate reaches Filament.
+        // The display is known from here: its refresh rate reaches Filament, and its changes too.
         handPace()
+        followDisplay(true)
         attachedToWindow = true
         reloadScene()
         startLoop()
@@ -649,6 +691,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         attachedToWindow = false
+        followDisplay(false)
         stopLoop()
         super.onDetachedFromWindow()
     }
@@ -689,6 +732,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         if (disposed) return
         disposed = true
         stopLoop()
+        followDisplay(false)
         // The scene may outlive the view (its owner keeps it): it must not reach this engine again.
         scene?.detach(bridge)
         uiHelper.detach()

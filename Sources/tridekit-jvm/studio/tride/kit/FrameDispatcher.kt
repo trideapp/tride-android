@@ -488,6 +488,12 @@ internal fun materialKeyOf(value: Any?): TrideMaterialKey? {
         hasSpecular = f("hasSpecular"), hasSpecularTexture = f("hasSpecularTexture"),
         hasSpecularColorTexture = f("hasSpecularColorTexture"),
         specularTextureUv = u("specularTextureUv"), specularColorTextureUv = u("specularColorTextureUv"),
+        hasRetroreflection = f("hasRetroreflection"), hasRetroreflectionTexture = f("hasRetroreflectionTexture"), retroreflectionUv = u("retroreflectionUv"),
+        hasIridescenceTexture = f("hasIridescenceTexture"), iridescenceUv = u("iridescenceUv"), hasIridescenceThicknessTexture = f("hasIridescenceThicknessTexture"),
+        iridescenceThicknessUv = u("iridescenceThicknessUv"), hasIridescence = f("hasIridescence"), anisotropyUv = u("anisotropyUv"),
+        hasAnisotropyTexture = f("hasAnisotropyTexture"), diffuseTransmissionUv = u("diffuseTransmissionUv"), hasAnisotropy = f("hasAnisotropy"),
+        diffuseTransmissionColorUv = u("diffuseTransmissionColorUv"), hasDiffuseTransmissionTexture = f("hasDiffuseTransmissionTexture"), hasDiffuseTransmissionColorTexture = f("hasDiffuseTransmissionColorTexture"),
+        hasDiffuseTransmission = f("hasDiffuseTransmission"),
     )
 }
 
@@ -513,12 +519,13 @@ private val KEY_FLAGS = setOf(
     "hasClearCoatRoughnessTexture", "hasClearCoatNormalTexture", "hasClearCoat", "hasTransmission",
     "hasTextureTransforms", "hasTransmissionTexture", "hasSheenColorTexture", "hasSheenRoughnessTexture",
     "hasVolumeThicknessTexture", "hasSheen", "hasIor", "hasVolume", "hasDispersion", "hasSpecular",
-    "hasSpecularTexture", "hasSpecularColorTexture",
+    "hasSpecularTexture", "hasSpecularColorTexture", "hasRetroreflection", "hasRetroreflectionTexture", "hasIridescenceTexture", "hasIridescenceThicknessTexture",
+    "hasIridescence", "hasAnisotropyTexture", "hasAnisotropy", "hasDiffuseTransmissionTexture", "hasDiffuseTransmissionColorTexture", "hasDiffuseTransmission",
 )
 private val KEY_SETS = setOf(
     "metallicRoughnessUv", "baseColorUv", "clearCoatUv", "clearCoatRoughnessUv", "clearCoatNormalUv", "emissiveUv",
     "aoUv", "normalUv", "transmissionUv", "sheenColorUv", "sheenRoughnessUv", "volumeThicknessUv",
-    "specularTextureUv", "specularColorTextureUv",
+    "specularTextureUv", "specularColorTextureUv", "retroreflectionUv", "iridescenceUv", "iridescenceThicknessUv", "anisotropyUv", "diffuseTransmissionUv", "diffuseTransmissionColorUv",
 )
 
 /** The numbers of a decoded value — a number, a vector, or a JSON number array (a 9-float UV matrix); `null` otherwise. */

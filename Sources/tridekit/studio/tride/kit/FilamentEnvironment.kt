@@ -98,7 +98,7 @@ internal class FilamentEnvironment(
             e?.mi?.setParameter("cube", cube, sampler)
             if (e != null && !eraserShown) scene.addEntity(e.entity)
             eraserShown = e != null
-        } else eraser?.let { if (eraserShown) scene.removeEntity(it.entity); eraserShown = false }
+        } else eraser?.let { if (eraserShown) scene.remove(it.entity); eraserShown = false }
         view.blendMode = if (transparent) View.BlendMode.TRANSLUCENT else View.BlendMode.OPAQUE
         setValues(frame)
     }
@@ -111,7 +111,7 @@ internal class FilamentEnvironment(
     fun dispose() {
         dropLight()
         for (full in listOfNotNull(sky, eraser)) {
-            scene.removeEntity(full.entity)
+            scene.remove(full.entity)
             engine.destroyEntity(full.entity)
             EntityManager.get().destroy(full.entity)
             engine.destroyMaterialInstance(full.mi)

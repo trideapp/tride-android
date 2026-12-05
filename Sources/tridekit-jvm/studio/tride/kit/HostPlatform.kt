@@ -4,8 +4,8 @@
  * the jar's own resources.
  *
  * Public API (internal): `mainQueue`, `isMainThread()`, `preparationQueue(name)`, `hostLogLine`,
- * `hostDebugPinned`, `runtimeUnavailable`, `isEmulator()`, `loadHostNatives`, `fallbackBackend`,
- * `desktopBackend`, `filamentVersion`, `ResourceKitAssets`.
+ * `hostDebugPinned`, `runtimeUnavailable`, `isEmulator()`, `loadHostNatives`, `fallbackBackend`, `hostEngineOptions`,
+ * `hostKeepsPipelines`, `hostPipelinesUnsaved`, `hostDestroySwapChain`, `hostReleaseWindow`, `desktopBackend`, `filamentVersion`, `ResourceKitAssets`.
  *
  * Non-obvious constraints:
  *   - `mainQueue` runs jobs on the AWT event thread through `javax.swing.Timer`s, so `removeCallbacks` takes back
@@ -17,6 +17,7 @@
 package studio.tride.kit
 
 import com.google.android.filament.Engine
+import com.google.android.filament.SwapChain
 import java.awt.EventQueue
 import java.util.IdentityHashMap
 import java.util.concurrent.Executors
@@ -113,6 +114,24 @@ internal fun loadHostNatives() {
 
 /** No fallback: the desktop library carries one backend (Windows: Vulkan, macOS: Metal); OpenGL is not built. */
 internal val fallbackBackend: Engine.Backend? = null
+
+/** Nothing added to an engine on the desktop: the pipeline cache file is Android's. */
+internal val hostEngineOptions: (Engine.Builder, Engine.Backend) -> Unit = { _, _ -> }
+
+/** No engine keeps its pipelines across runs on the desktop. */
+internal val hostKeepsPipelines: (Engine.Backend) -> Boolean = { _ -> false }
+
+/** No pipeline cache file on the desktop: nothing waits for a write. */
+internal val hostPipelinesUnsaved: () -> Boolean = { false }
+
+/** [swapChain] destroyed; a desktop swap chain has no window (headless), so no reference comes back. */
+internal fun hostDestroySwapChain(engine: Engine, swapChain: SwapChain): Long {
+    engine.destroySwapChain(swapChain)
+    return 0L
+}
+
+/** Nothing to give back on the desktop ([hostDestroySwapChain] hands over none). */
+internal val hostReleaseWindow: (Long) -> Unit = { _ -> }
 
 /** The backend this desktop library carries. */
 internal val desktopBackend: Engine.Backend

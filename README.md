@@ -1,4 +1,4 @@
-# TrideKit for Android — Tride 0.22.2
+# TrideKit for Android — Tride 0.23.0
 
 Plays Tride scenes (`.trd`) in an Android app: the Tride runtime, Filament rendering (Vulkan on a phone,
 OpenGL ES on the emulator) and a Compose view over them. A scene is built in Tride Editor ([tride-editor](https://github.com/trideapp/tride-editor)) and exported
@@ -14,7 +14,7 @@ what is new — `CHANGELOG.md`.
 
 | | |
 |---|---|
-| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.22.2 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
+| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.23.0 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
 | `maven/` | the same packages as a Maven repository in a folder, to build offline |
 | GitHub Packages | the same packages as this repository's Maven packages — Gradle fetches them with a GitHub token |
 | Releases | `TridePlayer.apk` — the example player, ready to install |
@@ -80,7 +80,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 android { defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "x86_64") } } }   // required, see the requirements
-dependencies { implementation("ws.tride:tridekit-compose:0.22.2") }
+dependencies { implementation("ws.tride:tridekit-compose:0.23.0") }
 ```
 
 3. Put a `.trd` exported from Tride Editor into `src/main/assets/` and show it:
@@ -202,7 +202,7 @@ dependency in `commonMain`, the targets `android` and `jvm` (desktop).
 // shared/build.gradle.kts
 kotlin {
     sourceSets {
-        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.22.2") }
+        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.23.0") }
     }
 }
 ```
@@ -218,7 +218,8 @@ TrideSceneView(scene, Modifier.fillMaxSize())
 `play` / `pause` / `isPlaying`, `tickOnce`, `reset`, `availableBindings`, `setBinding` / `getBinding` with a
 `TrideValue` of its own, `trigger`, `pointer` (a finger the app hands on, in dp), `onEvent`, `onStateChange`,
 `close`. Diagnostics (`onDiagnostic`), `setInputs` and `validateBindings` are not in common code in this
-release. Pictures, sound, scrolling and the render knobs stay in `tridekit` / `tridekit-compose`, which
+release. The render knobs (`setRenderOverrides`, dynamic resolution included) and frame statistics
+(`frameStats`) are in common code. Pictures, sound and scrolling stay in `tridekit` / `tridekit-compose`, which
 `androidMain` can use directly. Main thread only.
 
 On Android it is TrideKit itself. On the desktop (`jvm`) it is TrideKit for desktop (`ws.tride:tridekit-jvm`,
@@ -228,7 +229,7 @@ comes in a runtime jar per platform, which the desktop app adds itself:
 ```kotlin
 // desktopApp/build.gradle.kts
 dependencies {
-    implementation("ws.tride:tridekit-jvm-runtime-macos-arm64:0.22.2")   // or tridekit-jvm-runtime-windows-x64
+    implementation("ws.tride:tridekit-jvm-runtime-macos-arm64:0.23.0")   // or tridekit-jvm-runtime-windows-x64
 }
 ```
 

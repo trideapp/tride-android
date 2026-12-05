@@ -8,8 +8,11 @@
  *   - Each platform's `HostPlatform.kt` defines, with these exact names: `mainQueue`, `isMainThread()`,
  *     `preparationQueue(name)`, `hostLogLine(level, tag, message)`, `hostDebugPinned(tag)`,
  *     `runtimeUnavailable(error)`, `isEmulator()`, `filamentVersion`, `loadHostNatives()` (before the core or
- *     Filament is touched), `fallbackBackend` (the engine a failed backend falls back to, or none); and its own
- *     `HostImageDecoder`.
+ *     Filament is touched), `fallbackBackend` (the engine a failed backend falls back to, or none),
+ *     `hostEngineOptions(builder, backend)` and `hostKeepsPipelines(backend)` (what the platform adds to an engine it
+ *     makes: Android's Vulkan pipeline cache file), `hostPipelinesUnsaved()` (pipelines wait for that file's write),
+ *     `hostDestroySwapChain(engine, swapChain)` (the window reference
+ *     the destroyed swap chain held, or 0) and `hostReleaseWindow(window)`; and its own `HostImageDecoder`.
  *
  * Non-obvious constraints:
  *   - The seams carry no logic of the bridge: a decision taken on one platform only is a seam's answer (the

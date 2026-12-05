@@ -6,7 +6,10 @@
  * Non-obvious constraints:
  *   - The frame is one or two display frames behind the scene (the read-back); its rows come top first
  *     (`TrideKitFrame`) and are drawn as they come.
- *   - [pixelScale] = drawable pixels per dp (`null` = the window's own density).
+ *   - [pixelScale] = drawable pixels per dp (`null` = the window's own density); [preferredFps] = frames Filament
+ *     draws a second (`TrideKitOffscreen.preferredFps`, Android's rule), its pace on the default screen's refresh
+ *     rate. Compose's frame clock still asks for every display frame while the scene plays, so the window redraws
+ *     that often; the saving is Filament's frames.
  *   - One Skia bitmap per frame size, its pixels replaced each frame (no native image per frame); a still scene
  *     asks Compose for no frames (`TrideKitOffscreen.wantsFrames`) until it wakes (`onWake`).
  *   - The view is released with the composable; the scene stays the caller's.
@@ -17,6 +20,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,13 +47,17 @@ import kotlin.coroutines.resume
 import studio.tride.core.TridePointerPhase as CorePointerPhase
 
 @Composable
-public actual fun TrideSceneView(scene: TrideKitScene, modifier: Modifier, pixelScale: Float?) {
+public actual fun TrideSceneView(scene: TrideKitScene, modifier: Modifier, pixelScale: Float?, preferredFps: Int?) {
     val kit = (scene.platform as KitPlatformScene).kit
     val density = LocalDensity.current.density
     val offscreen = remember(kit) { TrideKitOffscreen(kit) }
     var image by remember(kit) { mutableStateOf<ImageBitmap?>(null) }
     // The bitmap is the same object frame after frame: the count tells Compose to draw again.
     var shown by remember(kit) { mutableLongStateOf(0L) }
+    SideEffect {
+        offscreen.displayRefreshRate = screenRefreshRate()
+        offscreen.preferredFps = preferredFps
+    }
     DisposableEffect(offscreen) {
         val pixels = FramePixels()
         offscreen.onFrame = { frame -> image = pixels.image(frame); shown++ }
@@ -131,4 +139,12 @@ private class FramePixels : AutoCloseable {
         bitmap = null
         composeBitmap = null
     }
+}
+
+/** The default screen's refresh rate (60 when AWT does not know it, or headless). */
+private fun screenRefreshRate(): Float = try {
+    val rate = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate
+    if (rate > 0) rate.toFloat() else 60f
+} catch (e: java.awt.HeadlessException) {
+    60f
 }

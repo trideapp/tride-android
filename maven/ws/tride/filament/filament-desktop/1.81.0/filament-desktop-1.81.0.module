@@ -1,0 +1,116 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "ws.tride.filament",
+    "module": "filament-desktop",
+    "version": "1.81.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.annotation",
+          "module": "annotation",
+          "version": {
+            "requires": "1.9.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "filament-desktop-1.81.0.jar",
+          "url": "filament-desktop-1.81.0.jar",
+          "size": 323903,
+          "sha512": "01ff6ac6240562a4cc6988c9fdcf2a1b8f2fd23e335d5339eac14bffe2949ae8fba542e32efb6d7fe9b0d09816783bd887494dae65c197b8ec5695d2b1d3de74",
+          "sha256": "e26aa2a1529d3bbef126996a950cd42111585fb8baa4667cc82de013689d9383",
+          "sha1": "6c7953ad17cc4a1751c6b02910a6b618c142d2bf",
+          "md5": "f914b3099f58dcb8005f1a9c0852cc4a"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.annotation",
+          "module": "annotation",
+          "version": {
+            "requires": "1.9.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "filament-desktop-1.81.0.jar",
+          "url": "filament-desktop-1.81.0.jar",
+          "size": 323903,
+          "sha512": "01ff6ac6240562a4cc6988c9fdcf2a1b8f2fd23e335d5339eac14bffe2949ae8fba542e32efb6d7fe9b0d09816783bd887494dae65c197b8ec5695d2b1d3de74",
+          "sha256": "e26aa2a1529d3bbef126996a950cd42111585fb8baa4667cc82de013689d9383",
+          "sha1": "6c7953ad17cc4a1751c6b02910a6b618c142d2bf",
+          "md5": "f914b3099f58dcb8005f1a9c0852cc4a"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "filament-desktop-1.81.0-sources.jar",
+          "url": "filament-desktop-1.81.0-sources.jar",
+          "size": 229633,
+          "sha512": "9a343af9698bef403cefd2bd3a3d82f4f09fc38d395998dfab83153011e827c01bbda7ea761e2c96a800782a46ea0466cd0b0fbeb875f175972c1f76b357eb33",
+          "sha256": "e29308bb83b0cf64bd4a151e687b3cae6a0bb1704d64c4478f5e6a05410a292f",
+          "sha1": "8b99af125a082629f4658da7e0dc47a71f33a7d0",
+          "md5": "aa2153f5e1a1bdb2336996a76bca878c"
+        }
+      ]
+    }
+  ]
+}

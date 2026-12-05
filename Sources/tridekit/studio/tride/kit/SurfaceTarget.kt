@@ -10,8 +10,8 @@
  *     a Renderer when the view gave its own back (the first one is made with the target); `detach(waitForDriver)` — the window goes, the Renderer stays;
  *     `giveBack()` — swap chain and Renderer go, the window stays (a view far from the screen, a memory trim);
  *     `destroy()`.
- *   - `setFrameRate(refreshRate, interval)`, `displayRefreshRate` / `frameInterval`; `gpuFrameMillis`,
- *     `stallDriver`, `swapChainsMade` (checks).
+ *   - `setFrameRate(refreshRate, interval)`, `displayRefreshRate` / `frameInterval`; `lastGpuMillis` (the
+ *     scene's frame statistics), `timesFrames`; `gpuFrameMillis`, `stallDriver`, `swapChainsMade` (checks).
  *
  * Non-obvious constraints:
  *   - Letting go of a swap chain waits for the driver only when asked ([waitForDriver]: a SurfaceView's window
@@ -20,9 +20,15 @@
  *     after it waits, unless a fence put behind that destroy has signalled already (a view far from the screen
  *     long ago). The engine's one command stream orders the rest: the old swap chain goes before a new one on
  *     the same window is made.
+ *   - Filament keeps a reference to the window of every swap chain it made on one until it is given back: the
+ *     destroy hands it over (`hostDestroySwapChain`), and the engine gives it back once the driver is past the
+ *     destroy (`SharedEngine.releaseWindow`) — at once after the wait for a SurfaceView, behind the queue otherwise.
+ *     A reference kept holds the window, its buffers and a sync fence's descriptor for the life of the process.
  *   - A Renderer let go of is retired to the engine (`SharedEngine.retire`): Filament's destroy of it waits for
- *     the whole queue, a neighbour's compile included. A new one gets what the old one held: the clear options
- *     and the pace (its frame history starts empty).
+ *     the whole queue, a neighbour's compile included. The view's next Renderer is its own again while the engine
+ *     keeps it (a view far and back makes none), else another retired one or a new one; each gets the clear
+ *     options and the view's pace. Filament's frame history goes with the Renderer: one another view drew with
+ *     shows that view's GPU times until this view's frames replace them.
  *   - Every frame clears the colour buffer to (0, 0, 0, 0): nothing behind the scene's environment, and the
  *     16-padded post-processing buffers never hold undefined texels (tile-based GPUs pulled them into the
  *     right / top edges as blobs under TAA / DOF / bloom / SSAO).
@@ -42,10 +48,17 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
     private var destroyed = false
     /** A swap chain went without a wait: signalled once the driver is out of the window (`null` = settled). */
     private var unsettled: Fence? = null
-    /** The pace was set once: every Renderer of this view gets it. */
-    private var paced = false
+    /** The Renderer this view gave back last: taken again while the engine still keeps it. */
+    private var givenBack: Renderer? = null
 
-    // The view's first Renderer from the start, as a view always had: it holds the pace before any window.
+    /** The display refresh rate and frame interval Filament holds (`setFrameRate`); 60 and 1 = its own defaults. */
+    var displayRefreshRate: Float = 60f
+        private set
+    var frameInterval: Int = 1
+        private set
+
+    // The view's first Renderer from the start, as a view always had: it holds the pace before any window (the pace
+    // above is set by then).
     init { renderer = newRenderer() }
 
     /** Swap chains made on this view so far (checks: a view on the far boundary must not make one each frame). */
@@ -72,9 +85,11 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
 
     fun detach(waitForDriver: Boolean) {
         val sc = swapChain
+        // The window reference the swap chain held (0: none), given back once the driver is past its destroy.
+        var window = 0L
         if (sc != null) {
             swapChain = null
-            engine.destroySwapChain(sc)
+            window = hostDestroySwapChain(engine, sc)
             shared.swapChainGone()
         } else {
             val fence = unsettled ?: return
@@ -83,12 +98,15 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
         }
         if (waitForDriver) {
             engine.flushAndWait()
+            shared.releaseWindow(window, behindQueue = false)
             settle()
         } else {
             // The engine's one stream: a fence behind the destroy signals once the driver let go of the window.
             unsettled?.let { engine.destroyFence(it) }
             unsettled = engine.createFence()
             engine.flush()
+            // Not on `unsettled`: `settle` and `destroy` drop that fence without waiting for it.
+            shared.releaseWindow(window, behindQueue = true)
         }
     }
 
@@ -102,7 +120,8 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
         detach(waitForDriver = false)
         val r = renderer ?: return
         renderer = null
-        // Destroying a Renderer waits for the engine's whole queue: the engine does it once no frame is queued.
+        givenBack = r
+        // Destroying a Renderer waits for the engine's whole queue: the engine keeps it for a view or a quiet queue.
         shared.retire(r)
     }
 
@@ -115,21 +134,16 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
         destroyed = true
     }
 
-    private fun newRenderer(): Renderer = engine.createRenderer().apply {
+    private fun newRenderer(): Renderer = shared.takeRenderer(givenBack).apply {
+        givenBack = null
         clearOptions = Renderer.ClearOptions().apply {
             clearColor = doubleArrayOf(0.0, 0.0, 0.0, 0.0)
             clear = true
             discard = true
         }
-        shared.rendererMade()
-        if (paced) applyPace(this)
+        // A retired one may hold another view's pace; the defaults are a pace too (60 Hz, every vsync).
+        applyPace(this)
     }
-
-    /** The display refresh rate and frame interval Filament holds (`setFrameRate`); 60 and 1 = its own defaults. */
-    var displayRefreshRate: Float = 60f
-        private set
-    var frameInterval: Int = 1
-        private set
 
     /**
      * The view's pace (`RenderRate.filamentPace`): dynamic resolution aims at `1000 × interval / refreshRate` ms of
@@ -141,15 +155,14 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
         if ((hz == displayRefreshRate && n == frameInterval) || destroyed) return
         displayRefreshRate = hz
         frameInterval = n
-        paced = true
         renderer?.let { applyPace(it) }
     }
 
     private fun applyPace(r: Renderer) {
         r.setDisplayInfo(Renderer.DisplayInfo().apply { this.refreshRate = displayRefreshRate })
-        // Every field but the interval at the engine's own defaults (the Java class's differ from them).
+        // Our interval; every other field at Filament's defaults, written out because the pace depends on them.
         r.setFrameRateOptions(Renderer.FrameRateOptions().apply {
-            this.interval = frameInterval.toFloat()
+            this.interval = frameInterval
             headRoomRatio = 0f
             scaleRate = 1f / 8f
             history = 15
@@ -162,6 +175,34 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
         val history = Array(r.maxFrameHistorySize) { Renderer.FrameInfo() }
         val n = r.getFrameInfoHistory(history)
         return (0 until n).map { history[it] }.filter { it.gpuFrameDuration > 0 }.associate { it.frameId to it.gpuFrameDuration / 1e6 }
+    }
+
+    private var history: Array<Renderer.FrameInfo>? = null
+
+    /** Filament's frame history of this view's Renderer, newest first, into one array kept for the next read. */
+    private fun readHistory(r: Renderer): Pair<Array<Renderer.FrameInfo>, Int> {
+        val kept = history?.takeIf { it.size == r.maxFrameHistorySize }
+            ?: Array(r.maxFrameHistorySize) { Renderer.FrameInfo() }.also { history = it }
+        return kept to r.getFrameInfoHistory(kept)
+    }
+
+    /**
+     * The GPU time of the newest frame Filament timed, the median of its recent frames (`denoisedGpuFrameDuration`),
+     * in ms; `null` before three frames were timed, without a Renderer, or where the backend times none.
+     */
+    fun lastGpuMillis(): Double? {
+        val r = renderer ?: return null
+        val (frames, n) = readHistory(r)
+        if (n == 0) return null
+        val denoised = frames[0].denoisedGpuFrameDuration
+        return if (denoised > 0) denoised / 1e6 else null
+    }
+
+    /** Filament timed a frame of this view's Renderer (its history keeps the last 16); `null` without one. */
+    fun timesFrames(): Boolean? {
+        val r = renderer ?: return null
+        val (frames, n) = readHistory(r)
+        return (0 until n).any { frames[it].gpuFrameDuration > 0 }
     }
 
     /** Holds Filament's driver thread for [nanos] — the engine's, so every view's (tests). */

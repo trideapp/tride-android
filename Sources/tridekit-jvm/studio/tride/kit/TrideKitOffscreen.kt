@@ -6,7 +6,8 @@
  *
  * Public API: `TrideKitOffscreen(scene)`, `resize(widthPx, heightPx, pixelsPerDp)`, `frame(frameTimeNanos)` (any
  * monotonic clock: only its differences step the scene) →
- * whether a frame was drawn, `onFrame` (the read-back pixels, `TrideKitFrame`), `wantsFrames` / `onWake` (a frame
+ * whether a frame was drawn, `preferredFps` (frames drawn a second, Android's rule), `displayRefreshRate` (the
+ * screen the frames go to, for Filament's pace), `filamentRefreshRate` / `filamentInterval` (checks), `onFrame` (the read-back pixels, `TrideKitFrame`), `wantsFrames` / `onWake` (a frame
  * loop may stand while the scene is still), `close()`; `TrideKitFrame`
  * (`width`, `height`, `rgba` — premultiplied RGBA8, sRGB, rows from the TOP).
  *
@@ -20,6 +21,10 @@
  *   - Rows come top first: Metal and Vulkan read back the top row first (Filament's `readPixels` counts only its
  *     offsets from the bottom left; OpenGL alone would give the bottom row first, and the desktop does not use it).
  *   - The scene is the caller's: `close()` lets go of the view, never of the scene.
+ *   - The scene's frame statistics count here as on Android, in periods of `displayRefreshRate` (60 unless the app
+ *     says its screen's): a due frame's late wake, and a gap in the app's frame calls while it wanted frames (its
+ *     main thread was busy; a loop that stood because nothing was wanted counts nothing). A due frame not drawn
+ *     because both read-backs are still out counts in `framesDroppedByGpu`, as a frame Filament skips.
  */
 package studio.tride.kit
 
@@ -37,7 +42,8 @@ public class TrideKitOffscreen(private val scene: TrideKitScene) : AutoCloseable
     // Before the bridge below: a call from another thread makes no engine.
     init { check(isMainThread()) { "TrideKitOffscreen belongs to the main thread" } }
 
-    private val bridge = FilamentSceneBridge(desktopBackend)
+    /** The view's bridge (checks read what it draws). */
+    internal val bridge = FilamentSceneBridge(desktopBackend)
     private val pacer = FramePacer()
     private var width = 0
     private var height = 0
@@ -62,6 +68,53 @@ public class TrideKitOffscreen(private val scene: TrideKitScene) : AutoCloseable
     public var onWake: (() -> Unit)?
         get() = bridge.onWake
         set(value) { bridge.onWake = value }
+
+    /**
+     * Frames drawn a second, and the most the scene's logic is woken — it still runs 60 steps a second, so
+     * animations and timings stay the same. `null` = every frame the app asks for (as before); 0 or less = the
+     * default and one diagnostic. Changes at once. Filament's dynamic resolution aims at this rate's frame time on
+     * [displayRefreshRate]. The pacing is of Filament's frames: an app that calls `frame` on every display frame
+     * (Compose's frame clock) still redraws its own window that often.
+     */
+    public var preferredFps: Int? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            preferredRate.set(value, scene)
+            handPace()
+        }
+    private val preferredRate = PreferredRate(pacer, TrideLog.VIEW)
+
+    /** The refresh rate of the screen the frames are shown on (0 or less = 60), for Filament's pace. */
+    public var displayRefreshRate: Float = 60f
+        set(value) {
+            if (field == value) return
+            field = value
+            handPace()
+        }
+
+    /** The refresh rate and interval Filament's dynamic resolution aims at (`1000 × interval / rate` ms; checks). */
+    public val filamentRefreshRate: Float get() = bridge.displayRefreshRate
+    public val filamentInterval: Int get() = bridge.frameInterval
+
+    private fun handPace() {
+        pacer.setDisplayRate(displayRefreshRate)
+        val (hz, interval) = RenderRate.filamentPace(pacer.fps, displayRefreshRate)
+        bridge.setFrameRate(hz, interval)
+    }
+
+    /** The app's clock at the last `frame`: a long gap means its loop stood, and the pace starts again. */
+    private var lastFrameTimeNanos = 0L
+
+    /** [wantsFrames] after the last `frame`: the app's loop should not have stood since. */
+    private var wantedFrames = false
+
+    /** Display periods of a stall of [gapNanos] beyond the one wake the rate asked for (whole periods). */
+    private fun stalledVsyncs(gapNanos: Long): Int {
+        val hz = if (displayRefreshRate > 0f) displayRefreshRate.toDouble() else 60.0
+        val wake = pacer.fps?.let { maxOf(1, Math.round(hz / it).toInt()) } ?: 1
+        return (Math.round(gapNanos * hz / 1e9).toInt() - wake).coerceAtLeast(0)
+    }
 
     /** Frames drawn (checks). */
     public var framesDrawn: Long = 0L
@@ -101,10 +154,24 @@ public class TrideKitOffscreen(private val scene: TrideKitScene) : AutoCloseable
     /** One display frame at [frameTimeNanos]: the scene steps, and draws when due; `true` = a frame was drawn. */
     public fun frame(frameTimeNanos: Long): Boolean {
         if (closed || scene.isClosed || width == 0) return false
-        if (!pacer.admit(frameTimeNanos)) return false
+        // The loop stood (a still scene wants no frames): the pace starts again, as Android's view does on its loop.
+        // A gap while frames were wanted is the app's main thread late: its periods beyond one wake are missed.
+        val stoodNanos = 2 * maxOf(1_000_000_000L / (pacer.fps ?: 60), 16_666_667L)
+        val gap = frameTimeNanos - lastFrameTimeNanos
+        var stallLate = 0
+        if (lastFrameTimeNanos != 0L && gap > stoodNanos) {
+            if (wantedFrames) stallLate = stalledVsyncs(gap)
+            pacer.reset()
+        }
+        lastFrameTimeNanos = frameTimeNanos
+        if (!pacer.admit(frameTimeNanos)) { wantedFrames = wantsFrames; return false }
         scene.onFrame(frameTimeNanos, pacer.maxStepMs)
         val due = bridge.needsRender || scene.isPlaying || bridge.temporalAntiAliasing
-        if (!due || busy.all { it }) return false
+        if (due) bridge.frameCounters.frameDue(pacer.lateVsyncs + stallLate)
+        wantedFrames = wantsFrames
+        if (!due) return false
+        // Both read-backs still out: the GPU has not finished the frames before, as when Filament skips one.
+        if (busy.all { it }) { bridge.frameCounters.frameBegun(drawn = false); return false }
         // Filament paces by its steady clock; an app's frame clock may count from another origin (Compose
         // Desktop's does): 0 = "now" for Filament, the app's time only steps the scene.
         if (!bridge.render(0L)) return false

@@ -1,12 +1,12 @@
 /**
  * `TrideKitScene` — one Tride scene for Kotlin Multiplatform common code: the names of
  * TrideKit's `TrideKitScene` on Android and iOS, the part common code needs (clock, bindings, triggers, the
- * finger, events, state changes). Everything else — pictures, sound, scrolling, render knobs — stays in the
- * platform SDK.
+ * finger, events, state changes, render knobs, frame statistics). Everything else — pictures, sound,
+ * scrolling — stays in the platform SDK.
  *
  * Public API: `TrideKitScene(bytes)`, `play` / `pause` / `isPlaying`, `tickOnce(dtMs)`, `reset`,
  * `availableBindings`, `setBinding` / `getBinding`, `trigger`, `pointer(phase, x, y)`, `onEvent`,
- * `onStateChange`, `close`; `TrideKitPlatform.isSupported`.
+ * `onStateChange`, `setRenderOverrides`, `frameStats`, `close`; `TrideKitPlatform.isSupported`.
  *
  * Non-obvious constraints:
  *   - Main thread only, as both platforms require.
@@ -66,6 +66,23 @@ public class TrideKitScene(bytes: ByteArray) : AutoCloseable {
     public fun onStateChange(handler: (TrideKitStateChange) -> Unit): TrideKitSubscription =
         platform.onStateChange(handler)
 
+    /**
+     * Lays the host's render knobs over the scene's render settings, as TrideKit's platform scene does: MSAA on
+     * or off and its samples (2, 4 or 8), bloom / shadows / depth of field off (`true` keeps the scene's),
+     * dynamic resolution on or off with its scales, `temporalEffects = false` for frames that do not depend on
+     * the ones before (it switches dynamic resolution off too). A field left `null` keeps the scene's value;
+     * `null` clears every knob. Applied at once on the view showing the scene, without a reload.
+     */
+    public fun setRenderOverrides(overrides: TrideKitRenderOverrides?): Unit = platform.setRenderOverrides(overrides)
+
+    /**
+     * The frames of the view the scene is shown in, counted since that view took the scene; `null` while no view
+     * shows it. The counters only grow: take the difference of two reads over the window you want. Lower quality
+     * (`pixelScale`, `preferredFps`, the render knobs) when `framesDroppedByGpu` or `vsyncsMissed` grow, or turn
+     * on dynamic resolution and let Filament do it — not on `gpuMillis` (see [TrideFrameStats]).
+     */
+    public fun frameStats(): TrideFrameStats? = platform.frameStats()
+
     /** Releases the runtime — after the scene's view is gone. */
     override fun close(): Unit = platform.close()
 }
@@ -84,6 +101,8 @@ internal interface PlatformScene : AutoCloseable {
     fun pointer(phase: TridePointerPhase, x: Float, y: Float)
     fun onEvent(handler: (TrideKitEvent) -> Unit): TrideKitSubscription
     fun onStateChange(handler: (TrideKitStateChange) -> Unit): TrideKitSubscription
+    fun setRenderOverrides(overrides: TrideKitRenderOverrides?)
+    fun frameStats(): TrideFrameStats?
 }
 
 internal expect val platformSupportsScenes: Boolean

@@ -34,7 +34,11 @@
  *   - The render knobs are laid over the scene's settings by the runtime (`renderSettingsWith`), never here; no
  *     knob = exactly the scene's settings. A change is applied on the same view at once (no reload, the scene
  *     plays on), the live render leaves stay on top, and an on-demand view draws one frame. Cleared over a
- *     scene without render settings, the view draws as a new one (`restoreInitialRenderSettings`).
+ *     scene without render settings, the view draws as a new one (`restoreInitialRenderSettings`). Dynamic
+ *     resolution the host turns on is watched for frame times (`watchFrameTime`): a backend that times none is
+ *     said once.
+ *   - Frame statistics (`frameStats`) are the attached bridge's counters, started at zero by every attach; a late
+ *     background tick counts there too. No view = `null`.
  *   - A tick after a move of the bridge's own camera sends it with `setViewport` first (Look at Camera tags turn toward it on that tick).
  *   - The view's steps run on TrideKit's preparation thread (`tickMode`, `ScenePreparation`): a frame of the view
  *     applies the frame that thread finished, then queues the next tick — the picture one display frame behind.
@@ -857,6 +861,9 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         settleFrame()
         this.bridge = bridge
         bridge.onLoadProblem = ::reportLoad
+        bridge.onRenderNotice = { subject, message -> report(TrideKitDiagnosticKind.RUNTIME, subject, message) }
+        // The numbers are this scene's in this view: from zero, whatever the view counted before it took the scene.
+        bridge.frameCounters.reset()
         // The new renderables hold no weights yet: forget the old vectors before this attach's frames fill them.
         morphWeights.reset()
         val materialPackage = { name: String -> assets?.read("tride/materials/$name.filamat") }
@@ -1327,6 +1334,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             return
         }
         bridge.applyRenderSettings(settings)
+        // Dynamic resolution the host turned on needs Filament's frame times: said once if none come.
+        if (knobs?.dynamicResolution?.enabled == true && settings.dynamicResolution.enabled) bridge.watchFrameTime()
     }
 
     /**
@@ -1407,6 +1416,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         inFlight?.let { frame ->
             if (!frame.isDone) {
                 preparation.unfinished++
+                bridge?.frameCounters?.stepLate()
                 carriedMs += dtMs
                 return
             }
@@ -1498,6 +1508,11 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     /** One frame of the view with [dtMs], as the view's loop makes it, playing or not (tests). */
     internal fun wakeOnce(dtMs: Float, maxStepMs: Float = MAX_DT_MS) { checkOpenOnMain(); wake(dtMs, maxStepMs, whilePlaying = false) }
+
+    public fun frameStats(): TrideFrameStats? {
+        checkMain()
+        return bridge?.frameStats()
+    }
 
     public fun preparationReport(): Map<String, Double> {
         checkMain()

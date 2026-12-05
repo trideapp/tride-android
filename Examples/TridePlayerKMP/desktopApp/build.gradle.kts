@@ -19,9 +19,9 @@ val tridePlatform: String? = System.getProperty("os.name").let { os ->
 dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
-    tridePlatform?.let { implementation("ws.tride:tridekit-jvm-runtime-$it:0.22.2") }
+    tridePlatform?.let { implementation("ws.tride:tridekit-jvm-runtime-$it:0.23.0") }
     // TrideKit for desktop itself, for the frame drawn without a window (`--image`, Main.kt).
-    implementation("ws.tride:tridekit-jvm:0.22.2")
+    implementation("ws.tride:tridekit-jvm:0.23.0")
 }
 
 // Runs on JDK 17 and later, whichever JDK builds it.

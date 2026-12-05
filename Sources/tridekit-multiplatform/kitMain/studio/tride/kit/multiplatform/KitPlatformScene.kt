@@ -2,11 +2,13 @@
  * The platform side of `TrideKitScene` on Android and on the desktop JVM: every call goes to TrideKit's
  * `studio.tride.kit.TrideKitScene` — the AAR's on Android, `:tridekit-jvm`'s on desktop, one source for both;
  * no scene logic here. Values and records convert at the edge, the runtime's `TrideValue` ⇄ the
- * common one. This folder is a source root of both `androidMain` and `jvmMain`.
+ * common one, the render knobs and frame statistics field by field. This folder is a source root of both `androidMain` and `jvmMain`.
  */
 package studio.tride.kit.multiplatform
 
+import studio.tride.core.TrideDynamicResolutionOverride as CoreDynamicResolution
 import studio.tride.core.TridePointerPhase as CorePointerPhase
+import studio.tride.core.TrideRenderOverrides as CoreRenderOverrides
 import studio.tride.core.TrideValue as CoreValue
 import studio.tride.kit.TrideKitScene as KitScene
 
@@ -48,8 +50,28 @@ internal class KitPlatformScene(val kit: KitScene) : PlatformScene {
         return TrideKitSubscription { subscription.cancel() }
     }
 
+    override fun setRenderOverrides(overrides: TrideKitRenderOverrides?) = kit.setRenderOverrides(overrides?.toCore())
+
+    override fun frameStats(): TrideFrameStats? = kit.frameStats()?.let { s ->
+        TrideFrameStats(
+            s.framesDrawn, s.framesDroppedByGpu, s.vsyncsMissed, s.stepsLate, s.gpuMillis, s.targetFrameMillis,
+            s.resolutionScaleX, s.resolutionScaleY,
+        )
+    }
+
     override fun close() = kit.close()
 }
+
+// A sample count no UByte holds goes to the core as 0, which it refuses as it refuses 3 (the scene's count stays).
+internal fun TrideKitRenderOverrides.toCore(): CoreRenderOverrides = CoreRenderOverrides(
+    msaa = msaa,
+    msaaSamples = msaaSamples?.let { if (it in 0..255) it.toUByte() else 0u },
+    bloom = bloom,
+    shadows = shadows,
+    depthOfField = depthOfField,
+    temporalEffects = temporalEffects,
+    dynamicResolution = dynamicResolution?.let { CoreDynamicResolution(it.enabled, it.minScale, it.maxScale) },
+)
 
 internal fun TrideValue.toCore(): CoreValue = when (this) {
     is TrideValue.Bool -> CoreValue.Bool(value)

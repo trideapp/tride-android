@@ -12,13 +12,19 @@
  *     destroyed when its last user lets go (its instances are gone by then: Filament refuses otherwise).
  *   - `acquireIblMap(ktx)` / `releaseIblMap(map)` — a lighting map's cube and SH, the same way. Each view builds
  *     its own `IndirectLight` over them: its intensity and rotation are the view's.
- *   - `watch(queue)` / `unwatch(queue)` — a view's "own frame queued" probe; `retire(renderer)` — a Renderer let
- *     go of, destroyed later (below); `afterQueue(action)` — [action] on the main thread once what is queued now has
- *     executed (a TextureView's SurfaceTexture released behind its swap chain).
+ *   - `watch(queue)` / `unwatch(queue)` — a view's "own frame queued" probe; `takeRenderer(preferred)` — a Renderer
+ *     for a view: a retired one ([preferred] first), else a new one; `retire(renderer)` — a Renderer let go of, kept
+ *     for the next view or destroyed later (below); `afterQueue(action)` — [action] on the main thread once what is
+ *     queued now has executed (a TextureView's SurfaceTexture released behind its swap chain);
+ *     `releaseWindow(window, behindQueue)` — the window reference a destroyed swap chain handed over
+ *     (`hostDestroySwapChain`), given back behind the queue or at once (the caller waited for the queue).
  *   - `SharedEngine.destroyUnused()` — every engine without views destroyed (a background memory trim, `MemoryTrim`);
  *     the next view makes a new one.
+ *   - `drewFrame()` — a view drew a frame (the pipeline cache's janitor, below).
  *   - Checks: `retiredRenderers`, `renderers` (made and not destroyed, retired ones included), `swapChains`,
- *     `isDestroyed`, `builder` (how an engine is built).
+ *     `windowsReleased` / `windowsPending` (window references given back, and handed over but not yet),
+ *     `janitorRuns` / `idleTicks` (the janitor's main-thread runs, the frames it skipped), `isDestroyed`, `builder`
+ *     (how an engine is built).
  *
  * Non-obvious constraints:
  *   - The engine lives on the thread that made it (Filament: `FEngine::shutdown` asserts it; the engine is not
@@ -29,10 +35,25 @@
  *   - Destroying it: the queue is waited for (the app is in the background), what waited behind it runs, then
  *     the retired Renderers, the built-ins and the provider go before the engine.
  *   - Filament's `destroyRenderer` waits for the engine's whole queue (`FRenderer::terminate`), a neighbour's
- *     compile included. A retired Renderer is destroyed on the main thread once a fence put behind the queue has
- *     signalled and no watched view has a frame queued: what is left to wait for then is no frame.
+ *     compile included: 8–99 ms of the main thread on a phone while a scene plays. A retired Renderer is destroyed
+ *     on the main thread once a fence put behind the queue has signalled and no watched view has a frame queued:
+ *     what is left to wait for then is no frame. A view drawing every vsync always has one queued (the driver runs
+ *     a frame behind, waiting for the display), so while a scene plays the retired ones wait, and the next view
+ *     that needs a Renderer takes one of them: a view far from the screen and back gets its own again, and the
+ *     Renderers alive are as many as views held one at once (and the idle one, below). With Vulkan, Filament
+ *     1.77.1 gives each Renderer 4 of its 32 timer queries and crashes making a ninth (1.81 binds timers per
+ *     frame, without a limit).
  *   - Vulkan frees what was destroyed only when the driver ticks: after a swap chain or Renderer goes, an idle
  *     Renderer of the engine skips a few frames so that nothing given back waits for the next drawn frame.
+ *   - A Vulkan engine on Android keeps its pipeline cache in a file (`hostEngineOptions`); Filament writes
+ *     it after 120 driver collections without a new pipeline and says whether pipelines wait for that write
+ *     (`hostPipelinesUnsaved`). A view that stops drawing (`ON_DEMAND`, paused, a clock at 1 fps) gives too few
+ *     collections, so once no view draws and their frames have executed, the idle Renderer skips frames while
+ *     pipelines wait (about 6 s after new ones) and stops when the file holds them; while views draw, their frames
+ *     collect and the janitor sleeps.
+ *   - A window reference goes back only once the driver is past the swap chain's destroy (queued commands may still
+ *     use the window), and nothing waits for it: behind a fence of the queue, or with the engine gone (its queue
+ *     waited for). Each reference is given back once.
  *   - A lost GPU context is not seen: Filament 1.77.1 on Android gives no signal.
  */
 package studio.tride.kit
@@ -64,6 +85,9 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
 
     private val owner: Thread = Thread.currentThread()
 
+    /** The engine keeps its pipelines in a file across runs: idle collections while they wait for their write. */
+    private val keepsPipelines = hostKeepsPipelines(backend)
+
     /** Destroyed by a memory trim: nothing of it may be used again. */
     var isDestroyed = false
         private set
@@ -94,7 +118,6 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
     var swapChains = 0
         private set
 
-    fun rendererMade() { onOwner(); renderers++ }
     fun swapChainMade() { onOwner(); swapChains++ }
     fun swapChainGone() { onOwner(); swapChains--; collectGarbage() }
 
@@ -176,7 +199,19 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
     fun watch(queue: FrameQueue) { onOwner(); queues += queue }
     fun unwatch(queue: FrameQueue) { onOwner(); queues.remove(queue) }
 
-    /** [renderer] draws no more; destroyed once destroying it waits for no frame (see the header). */
+    /**
+     * A Renderer for a view: [preferred] (the view's own before) while it is still retired, else the newest retired
+     * one, else a new one. A retired one is taken in the command stream's order: its own frames need not have run.
+     */
+    fun takeRenderer(preferred: Renderer?): Renderer {
+        onOwner()
+        if (preferred != null && retired.remove(preferred)) return preferred
+        retired.removeLastOrNull()?.let { return it }
+        renderers++
+        return engine.createRenderer()
+    }
+
+    /** [renderer] draws no more: kept for the next view that needs one, destroyed once that waits for no frame. */
     fun retire(renderer: Renderer) {
         onOwner()
         retired += renderer
@@ -205,6 +240,28 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
         entry.poll = poll
         behind += entry
         sweeper.post(poll)
+    }
+
+    /** Window references given back, and handed over but not given back yet (checks). */
+    var windowsReleased = 0
+        private set
+    var windowsPending = 0
+        private set
+
+    /**
+     * [window] (0: none), handed over by a destroyed swap chain, given back: [behindQueue] once what is queued now
+     * has executed, otherwise at once (the caller waited for the queue).
+     */
+    fun releaseWindow(window: Long, behindQueue: Boolean) {
+        onOwner()
+        if (window == 0L) return
+        windowsPending++
+        val release = {
+            windowsPending--
+            windowsReleased++
+            hostReleaseWindow(window)
+        }
+        if (behindQueue) afterQueue(release) else release()
     }
 
     /** Renderers retired and not destroyed yet (checks). */
@@ -239,22 +296,69 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
      * nothing.
      */
     private var gcTicksLeft = 0
+    private var lastDrawnNanos = 0L
+    /** How long after a drawn frame the views count as drawing: twice the last gap between frames, within bounds. */
+    private var drawingNanos = MIN_DRAWING_NANOS
+    private var ticking = false
     private var janitor: Renderer? = null
-    private val tick = object : Runnable {
-        override fun run() {
-            if (isDestroyed || gcTicksLeft <= 0) return
+    private val tick = Runnable { runJanitor() }
+
+    /** Main-thread runs of the janitor, and the frames it skipped (checks). */
+    internal var janitorRuns = 0L
+        private set
+    internal var idleTicks = 0L
+        private set
+
+    /**
+     * The garbage ticks first; then, for the pipeline cache, idle ticks while its pipelines wait for their write and
+     * no view draws. The driver's answer counts once every view's frames have executed: the collection that saw their
+     * new pipelines ran by then. It stops once the file holds them; a drawn frame looks again.
+     */
+    private fun runJanitor() {
+        ticking = false
+        if (isDestroyed) return
+        janitorRuns++
+        if (gcTicksLeft > 0) {
             // A Renderer waiting to be destroyed: its targets go then, the ticks after it.
-            if (retired.isEmpty()) {
-                (janitor ?: engine.createRenderer().also { janitor = it }).skipFrame(0)
-                gcTicksLeft--
-            }
-            if (gcTicksLeft > 0) sweeper.postDelayed(this, SWEEP_MS)
+            if (retired.isEmpty()) { skipFrame(); gcTicksLeft-- }
+            schedule(SWEEP_MS)
+            return
         }
+        if (!keepsPipelines) return
+        val quiet = System.nanoTime() - lastDrawnNanos
+        // A view draws: its own frames collect.
+        if (quiet < drawingNanos) { schedule((drawingNanos - quiet) / 1_000_000 + 1); return }
+        if (queues.any { it.ownFrameQueued() }) { schedule(SWEEP_MS); return }
+        if (!hostPipelinesUnsaved()) return
+        if (retired.isEmpty()) skipFrame()
+        schedule(SWEEP_MS)
+    }
+
+    private fun skipFrame() { idleTicks++; (janitor ?: engine.createRenderer().also { janitor = it }).skipFrame(0) }
+
+    /** The janitor in [delayMs], in place of a run already waiting. */
+    private fun schedule(delayMs: Long) {
+        sweeper.removeCallbacks(tick)
+        ticking = true
+        sweeper.postDelayed(tick, delayMs)
     }
 
     private fun collectGarbage() {
-        if (gcTicksLeft == 0) sweeper.postDelayed(tick, SWEEP_MS)
         gcTicksLeft = GC_TICKS
+        if (!ticking) schedule(SWEEP_MS)
+    }
+
+    /**
+     * A view of this engine drew a frame: the pipelines it may have made wait for their write. The janitor looks
+     * once the views stop drawing; while they draw at 4 fps or more, it is moved on with each frame and never runs.
+     */
+    fun drewFrame() {
+        if (!keepsPipelines) return
+        val now = System.nanoTime()
+        if (lastDrawnNanos != 0L) drawingNanos = (2 * (now - lastDrawnNanos)).coerceIn(MIN_DRAWING_NANOS, MAX_DRAWING_NANOS)
+        lastDrawnNanos = now
+        if (gcTicksLeft > 0) return
+        schedule(drawingNanos / 1_000_000)
     }
 
     /** No view holds it: the engine and what it kept go (see the header); `false` while a view holds it. */
@@ -276,6 +380,7 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
         destroyRetired()
         sweeper.removeCallbacks(tick)
         gcTicksLeft = 0
+        ticking = false
         janitor?.let { engine.destroyRenderer(it) }
         janitor = null
         for (m in builtIns.values) engine.destroyMaterial(m)
@@ -303,6 +408,13 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
         private const val SWEEP_MS = 16L
         /** Driver ticks after a destroy: Vulkan collects every third, and a destroyed object waits a few collections. */
         private const val GC_TICKS = 12
+        /**
+         * After a drawn frame the views count as drawing for twice the last gap between frames, at least two
+         * janitor periods and at most a quarter second: a view drawing at 4 fps or more never wakes the janitor, a
+         * slower one (a clock at 1 fps) wakes it once per frame.
+         */
+        private const val MIN_DRAWING_NANOS = 2 * SWEEP_MS * 1_000_000
+        private const val MAX_DRAWING_NANOS = 250L * 1_000_000
         private val initialised = lazy {
             loadHostNatives()
             Filament.init()
@@ -348,6 +460,7 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
 
         private fun build(backend: Engine.Backend): Engine =
             Engine.Builder().backend(backend)
+                .also { hostEngineOptions(it, backend) }
                 // Up to five suns light the scene, the brightest casts the shadow (Filament's rule).
                 .config(Engine.Config().apply { enableMultipleDirectionalLights = true })
                 .feature("backend.disable_parallel_shader_compile", true)

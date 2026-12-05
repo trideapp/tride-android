@@ -6,6 +6,11 @@ import androidx.compose.ui.Modifier
 import studio.tride.kit.compose.TrideSceneView as KitSceneView
 
 @Composable
-public actual fun TrideSceneView(scene: TrideKitScene, modifier: Modifier, pixelScale: Float?) {
-    KitSceneView(scene = (scene.platform as KitPlatformScene).kit, modifier = modifier, pixelScale = pixelScale)
+public actual fun TrideSceneView(scene: TrideKitScene, modifier: Modifier, pixelScale: Float?, preferredFps: Int?) {
+    KitSceneView(
+        scene = (scene.platform as KitPlatformScene).kit,
+        modifier = modifier,
+        pixelScale = pixelScale,
+        preferredFps = preferredFps,
+    )
 }

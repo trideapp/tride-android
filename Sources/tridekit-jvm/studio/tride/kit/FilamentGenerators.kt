@@ -21,6 +21,7 @@
  *     the runtime's uniforms. A file mesh draws its graph if the package loaded, else the record's standard
  *     form; generated meshes and batches fall back to the built-in look.
  *   - Photo slots: `refreshPictures(slug, family, groups)`, `photoSlotSlugs`, `boundRevisions`.
+ *   - `javaMaterialKey(key)` — gltfio's Java key from the core's, field by field (top level, checked on its own).
  *
  * Non-obvious constraints:
  *   - A file mesh: gltfio's layout (SHORT4 frames by `SurfaceOrientation` per primitive, UV0 /
@@ -515,32 +516,6 @@ internal class FilamentGenerators(
         }
     }
 
-    /** gltfio's Java `MaterialKey` from the core's, field by field. */
-    private fun javaKey(k: TrideMaterialKey) = MaterialProvider.MaterialKey().also { j ->
-        j.doubleSided = k.doubleSided; j.unlit = k.unlit; j.hasVertexColors = k.hasVertexColors
-        j.hasBaseColorTexture = k.hasBaseColorTexture; j.hasNormalTexture = k.hasNormalTexture
-        j.hasOcclusionTexture = k.hasOcclusionTexture; j.hasEmissiveTexture = k.hasEmissiveTexture
-        j.useSpecularGlossiness = k.useSpecularGlossiness
-        j.alphaMode = when (k.alphaMode) { "mask" -> 1; "blend" -> 2; else -> 0 }
-        j.enableDiagnostics = k.enableDiagnostics
-        j.hasMetallicRoughnessTexture = k.hasMetallicRoughnessTexture; j.metallicRoughnessUV = k.metallicRoughnessUv.toInt()
-        j.baseColorUV = k.baseColorUv.toInt()
-        j.hasClearCoatTexture = k.hasClearCoatTexture; j.clearCoatUV = k.clearCoatUv.toInt()
-        j.hasClearCoatRoughnessTexture = k.hasClearCoatRoughnessTexture; j.clearCoatRoughnessUV = k.clearCoatRoughnessUv.toInt()
-        j.hasClearCoatNormalTexture = k.hasClearCoatNormalTexture; j.clearCoatNormalUV = k.clearCoatNormalUv.toInt()
-        j.hasClearCoat = k.hasClearCoat; j.hasTransmission = k.hasTransmission; j.hasTextureTransforms = k.hasTextureTransforms
-        j.emissiveUV = k.emissiveUv.toInt(); j.aoUV = k.aoUv.toInt(); j.normalUV = k.normalUv.toInt()
-        j.hasTransmissionTexture = k.hasTransmissionTexture; j.transmissionUV = k.transmissionUv.toInt()
-        j.hasSheenColorTexture = k.hasSheenColorTexture; j.sheenColorUV = k.sheenColorUv.toInt()
-        j.hasSheenRoughnessTexture = k.hasSheenRoughnessTexture; j.sheenRoughnessUV = k.sheenRoughnessUv.toInt()
-        j.hasVolumeThicknessTexture = k.hasVolumeThicknessTexture; j.volumeThicknessUV = k.volumeThicknessUv.toInt()
-        j.hasSheen = k.hasSheen; j.hasIOR = k.hasIor
-        j.hasVolume = k.hasVolume; j.hasDispersion = k.hasDispersion
-        j.hasSpecular = k.hasSpecular; j.hasSpecularTexture = k.hasSpecularTexture
-        j.hasSpecularColorTexture = k.hasSpecularColorTexture
-        j.specularTextureUV = k.specularTextureUv.toInt(); j.specularColorTextureUV = k.specularColorTextureUv.toInt()
-    }
-
     /** What a (constrained) key asks for whose values the record's form does not carry (gltfio's parameter names). */
     private fun uncarried(key: MaterialProvider.MaterialKey, form: TrideRecordStandard?): List<String> {
         val names = form?.params?.mapTo(HashSet()) { it.name } ?: emptySet()
@@ -640,7 +615,7 @@ internal class FilamentGenerators(
         val k = inForce?.copy(hasVertexColors = record.hasVertexColors) ?: record
         val cacheKey = "${slug.orEmpty()}\u0000$k"
         standardInstances[cacheKey]?.let { return it.mi }
-        val key = javaKey(k)
+        val key = javaMaterialKey(k)
         val mi = provider.createMaterialInstance(key, IntArray(8), if (named) slug else "tride_default_look", null) ?: run {
             warnOnce("standard:${slug.orEmpty()}", "standard material '${slug.orEmpty()}': no ubershader for its key — not drawn")
             return null
@@ -1343,17 +1318,14 @@ internal class FilamentGenerators(
         }
         val buffer = MorphTargetBuffer.Builder().count(count).vertexCount(total).build(engine)
         for (t in 0 until count) {
-            val positions = FloatArray(total * 4)
+            // Filament's Java setPositionsAt reads three floats a vertex (a float3 delta).
+            val positions = FloatArray(total * 3)
             val tangents = ShortArray(total * 4)
             var offset = 0
             for (p in primitives) {
                 val target = p.targets.getOrNull(t)
                 val deltas = target?.positions?.takeIf { it.size == p.vertexCount * 12 }?.let { floatsOf(it, p.vertexCount * 3) }
-                for (v in 0 until p.vertexCount) {
-                    val o = (offset + v) * 4
-                    if (deltas != null) { positions[o] = deltas[v * 3]; positions[o + 1] = deltas[v * 3 + 1]; positions[o + 2] = deltas[v * 3 + 2] }
-                    positions[o + 3] = 1f
-                }
+                deltas?.copyInto(positions, offset * 3)
                 gltfioFrames(p, target).copyInto(tangents, offset * 4)
                 offset += p.vertexCount
             }
@@ -1369,7 +1341,7 @@ internal class FilamentGenerators(
         val tm = engine.transformManager
         for (d in s.skinDraws) {
             if (!d.own) continue
-            scene.removeEntity(d.entity)
+            scene.remove(d.entity)
             if (rm.hasComponent(d.entity)) rm.destroy(d.entity)
             if (tm.hasComponent(d.entity)) tm.destroy(tm.getInstance(d.entity))
             EntityManager.get().destroy(d.entity)
@@ -1568,7 +1540,7 @@ internal class FilamentGenerators(
     private fun destroyMeshState(s: MeshState) {
         val rm = engine.renderableManager
         val tm = engine.transformManager
-        scene.removeEntity(s.entity)
+        scene.remove(s.entity)
         if (rm.hasComponent(s.entity)) rm.destroy(s.entity)
         if (tm.hasComponent(s.entity)) tm.destroy(tm.getInstance(s.entity))
         EntityManager.get().destroy(s.entity)
@@ -1847,6 +1819,14 @@ internal class FilamentGenerators(
     /** The morph weights generated mesh `id` holds (test introspection). */
     fun generatedMeshMorphWeights(id: String): FloatArray = meshes[id]?.morphWeights?.copyOf() ?: FloatArray(0)
 
+    /** The world matrix (column-major) of generated mesh `id`'s renderable (test introspection); `null` without one. */
+    fun generatedMeshWorldTransform(id: String): FloatArray? {
+        val s = meshes[id] ?: return null
+        val tm = engine.transformManager
+        if (!tm.hasComponent(s.entity)) return null
+        return tm.getWorldTransform(tm.getInstance(s.entity), FloatArray(16))
+    }
+
     fun removeGeneratedMesh(id: String) {
         meshes.remove(id)?.let { destroyMeshState(it); onSceneMutated() }
     }
@@ -1985,7 +1965,7 @@ internal class FilamentGenerators(
     private fun destroyBatch(b: Batch) {
         val rm = engine.renderableManager
         val tm = engine.transformManager
-        if (b.visible) scene.removeEntity(b.entity)
+        if (b.visible) scene.remove(b.entity)
         b.visible = false
         if (rm.hasComponent(b.entity)) rm.destroy(b.entity)
         b.texture?.let { destroyDataTexture(it) }; b.texture = null
@@ -2010,7 +1990,7 @@ internal class FilamentGenerators(
         var mutated = false
         for ((batchKey, batch) in batches) {
             if (chunkIndex(key, batchKey) < from || !batch.visible) continue
-            scene.removeEntity(batch.entity); batch.visible = false; mutated = true
+            scene.remove(batch.entity); batch.visible = false; mutated = true
         }
         return mutated
     }
@@ -2203,4 +2183,46 @@ internal fun scenePictureRgba(bytes: ByteArray?, w: Int, h: Int): ByteBuffer? {
     val encoded = ByteBuffer.allocateDirect(bytes.size).put(bytes).apply { rewind() }
     val pixels = StbImage.decodeRgba(encoded, size) ?: return null
     return if (size[0] == w && size[1] == h) pixels else null
+}
+
+/** gltfio's Java `MaterialKey` from the core's, field by field. */
+internal fun javaMaterialKey(k: TrideMaterialKey): MaterialProvider.MaterialKey = MaterialProvider.MaterialKey().also { j ->
+    j.doubleSided = k.doubleSided; j.unlit = k.unlit; j.hasVertexColors = k.hasVertexColors
+    j.hasBaseColorTexture = k.hasBaseColorTexture; j.hasNormalTexture = k.hasNormalTexture
+    j.hasOcclusionTexture = k.hasOcclusionTexture; j.hasEmissiveTexture = k.hasEmissiveTexture
+    j.useSpecularGlossiness = k.useSpecularGlossiness
+    j.alphaMode = when (k.alphaMode) { "mask" -> 1; "blend" -> 2; else -> 0 }
+    j.enableDiagnostics = k.enableDiagnostics
+    j.hasMetallicRoughnessTexture = k.hasMetallicRoughnessTexture; j.metallicRoughnessUV = k.metallicRoughnessUv.toInt()
+    j.baseColorUV = k.baseColorUv.toInt()
+    j.hasClearCoatTexture = k.hasClearCoatTexture; j.clearCoatUV = k.clearCoatUv.toInt()
+    j.hasClearCoatRoughnessTexture = k.hasClearCoatRoughnessTexture; j.clearCoatRoughnessUV = k.clearCoatRoughnessUv.toInt()
+    j.hasClearCoatNormalTexture = k.hasClearCoatNormalTexture; j.clearCoatNormalUV = k.clearCoatNormalUv.toInt()
+    j.hasClearCoat = k.hasClearCoat; j.hasTransmission = k.hasTransmission; j.hasTextureTransforms = k.hasTextureTransforms
+    j.emissiveUV = k.emissiveUv.toInt(); j.aoUV = k.aoUv.toInt(); j.normalUV = k.normalUv.toInt()
+    j.hasTransmissionTexture = k.hasTransmissionTexture; j.transmissionUV = k.transmissionUv.toInt()
+    j.hasSheenColorTexture = k.hasSheenColorTexture; j.sheenColorUV = k.sheenColorUv.toInt()
+    j.hasSheenRoughnessTexture = k.hasSheenRoughnessTexture; j.sheenRoughnessUV = k.sheenRoughnessUv.toInt()
+    j.hasVolumeThicknessTexture = k.hasVolumeThicknessTexture; j.volumeThicknessUV = k.volumeThicknessUv.toInt()
+    j.hasSheen = k.hasSheen; j.hasIOR = k.hasIor
+    j.hasVolume = k.hasVolume; j.hasDispersion = k.hasDispersion
+    j.hasSpecular = k.hasSpecular; j.hasSpecularTexture = k.hasSpecularTexture
+    j.hasSpecularColorTexture = k.hasSpecularColorTexture
+    j.specularTextureUV = k.specularTextureUv.toInt(); j.specularColorTextureUV = k.specularColorTextureUv.toInt()
+    j.hasRetroreflection = k.hasRetroreflection
+    j.hasRetroreflectionTexture = k.hasRetroreflectionTexture
+    j.retroreflectionUV = k.retroreflectionUv.toInt()
+    j.hasIridescenceTexture = k.hasIridescenceTexture
+    j.iridescenceUV = k.iridescenceUv.toInt()
+    j.hasIridescenceThicknessTexture = k.hasIridescenceThicknessTexture
+    j.iridescenceThicknessUV = k.iridescenceThicknessUv.toInt()
+    j.hasIridescence = k.hasIridescence
+    j.anisotropyUV = k.anisotropyUv.toInt()
+    j.hasAnisotropyTexture = k.hasAnisotropyTexture
+    j.diffuseTransmissionUV = k.diffuseTransmissionUv.toInt()
+    j.hasAnisotropy = k.hasAnisotropy
+    j.diffuseTransmissionColorUV = k.diffuseTransmissionColorUv.toInt()
+    j.hasDiffuseTransmissionTexture = k.hasDiffuseTransmissionTexture
+    j.hasDiffuseTransmissionColorTexture = k.hasDiffuseTransmissionColorTexture
+    j.hasDiffuseTransmission = k.hasDiffuseTransmission
 }

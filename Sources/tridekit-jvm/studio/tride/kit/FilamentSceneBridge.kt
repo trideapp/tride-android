@@ -18,6 +18,10 @@
  *     `defaultCameraPose`, `drawnCameraPose`, `useFreeCamera`, `setViewCameraOrbit`; `setShadowingEnabled`.
  *   - Environment: `applyEnvironment(frame, maps)` at load, `updateEnvironment(frame)` after a write — the core's
  *     frame drawn by `FilamentEnvironment`; `drawsTransparent` (the view's blend mode, for checks).
+ *   - Frames: `frameCounters` (counted by `render` and the view's loop), `frameStats()` — the scene's
+ *     `TrideFrameStats` with the GPU time and dynamic resolution scale read when asked; `watchFrameTime()` — after
+ *     30 more frames drawn, one notice through `onRenderNotice` when Filament timed none of them (its dynamic
+ *     resolution stays off without frame times).
  *   - Render settings: `applyRenderSettings` / `restoreInitialRenderSettings`, then live `setSaturation` /
  *     `setFogColor` / `setBloomStrength` / `setPixelation`; `renderSettingsShown` / `saturationShown` / `fogColorShown` / `bloomShown` / `msaaShown` /
  *     `depthOfFieldShown` / `pixelationGridShown` / `pixelationTargets` (what the view draws now, for tests).
@@ -143,6 +147,8 @@ internal class FilamentSceneBridge(
         private const val MAX_SATURATION = 2f
         /** Said once a process: the GPU's targets cannot hold half floats (R-DegradeNoticeWarnOnce). */
         @Volatile private var warnedNoFloatTargets = false
+        /** Frames drawn after dynamic resolution is turned on before the bridge looks for frame times. */
+        private const val FRAME_TIME_CHECK_FRAMES = 30L
     }
 
     /** The process's engine and what its views share; this bridge is one view on it. */
@@ -174,6 +180,15 @@ internal class FilamentSceneBridge(
     private fun loadProblem(subject: String, message: String) {
         onLoadProblem?.invoke(subject, message) ?: TrideLog.warning(TAG) { message }
     }
+
+    /** What this scene drew in this view ([frameStats]). */
+    internal val frameCounters = FrameCounters()
+
+    /** The frame count at which [watchFrameTime] looks for timed frames; -1 = not watching. */
+    private var frameTimeCheckAt = -1L
+
+    /** A render notice for the scene's diagnostics (subject, message); `null` = the log. */
+    var onRenderNotice: ((String, String) -> Unit)? = null
 
     /** A frame is due: a tick moved the scene, a resize, an attached surface. */
     var needsRender = true
@@ -346,6 +361,45 @@ internal class FilamentSceneBridge(
      */
     internal fun gpuFrameMillis(): Map<Int, Double> = if (disposed) emptyMap() else target?.gpuFrameMillis().orEmpty()
 
+    /**
+     * The scene's frame statistics in this view: the counters, the GPU time of the last frame Filament timed and
+     * the dynamic resolution scale it drew at (1 while dynamic resolution is off); `null` once disposed.
+     */
+    internal fun frameStats(): TrideFrameStats? {
+        if (disposed) return null
+        val t = target ?: return null
+        val drOn = renderSettingsShown?.dynamicResolution?.enabled == true
+        val scale = if (drOn) view.getLastDynamicResolutionScale(scaleScratch) else null
+        return TrideFrameStats(
+            framesDrawn = frameCounters.framesDrawn,
+            framesDroppedByGpu = frameCounters.framesDroppedByGpu,
+            vsyncsMissed = frameCounters.vsyncsMissed,
+            stepsLate = frameCounters.stepsLate,
+            gpuMillis = t.lastGpuMillis(),
+            targetFrameMillis = 1000.0 * t.frameInterval / t.displayRefreshRate,
+            resolutionScaleX = scale?.get(0) ?: 1f,
+            resolutionScaleY = scale?.get(1) ?: 1f,
+        )
+    }
+
+    private val scaleScratch = FloatArray(2)
+
+    /**
+     * Look, 30 frames drawn from now, whether Filament timed any frame: without frame times its dynamic resolution
+     * stays off, and the scene hears it once ([onRenderNotice]).
+     */
+    internal fun watchFrameTime() {
+        if (!disposed) frameTimeCheckAt = frameCounters.framesDrawn + FRAME_TIME_CHECK_FRAMES
+    }
+
+    private fun checkFrameTime() {
+        frameTimeCheckAt = -1L
+        if (target?.timesFrames() != false) return
+        val message = "dynamic resolution is on, but this GPU backend (${shared.backend}) times no frame: " +
+            "Filament keeps the full resolution"
+        onRenderNotice?.invoke("dynamicResolution", message) ?: TrideLog.warning(TAG) { message }
+    }
+
     /** Holds Filament's driver thread for [nanos] — a driver stuck in a long frame, as SwiftShader's first (tests). */
     internal fun stallDriver(nanos: Long) { if (!disposed) target?.stallDriver(nanos) }
 
@@ -376,13 +430,19 @@ internal class FilamentSceneBridge(
         updateFocusTarget()
         syncPixelation()
         // A skipped frame uploads no data texture: the next tick's bytes replace the staged ones.
-        if (!renderer.beginFrame(sc, frameTimeNanos)) return false
+        if (!renderer.beginFrame(sc, frameTimeNanos)) {
+            frameCounters.frameBegun(drawn = false)
+            return false
+        }
+        frameCounters.frameBegun(drawn = true)
+        if (frameCounters.framesDrawn == frameTimeCheckAt) checkFrameTime()
         generators?.flushDataTextures()
         renderer.render(view)
         // The scene view drew into the pixelation pass's frame — its blocks onto the swap chain.
         pixelation?.render(renderer)
         readBack?.invoke(renderer)
         renderer.endFrame()
+        shared.drewFrame()
         needsRender = false
         return true
     }
@@ -404,7 +464,7 @@ internal class FilamentSceneBridge(
         cameras.clear()
         // The places and the Light components built on them, after what hung under them.
         for (e in placeEntities) {
-            filamentScene.removeEntity(e)
+            filamentScene.remove(e)
             if (engine.lightManager.hasComponent(e)) engine.lightManager.destroy(e)
             if (tm.hasComponent(e)) tm.destroy(e)
             EntityManager.get().destroy(e)
@@ -520,7 +580,7 @@ internal class FilamentSceneBridge(
             return
         }
         // World model matrix, column-major: translation = column 3, up = +Y (column 1), view axis = -Z (column 2).
-        val m = shown.getModelMatrix(FloatArray(16))
+        val m = modelMatrix(shown)
         val eye = DoubleArray(3) { m[12 + it].toDouble() }
         val forward = TrideMath.normalize3(DoubleArray(3) { -m[8 + it].toDouble() })
         val up = DoubleArray(3) { m[4 + it].toDouble() }
@@ -555,10 +615,16 @@ internal class FilamentSceneBridge(
     private fun cameraPose(camera: Camera): HostCameraPose {
         check(!disposed) { "FilamentSceneBridge is disposed" }
         followCameraNodes()
-        val m = camera.getModelMatrix(FloatArray(16))
+        val m = modelMatrix(camera)
         val (t, r, _) = TrideMath.decomposeTRS(m)
-        val yfov = Math.toRadians(camera.getFieldOfViewInDegrees(Camera.Fov.VERTICAL))
+        val yfov = Math.toRadians(camera.getFieldOfViewInDegrees(Camera.Fov.VERTICAL).toDouble())
         return HostCameraPose(t, r, yfov)
+    }
+
+    /** [camera]'s model matrix (column-major), each element rounded to single precision as the engine's float copy is. */
+    private fun modelMatrix(camera: Camera): FloatArray {
+        val m = camera.getModelMatrix(DoubleArray(16))
+        return FloatArray(16) { m[it].toFloat() }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -607,7 +673,7 @@ internal class FilamentSceneBridge(
         if (visible) hiddenPlaces.remove(place) else hiddenPlaces.add(place)
         val entity = nodeStates[slot].entity
         if (engine.lightManager.hasComponent(entity)) {
-            if (visible) filamentScene.addEntity(entity) else filamentScene.removeEntity(entity)
+            if (visible) filamentScene.addEntity(entity) else filamentScene.remove(entity)
         }
         setLayerRecursive(entity, visible)
         needsRender = true
@@ -621,7 +687,7 @@ internal class FilamentSceneBridge(
         val ti = tm.getInstance(entity)
         val count = tm.getChildCount(ti)
         if (count == 0) return
-        val children = tm.getChildren(ti, IntArray(count))
+        val children = IntArray(count).also { tm.getChildren(ti, it, count) }
         // A place under it is another node: it takes its own value.
         for (child in children) if (child !in placeEntitySet) setLayerRecursive(child, visible)
     }
@@ -859,7 +925,13 @@ internal class FilamentSceneBridge(
     internal fun cameraWorld(id: String): FloatArray? {
         val rec = cameras[id] ?: return null
         follow(rec)
-        return engine.getCameraComponent(rec.entity)?.getModelMatrix(FloatArray(16))
+        return engine.getCameraComponent(rec.entity)?.let(::modelMatrix)
+    }
+
+    /** The projection and view matrices (column-major) of the camera the view draws with now (checks). */
+    internal fun viewCameraMatrices(): Pair<DoubleArray, DoubleArray> {
+        val camera = view.camera ?: error("the view has no camera")
+        return camera.getProjectionMatrix(DoubleArray(16)) to camera.getViewMatrix(DoubleArray(16))
     }
 
     /** The scaling of camera [id]'s component (`[x, y, …]`, checks); `null` without one. */
@@ -952,7 +1024,7 @@ internal class FilamentSceneBridge(
         is TrideToneMapper.Aces -> ToneMapper.ACES()
         is TrideToneMapper.Filmic -> ToneMapper.Filmic()
         is TrideToneMapper.Generic -> ToneMapper.Generic(m.contrast, m.midGrayIn, m.midGrayOut, m.hdrMax)
-        is TrideToneMapper.PbrNeutral -> ToneMapper.PBRNeutralToneMapper()
+        is TrideToneMapper.PbrNeutral -> ToneMapper.PBRNeutral()
         is TrideToneMapper.AgxPunchy -> ToneMapper.Agx(ToneMapper.Agx.AgxLook.PUNCHY)
         is TrideToneMapper.DisplayRange -> null
     }

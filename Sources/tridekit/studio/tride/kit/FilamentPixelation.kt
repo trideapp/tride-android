@@ -193,7 +193,7 @@ internal class FilamentPixelation(
     fun destroy() {
         off()
         for (p in passes) {
-            p.scene.removeEntity(p.entity)
+            p.scene.remove(p.entity)
             engine.destroyEntity(p.entity)
             EntityManager.get().destroy(p.entity)
             engine.destroyMaterialInstance(p.instance)
