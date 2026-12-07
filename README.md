@@ -1,4 +1,4 @@
-# TrideKit for Android — Tride 0.23.0
+# TrideKit for Android — Tride 0.23.1
 
 Plays Tride scenes (`.trd`) in an Android app: the Tride runtime, Filament rendering (Vulkan on a phone,
 OpenGL ES on the emulator) and a Compose view over them. A scene is built in Tride Editor ([tride-editor](https://github.com/trideapp/tride-editor)) and exported
@@ -14,7 +14,7 @@ what is new — `CHANGELOG.md`.
 
 | | |
 |---|---|
-| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.23.0 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
+| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.23.1 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
 | `maven/` | the same packages as a Maven repository in a folder, to build offline |
 | GitHub Packages | the same packages as this repository's Maven packages — Gradle fetches them with a GitHub token |
 | Releases | `TridePlayer.apk` — the example player, ready to install |
@@ -80,7 +80,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 android { defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "x86_64") } } }   // required, see the requirements
-dependencies { implementation("ws.tride:tridekit-compose:0.23.0") }
+dependencies { implementation("ws.tride:tridekit-compose:0.23.1") }
 ```
 
 3. Put a `.trd` exported from Tride Editor into `src/main/assets/` and show it:
@@ -117,64 +117,6 @@ for its triggers, `scene.onEvent { … }` for the scene's events and `scene.onDi
 meets. Subscribe and write the first values before `play()`: the first step takes them and brings the
 initial events (see "Order of calls and the first frame" in [Docs/API.md](Docs/API.md)). The whole API is in [Docs/API.md](Docs/API.md). Which Tride the app carries —
 `TrideKitScene.buildInfo` (release, commit, `.trd` format); attach it to bug reports.
-
-## Frame statistics: when to lower quality
-
-`scene.frameStats()` (main thread; `TrideKitScene.frameStats()` in Kotlin Multiplatform too) tells you whether
-the view showing the scene keeps up. It is `null` while no view shows the scene; a new view, or another scene on
-the view, counts from zero. The counters only grow: read twice and take the difference over the window you want.
-
-```kotlin
-var last = scene.frameStats()
-// once a second, on the main thread
-val now = scene.frameStats() ?: return
-val before = last ?: now
-last = now
-val gpuBehind = now.framesDroppedByGpu - before.framesDroppedByGpu
-val mainBehind = now.vsyncsMissed - before.vsyncsMissed
-if (gpuBehind > 3) view.pixelScale = 2f              // fewer pixels, or preferredFps = 30, or render knobs off
-if (mainBehind > 3) { /* your own work on the main thread is too long */ }
-```
-
-| Field | Means |
-|---|---|
-| `framesDrawn` | Frames handed to Filament |
-| `framesDroppedByGpu` | Frames Filament skipped because the GPU had not finished the ones before: **the GPU is behind**. On the desktop (`TrideKitOffscreen`) also frames not drawn while both read-backs of the frames before were out |
-| `vsyncsMissed` | Display periods by which frames that were due came late: **the main thread is behind**. A render rate that does not divide the screen's (50 or 45 on 60 Hz) or a low one (30 on 120 Hz) is on time; an on-demand view with nothing to draw counts nothing. Periods of the display's current rate: a screen that changes its rate (120 to 60 Hz) is followed |
-| `stepsLate` | Wakes that found the scene's background step unfinished (its own thread is behind) |
-| `gpuMillis` | GPU time of the last frame Filament timed (median of its recent ones), ms; `null` before three frames were timed or where the backend times none (OpenGL ES without timer queries measures until the GPU is done) |
-| `targetFrameMillis` | The frame time the view aims at: `1000 × interval / refreshRate` for its `preferredFps` on its display (the desktop assumes 60 Hz unless the app sets `displayRefreshRate`) |
-| `resolutionScaleX`, `resolutionScaleY` | The scale dynamic resolution drew the last frame at; 1 when it is off |
-
-**Lower quality on `framesDroppedByGpu` and `vsyncsMissed`, not on `gpuMillis`.** `gpuMillis` is the GPU time at
-the clock the GPU ran at, not spare capacity: a phone's GPU clock follows the load, so the same scene measured
-7.2 ms at 60 fps and 12.0 ms at 30 on one iPhone, and on a Galaxy S21 a view's time fell 35 % when a second view
-appeared while its frame rate fell from 57 to 47. With several views on one screen the view drawn second carries
-its neighbour's GPU work inside its `gpuMillis` (+55–60 % on the iPhone): do not add the views' numbers.
-
-Device heat is not in these numbers: read `PowerManager.getThermalHeadroom` (at most once a second) yourself.
-
-### Dynamic resolution
-
-Instead of lowering quality yourself, let Filament draw the scene at fewer pixels while the GPU is behind:
-
-```kotlin
-scene.setRenderOverrides(TrideRenderOverrides(
-    dynamicResolution = TrideDynamicResolutionOverride(enabled = true, minScale = 0.5f, maxScale = 1f),
-))
-```
-
-- It goes both ways: on over a scene that has it off, off over one that has it on (the scene's scales stay for
-  when you clear the knob). Scales are clamped as Filament clamps them: `minScale` within 1/1024…2, `maxScale`
-  within `minScale`…2, each clamp said once (`onDiagnostic`). The scene's quality setting stays.
-- `temporalEffects = false` switches it off whatever `dynamicResolution` says.
-- It aims at `targetFrameMillis` and reads the same GPU time as `gpuMillis`: use it on a screen with **one playing
-  scene**. In a carousel play the item on screen and pause the others, or the second view shrinks for its
-  neighbour's work.
-- Where the GPU backend times no frame Filament keeps the full resolution; the scene says so once.
-- Measured on a Galaxy S21 (busy scene, 60 fps): 56.5–57 fps with it against 54.5 without, frames dropped halved;
-  at 30 fps that scene kept its rate without it and dynamic resolution never engaged. It does not replace a lower
-  `preferredFps` or `pixelScale` on a hot phone.
 
 ## Sound the scene hears
 
@@ -260,7 +202,7 @@ dependency in `commonMain`, the targets `android` and `jvm` (desktop).
 // shared/build.gradle.kts
 kotlin {
     sourceSets {
-        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.23.0") }
+        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.23.1") }
     }
 }
 ```
@@ -287,7 +229,7 @@ comes in a runtime jar per platform, which the desktop app adds itself:
 ```kotlin
 // desktopApp/build.gradle.kts
 dependencies {
-    implementation("ws.tride:tridekit-jvm-runtime-macos-arm64:0.23.0")   // or tridekit-jvm-runtime-windows-x64
+    implementation("ws.tride:tridekit-jvm-runtime-macos-arm64:0.23.1")   // or tridekit-jvm-runtime-windows-x64
 }
 ```
 
