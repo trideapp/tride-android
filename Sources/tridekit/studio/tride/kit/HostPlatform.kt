@@ -1,8 +1,8 @@
 /**
  * The Android side of the shared bridge's seams (`HostSeams.kt`): the main `Looper`, a display-priority
- * `HandlerThread` for the scene's preparation, Logcat, the app's `AssetManager`, the ABIs the device runs.
+ * `HandlerThread` for the scene's preparation, a default-priority one for its build, Logcat, the app's `AssetManager`, the ABIs the device runs.
  *
- * Public API (internal): `mainQueue`, `isMainThread()`, `preparationQueue(name)`, `hostLogLine`,
+ * Public API (internal): `mainQueue`, `isMainThread()`, `preparationQueue(name)`, `buildQueue(name)`, `hostLogLine`,
  * `hostDebugPinned`, `runtimeUnavailable`, `loadHostNatives`, `fallbackBackend`, `hostEngineOptions`, `hostKeepsPipelines`,
  * `hostPipelinesUnsaved`, `hostDestroySwapChain`, `hostReleaseWindow`, `filamentVersion`, `AndroidKitAssets`; `rememberHostContext` (the first view); `isEmulator()` lives with the view
  * (`FilamentSurfaceView.kt`).
@@ -42,6 +42,12 @@ internal fun isMainThread(): Boolean = Looper.myLooper() === Looper.getMainLoope
 /** A new thread [name] at display priority, and its queue. */
 internal fun preparationQueue(name: String): HostQueue {
     val thread = HandlerThread(name, Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+    return HandlerQueue(Handler(thread.looper))
+}
+
+/** A new thread [name] below display priority (a scene's build yields to the frames' ticks), and its queue. */
+internal fun buildQueue(name: String): HostQueue {
+    val thread = HandlerThread(name, Process.THREAD_PRIORITY_DEFAULT).apply { start() }
     return HandlerQueue(Handler(thread.looper))
 }
 

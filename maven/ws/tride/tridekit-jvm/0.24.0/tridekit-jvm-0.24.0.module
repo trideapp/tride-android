@@ -1,0 +1,158 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "ws.tride",
+    "module": "tridekit-jvm",
+    "version": "0.24.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "ws.tride.filament",
+          "module": "filament-desktop",
+          "version": {
+            "requires": "1.81.0"
+          }
+        },
+        {
+          "group": "ws.tride",
+          "module": "tride-core-jvm",
+          "version": {
+            "requires": "0.24.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "tridekit-jvm-0.24.0.jar",
+          "url": "tridekit-jvm-0.24.0.jar",
+          "size": 7042234,
+          "sha512": "f99dd81536cd796bb19cd0a6e4289146e069eecb2b71e588f5aaf85e3149284fe5d39bacb61f86f3f092fe14010093e822e4e87b8c0fccb46490253bd42fe1f0",
+          "sha256": "4de3026e9bd6dca64492caad60ed93a0f44be698277243146f0ce255738624f2",
+          "sha1": "64fe8f6563c5baa8055a55fb4b9fad616a8a6f02",
+          "md5": "25e1bb3eaa3f37910cd66c0bd8455222"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.annotation",
+          "module": "annotation",
+          "version": {
+            "requires": "1.9.1"
+          }
+        },
+        {
+          "group": "org.json",
+          "module": "json",
+          "version": {
+            "requires": "20240303"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.11.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-swing",
+          "version": {
+            "requires": "1.11.0"
+          }
+        },
+        {
+          "group": "ws.tride.filament",
+          "module": "filament-desktop",
+          "version": {
+            "requires": "1.81.0"
+          }
+        },
+        {
+          "group": "ws.tride",
+          "module": "tride-core-jvm",
+          "version": {
+            "requires": "0.24.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "tridekit-jvm-0.24.0.jar",
+          "url": "tridekit-jvm-0.24.0.jar",
+          "size": 7042234,
+          "sha512": "f99dd81536cd796bb19cd0a6e4289146e069eecb2b71e588f5aaf85e3149284fe5d39bacb61f86f3f092fe14010093e822e4e87b8c0fccb46490253bd42fe1f0",
+          "sha256": "4de3026e9bd6dca64492caad60ed93a0f44be698277243146f0ce255738624f2",
+          "sha1": "64fe8f6563c5baa8055a55fb4b9fad616a8a6f02",
+          "md5": "25e1bb3eaa3f37910cd66c0bd8455222"
+        }
+      ]
+    },
+    {
+      "name": "sourcesElements",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "tridekit-jvm-0.24.0-sources.jar",
+          "url": "tridekit-jvm-0.24.0-sources.jar",
+          "size": 6569350,
+          "sha512": "b0841da7271abdd75e18bde345e5136ab2eced1fce55cd73564bd7347fd95a1621027f1a318923bfab9c59a3199e2bd5b963dbcf08b3016276b75e5aa46819b3",
+          "sha256": "64dfef613d86a83006b4bf4ed009d6916c838bcedd32d6f6d057a4b1f488224a",
+          "sha1": "250d3ff06fb65f22c013b905656b60519218981e",
+          "md5": "4468a5149d5fa038d0591c60518a6e4d"
+        }
+      ]
+    }
+  ]
+}

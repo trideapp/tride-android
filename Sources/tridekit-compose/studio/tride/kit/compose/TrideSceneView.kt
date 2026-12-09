@@ -11,9 +11,10 @@
  *     `FilamentSurfaceView.pixelScale`; `preferredFps` = frames drawn a second, the scene's logic woken no more
  *     often (`null` = every vsync), see `FilamentSurfaceView.preferredFps`; `renderOverrides` = the host's
  *     render knobs over the scene's render settings (`null` = none), see `FilamentSurfaceView.renderOverrides`.
- *     Both change on the same view and scene. `onLoadError` = the view could not show the scene (closed, or one the
- *     runtime hands no description of): the exception `FilamentSurfaceView.scene` threw, on the main thread after
- *     the view is made — the composable never throws it, as iOS's `TrideSceneView` hands it to `onError`.
+ *     Both change on the same view and scene. `onLoadError` = the view could not show the scene: one it cannot take
+ *     (closed) or one that could not be built (the runtime hands no description of it) — what
+ *     `FilamentSurfaceView.scene` threw, or, with the build off the main thread turned on, its `onLoadError`; on the
+ *     main thread after the view is made — the composable never throws it, as iOS's `TrideSceneView` hands it to `onError`.
  *
  * Non-obvious constraints:
  *   - The view is keyed by the scene and the surface kind: a new `TrideKitScene` recreates the view (a new Filament view
@@ -56,6 +57,8 @@ public fun TrideSceneView(
                     view.pixelScale = pixelScale
                     // Before the scene: its first frame is drawn with the knobs.
                     view.renderOverrides = renderOverrides
+                    // A build that fails is heard after the view is made (the build applies on its frames).
+                    view.onLoadError = onLoadError
                     try {
                         view.scene = scene
                     } catch (e: Exception) {

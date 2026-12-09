@@ -6,8 +6,14 @@
  *
  * Public API:
  *   - `FilamentSurfaceView(context, backend, surface)`; `surfaceKind`; `scene` — the `TrideKitScene` to show
- *     (attached when set; another scene later — or the same one again — gets a new Filament view and scene on
- *     the process's shared engine, drawn on the same swap chain).
+ *     (built when set; another scene later — or the same one again — gets a new Filament view and scene on
+ *     the process's shared engine, drawn on the same swap chain). By default the setter builds the scene whole on
+ *     the main thread and throws a failure. `synchronousBuild = false` (or `defaultSynchronousBuild = false`)
+ *     opts in to the build off the main thread: the setter returns before it, the scene is prepared on TrideKit's
+ *     build thread and applied on the view's frames, half a display frame of the main thread at most each; the view
+ *     keeps what it showed until the scene is whole (a view without frames: out of any window, its loop standing,
+ *     gets the same shares by main-thread messages). `onLoadError` — such a build failed (posted to the main
+ *     thread; the scene's `onDiagnostic` hears it too).
  *   - `renderPolicy` — `ON_DEMAND` (frames only when the bridge `needsRender`, the default) or `CONTINUOUS`
  *     (every frame while the scene plays or temporal anti-aliasing is on; a paused scene draws what changes).
  *   - `backend` — the one in use (`VULKAN` / `OPENGL`); `frameCount` / `onFrameDrawn`; `dispose` (a View host
@@ -23,8 +29,8 @@
  *   - `renderOverrides` — the host's render knobs over the scene's render settings, handed to every scene the
  *     view shows (`TrideKitScene.setRenderOverrides`); changes live, on the same view and scene.
  *   - Every scene is built from the core's scene record; one the core hands no record of is not shown
- *     (`scene = …` throws `IllegalStateException("scene not built: …")`, the scene shown before is gone;
- *     `TrideSceneView` hands what the setter throws to its `onLoadError` instead).
+ *     (`onLoadError` hears `IllegalStateException("scene not built: …")`, `scene` is `null` again, the scene shown
+ *     before is gone). The setter throws only for a scene it cannot take at all (closed, or a disposed view).
  *
  * Non-obvious constraints:
  *   - Surface: a `TextureView` composes with the views around it — a scene with a transparent
@@ -52,7 +58,9 @@
  *     Android reads the window's size from what the surface cached before the resize, so the frame after a
  *     turn was drawn at the size of the orientation before. Both backends take the one path.
  *   - Choreographer, touch and every Filament call run on the main thread; the scene's tick runs on TrideKit's
- *     preparation thread and lands one frame later (`TrideKitScene.tickMode`).
+ *     preparation thread and lands one frame later (`TrideKitScene.tickMode`); its build on TrideKit's build thread,
+ *     applied in steps on the vsyncs while it lasts (the scene neither ticks nor draws meanwhile, whatever the rate
+ *     and the distance from the screen). The surface's opacity is taken when the build starts to apply.
  *   - A render rate skips vsyncs by elapsed time: a skipped vsync neither ticks nor draws (it only polls the
  *     drawn-frame fence). Above the screen's rate = every vsync; 0 or less = the default and one diagnostic.
  *   - The scene's frame statistics count here: a due frame's wake late by display periods the loop never heard
@@ -233,9 +241,25 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         return true
     }
 
-    public var scene: TrideKitScene? = null
+    /**
+     * The scene could not be built (no record, a read that failed): posted to the main thread after the call that
+     * met it returned; the view shows nothing of it.
+     */
+    public var onLoadError: ((Exception) -> Unit)? = null
+
+    /**
+     * `true`: the scene is built whole on the main thread inside the `scene` setter (its failure thrown from it).
+     * `false`: built off the main thread and applied on the view's frames — an option for now, off until it keeps
+     * half a frame on every scene. Default [defaultSynchronousBuild].
+     */
+    public var synchronousBuild: Boolean = defaultSynchronousBuild
+
+    private var shownScene: TrideKitScene? = null
+
+    public var scene: TrideKitScene?
+        get() = shownScene
         set(value) {
-            val old = field
+            val old = shownScene
             if (old === value) return
             // Refused before anything moves: the shown scene stays.
             if (value != null) {
@@ -257,26 +281,76 @@ public class FilamentSurfaceView @JvmOverloads constructor(
             }
             sceneUnloaded = false
             freeOrbit = null
-            field = null
+            shownScene = null
             if (value == null) return
             if (bridgeUsed) replaceBridge()
             bridgeUsed = true
-            // The surface's opacity is the scene's (static per scene): another one gets a new surface first.
-            val wantOpaque = !value.drawsTransparent()
-            if (wantOpaque != opaque) makeSurface(wantOpaque)
-            // The view's knobs before the attach: the first frame is drawn with them.
+            // The view's knobs before the build: the first frame is drawn with them.
             renderOverrides?.let { value.setRenderOverrides(it) }
-            try {
-                value.attach(bridge, AndroidKitAssets(context.assets))
-            } catch (e: Exception) {
+            shownScene = value
+            buildScene(value, again = false)
+            reportSize()
+        }
+
+    /**
+     * [shown] built into the view's bridge — on the build thread, applied on the view's frames ([synchronousBuild]:
+     * here, whole). [again] = the scene unloaded in the background comes back: a failure leaves it the view's scene.
+     */
+    private fun buildScene(shown: TrideKitScene, again: Boolean) {
+        val target = bridge
+        val listener = object : SceneBuildListener {
+            override fun applying(transparent: Boolean) {
+                // The surface's opacity is the scene's (static per scene): another one gets a new surface first.
+                if (!disposed && bridge === target && transparent == opaque) makeSurface(!transparent)
+            }
+
+            override fun cancelled() {
+                // Let go after it began to apply (the scene closed, or built in another view): its Filament objects go
+                // with the bridge, and none of its frames is drawn (`doFrame` draws a scene built in this bridge only).
+                if (!disposed && bridge === target && shownScene === shown && bridgeUsed) replaceBridge()
+            }
+
+            override fun built() {
+                if (disposed || bridge !== target || shownScene !== shown) return
+                // The view's own camera, orbited while the scene was built (or before it was unloaded), and its size
+                // with the scene's camera now known.
+                freeOrbit?.let { (yaw, pitch, scale) -> orbitFreeCamera(yaw, pitch, scale) }
+                reportSize()
+            }
+
+            override fun failed(error: Exception) {
+                if (shownScene !== shown) return
                 // A scene the bridge refused is not shown: nothing it set up reaches this view's frames.
-                value.detach(bridge)
+                shown.detach(target)
+                TrideLog.error(TAG) { "the scene is not shown${if (again) " again" else ""}: ${error.message}" }
+                // Built once already: a refusal now leaves the view empty, the scene and its runtime usable.
+                if (again) return
+                shownScene = null
+                // After the call that met it (a `tickOnce` finishing the build): a handler closing the scene does
+                // not pull it from under that call.
+                val heard = onLoadError ?: return
+                mainHandler.post { heard(error) }
+            }
+        }
+        val assets = AndroidKitAssets(context.assets)
+        if (!synchronousBuild) { shown.build(target, assets, listener); return }
+        if (shown.drawsTransparent() == opaque) makeSurface(opaque = !opaque)
+        try {
+            shown.attach(target, assets)
+            listener.built()
+        } catch (e: Exception) {
+            // The way back is the old path whole: the setter throws (and the scene is not the view's).
+            if (shownScene === shown && !again) {
+                shown.detach(target)
+                shownScene = null
                 TrideLog.error(TAG) { "the scene is not shown: ${e.message}" }
                 throw e
             }
-            field = value
-            reportSize()
+            listener.failed(e)
         }
+    }
+
+    private val mainHandler = Handler(android.os.Looper.getMainLooper())
 
     /**
      * A fresh bridge for the next scene on the view's swap chain and Renderer (they stay, nothing waits) and the
@@ -418,7 +492,10 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         override fun doFrame(frameTimeNanos: Long) {
             if (disposed || !looping) return
             vsyncCount++
-            if (pacer.admit(frameTimeNanos)) {
+            val building = scene?.isBuildingInto(bridge) == true
+            // A scene being built here: this vsync's share of its build, nothing ticked or drawn until it is whole.
+            if (building) scene?.stepBuild(bridge, buildBudgetNs())
+            if (!building && pacer.admit(frameTimeNanos)) {
                 wakeCount++
                 val distance = measureDistance()
                 if (distance == ScreenDistance.FAR) giveBackSurface() else currentSurface?.let { if (!bridge.hasSwapChain) makeSwapChain(it, sized = true) }
@@ -437,7 +514,8 @@ public class FilamentSurfaceView @JvmOverloads constructor(
                 }
                 // A frame due on a wake the busy main thread delayed: the scene's `vsyncsMissed`.
                 if (shown != null && due) bridge.frameCounters.frameDue(pacer.lateVsyncs)
-                if (shown != null && uiHelper.isReadyToRender && due && bridge.render(frameTimeNanos)) {
+                // Only a scene built in this bridge is drawn: not one being built, let go of, closed or moved away.
+                if (shown != null && shown.attachedBridge === bridge && uiHelper.isReadyToRender && due && bridge.render(frameTimeNanos)) {
                     frameCount++
                     drewOnSwapChain = true
                 }
@@ -516,7 +594,8 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         val shown = scene ?: return
         if (sceneUnloaded || !bridgeUsed) return
         shown.detach(bridge)
-        replaceBridge()
+        // A build let go here may have replaced the bridge already.
+        if (bridgeUsed) replaceBridge()
         sceneUnloaded = true
         TrideLog.debug(TAG) { "FilamentSurfaceView: the scene unloaded (background, out of the window)" }
     }
@@ -527,18 +606,13 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         sceneUnloaded = false
         val shown = scene?.takeUnless { it.isClosed } ?: return
         renderOverrides?.let { shown.setRenderOverrides(it) }
-        try {
-            shown.attach(bridge, AndroidKitAssets(context.assets))
-            bridgeUsed = true
-        } catch (e: Exception) {
-            // Built once already: a refusal now leaves the view empty, the scene and its runtime usable.
-            shown.detach(bridge)
-            TrideLog.error(TAG) { "the scene is not shown again: ${e.message}" }
-            return
-        }
-        freeOrbit?.let { (yaw, pitch, scale) -> orbitFreeCamera(yaw, pitch, scale) }
+        bridgeUsed = true
+        buildScene(shown, again = true)
         reportSize()
     }
+
+    /** The main thread a build may take in one vsync: half a display frame. */
+    private fun buildBudgetNs(): Long = (500_000_000.0 / displayRate().coerceAtLeast(1f)).toLong()
 
     /**
      * Tick and draw from the next vsync — while attached to a shown window only. Choreographer keeps
@@ -776,7 +850,15 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         attachSurface(target)
     }
 
-    private companion object {
+    public companion object {
+        /**
+         * [synchronousBuild] of every view made from now on: `true` (the default) = scenes built on the main thread
+         * inside the setter; `false` = built off the main thread (the option). Set it before the first view.
+         */
+        @JvmStatic
+        @Volatile
+        public var defaultSynchronousBuild: Boolean = true
+
         /** Filament's Vulkan backend needs 1.1; older drivers on Android 7–9 are where it aborts. */
         private const val VULKAN_1_1 = (1 shl 22) or (1 shl 12)
 

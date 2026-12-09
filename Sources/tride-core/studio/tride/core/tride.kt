@@ -939,30 +939,6 @@ internal open class UniffiVTableCallbackInterfaceTrideStateChangeListener(
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1139,43 +1115,19 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_tride_ffi_fn_init_callback_vtable_tridestatechangelistener(`vtable`: UniffiVTableCallbackInterfaceTrideStateChangeListener,
     ): Unit
-    fun uniffi_tride_ffi_fn_func_audio_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_build_info(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_camera_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_cloner_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_deformers_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_euler_to_quat(`euler`: RustBuffer.ByValue,`order`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_inputs_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_lsystem_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_material_object_seed(`uid`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Double
     fun uniffi_tride_ffi_fn_func_material_package_info(`bytes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_material_record_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_noise_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_noise_palette_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_pixelation_grid(`width`: Int,`height`: Int,`size`: Float,`pixelsPerPoint`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_quat_to_euler(`q`: RustBuffer.ByValue,`order`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_tags_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_take_core_notices(uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_text_corpus_observe(`fixtureJson`: RustBuffer.ByValue,`fonts`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_func_timeline_corpus_observe(`fixtureJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_tone_curve(`operator`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1291,43 +1243,19 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_tride_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
-    fun uniffi_tride_ffi_checksum_func_audio_corpus_observe(
-    ): Short
     fun uniffi_tride_ffi_checksum_func_build_info(
     ): Short
-    fun uniffi_tride_ffi_checksum_func_camera_corpus_observe(
-    ): Short
-    fun uniffi_tride_ffi_checksum_func_cloner_corpus_observe(
-    ): Short
-    fun uniffi_tride_ffi_checksum_func_deformers_corpus_observe(
-    ): Short
     fun uniffi_tride_ffi_checksum_func_euler_to_quat(
-    ): Short
-    fun uniffi_tride_ffi_checksum_func_inputs_corpus_observe(
-    ): Short
-    fun uniffi_tride_ffi_checksum_func_lsystem_corpus_observe(
     ): Short
     fun uniffi_tride_ffi_checksum_func_material_object_seed(
     ): Short
     fun uniffi_tride_ffi_checksum_func_material_package_info(
     ): Short
-    fun uniffi_tride_ffi_checksum_func_material_record_corpus_observe(
-    ): Short
-    fun uniffi_tride_ffi_checksum_func_noise_corpus_observe(
-    ): Short
-    fun uniffi_tride_ffi_checksum_func_noise_palette_corpus_observe(
-    ): Short
     fun uniffi_tride_ffi_checksum_func_pixelation_grid(
     ): Short
     fun uniffi_tride_ffi_checksum_func_quat_to_euler(
     ): Short
-    fun uniffi_tride_ffi_checksum_func_tags_corpus_observe(
-    ): Short
     fun uniffi_tride_ffi_checksum_func_take_core_notices(
-    ): Short
-    fun uniffi_tride_ffi_checksum_func_text_corpus_observe(
-    ): Short
-    fun uniffi_tride_ffi_checksum_func_timeline_corpus_observe(
     ): Short
     fun uniffi_tride_ffi_checksum_func_tone_curve(
     ): Short
@@ -1498,28 +1426,10 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
-    if (lib.uniffi_tride_ffi_checksum_func_audio_corpus_observe() != 21162.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_tride_ffi_checksum_func_build_info() != 23486.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_camera_corpus_observe() != 38773.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_func_cloner_corpus_observe() != 54005.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_func_deformers_corpus_observe() != 52645.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_tride_ffi_checksum_func_euler_to_quat() != 25503.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_func_inputs_corpus_observe() != 1100.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_func_lsystem_corpus_observe() != 1302.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_func_material_object_seed() != 29860.toShort()) {
@@ -1528,31 +1438,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_func_material_package_info() != 28650.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_material_record_corpus_observe() != 5508.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_func_noise_corpus_observe() != 20169.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_func_noise_palette_corpus_observe() != 34698.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_tride_ffi_checksum_func_pixelation_grid() != 34165.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_func_quat_to_euler() != 49064.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_func_tags_corpus_observe() != 45212.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_tride_ffi_checksum_func_take_core_notices() != 50196.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_func_text_corpus_observe() != 51322.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_func_timeline_corpus_observe() != 13281.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_func_tone_curve() != 5998.toShort()) {
@@ -5406,7 +5298,12 @@ data class TrideEnvironmentLight (
     var `rgb`: List<kotlin.Double>, 
     var `source`: TrideEnvironmentSourceRef?, 
     var `lux`: kotlin.Double, 
-    var `rotation`: List<kotlin.Double>
+    var `rotation`: List<kotlin.Double>, 
+    /**
+     * The environment entry that lights (the top one with «lights»), its slug; `None` when none
+     * does. Additive (R-FFIStability).
+     */
+    var `id`: kotlin.String? = null
 ) {
     
     companion object
@@ -5423,6 +5320,7 @@ public object FfiConverterTypeTrideEnvironmentLight: FfiConverterRustBuffer<Trid
             FfiConverterOptionalTypeTrideEnvironmentSourceRef.read(buf),
             FfiConverterDouble.read(buf),
             FfiConverterSequenceDouble.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -5431,7 +5329,8 @@ public object FfiConverterTypeTrideEnvironmentLight: FfiConverterRustBuffer<Trid
             FfiConverterSequenceDouble.allocationSize(value.`rgb`) +
             FfiConverterOptionalTypeTrideEnvironmentSourceRef.allocationSize(value.`source`) +
             FfiConverterDouble.allocationSize(value.`lux`) +
-            FfiConverterSequenceDouble.allocationSize(value.`rotation`)
+            FfiConverterSequenceDouble.allocationSize(value.`rotation`) +
+            FfiConverterOptionalString.allocationSize(value.`id`)
     )
 
     override fun write(value: TrideEnvironmentLight, buf: ByteBuffer) {
@@ -5440,6 +5339,7 @@ public object FfiConverterTypeTrideEnvironmentLight: FfiConverterRustBuffer<Trid
             FfiConverterOptionalTypeTrideEnvironmentSourceRef.write(value.`source`, buf)
             FfiConverterDouble.write(value.`lux`, buf)
             FfiConverterSequenceDouble.write(value.`rotation`, buf)
+            FfiConverterOptionalString.write(value.`id`, buf)
     }
 }
 
@@ -5481,6 +5381,48 @@ public object FfiConverterTypeTrideEnvironmentSourceRef: FfiConverterRustBuffer<
             FfiConverterString.write(value.`kind`, buf)
             FfiConverterString.write(value.`name`, buf)
             FfiConverterSequenceDouble.write(value.`color`, buf)
+    }
+}
+
+
+
+/**
+ * Flow coordinates of a point on a generated plant: a pulse with route `r` lights the points whose
+ * `route` interval `[lo, hi)` holds `r`, when its head passes `distance`.
+ */
+data class TrideFlowPoint (
+    /**
+     * Metres from the generator origin along the tree.
+     */
+    var `distance`: kotlin.Float, 
+    /**
+     * Route interval `[lo, hi)` within `[0, 1)`, length 2.
+     */
+    var `route`: List<kotlin.Float>
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideFlowPoint: FfiConverterRustBuffer<TrideFlowPoint> {
+    override fun read(buf: ByteBuffer): TrideFlowPoint {
+        return TrideFlowPoint(
+            FfiConverterFloat.read(buf),
+            FfiConverterSequenceFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrideFlowPoint) = (
+            FfiConverterFloat.allocationSize(value.`distance`) +
+            FfiConverterSequenceFloat.allocationSize(value.`route`)
+    )
+
+    override fun write(value: TrideFlowPoint, buf: ByteBuffer) {
+            FfiConverterFloat.write(value.`distance`, buf)
+            FfiConverterSequenceFloat.write(value.`route`, buf)
     }
 }
 
@@ -6809,7 +6751,19 @@ data class TrideModuleFrame (
      * Uniform scale relative to the base segment width (`1` = authored size).
      */
     var `scale`: kotlin.Float, 
-    var `birth`: kotlin.UInt
+    var `birth`: kotlin.UInt, 
+    /**
+     * Per-axis factor on top of `scale` along the module's own `X`, `Y`, `Z` (`K(sx, sy, sz)`),
+     * `[1, 1, 1]` otherwise; a TRS built from the frame scales by `scale × stretch`. Every frame
+     * from the core carries 3; empty only in a frame a host builds itself. Additive
+     * (R-FFIStability).
+     */
+    var `stretch`: List<kotlin.Float> = listOf(), 
+    /**
+     * Where the attachment point sits on the plant as a pulse sees it. Every frame from the core
+     * carries it; `None` only in a frame a host builds itself. Additive (R-FFIStability).
+     */
+    var `flow`: TrideFlowPoint? = null
 ) {
     
     companion object
@@ -6829,6 +6783,8 @@ public object FfiConverterTypeTrideModuleFrame: FfiConverterRustBuffer<TrideModu
             FfiConverterSequenceFloat.read(buf),
             FfiConverterFloat.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterSequenceFloat.read(buf),
+            FfiConverterOptionalTypeTrideFlowPoint.read(buf),
         )
     }
 
@@ -6840,7 +6796,9 @@ public object FfiConverterTypeTrideModuleFrame: FfiConverterRustBuffer<TrideModu
             FfiConverterSequenceFloat.allocationSize(value.`up`) +
             FfiConverterSequenceFloat.allocationSize(value.`rotation`) +
             FfiConverterFloat.allocationSize(value.`scale`) +
-            FfiConverterUInt.allocationSize(value.`birth`)
+            FfiConverterUInt.allocationSize(value.`birth`) +
+            FfiConverterSequenceFloat.allocationSize(value.`stretch`) +
+            FfiConverterOptionalTypeTrideFlowPoint.allocationSize(value.`flow`)
     )
 
     override fun write(value: TrideModuleFrame, buf: ByteBuffer) {
@@ -6852,6 +6810,8 @@ public object FfiConverterTypeTrideModuleFrame: FfiConverterRustBuffer<TrideModu
             FfiConverterSequenceFloat.write(value.`rotation`, buf)
             FfiConverterFloat.write(value.`scale`, buf)
             FfiConverterUInt.write(value.`birth`, buf)
+            FfiConverterSequenceFloat.write(value.`stretch`, buf)
+            FfiConverterOptionalTypeTrideFlowPoint.write(value.`flow`, buf)
     }
 }
 
@@ -8149,7 +8109,12 @@ data class TrideSkyMap (
     /**
      * Column-major 3×3, the map's rotation in the light's world.
      */
-    var `rotation`: List<kotlin.Double>
+    var `rotation`: List<kotlin.Double>, 
+    /**
+     * The environment entry whose map this is (the top shown map), its slug. Every map from the
+     * core carries it; empty only in a map a host builds itself. Additive (R-FFIStability).
+     */
+    var `id`: kotlin.String = ""
 ) {
     
     companion object
@@ -8165,6 +8130,7 @@ public object FfiConverterTypeTrideSkyMap: FfiConverterRustBuffer<TrideSkyMap> {
             FfiConverterDouble.read(buf),
             FfiConverterDouble.read(buf),
             FfiConverterSequenceDouble.read(buf),
+            FfiConverterString.read(buf),
         )
     }
 
@@ -8172,7 +8138,8 @@ public object FfiConverterTypeTrideSkyMap: FfiConverterRustBuffer<TrideSkyMap> {
             FfiConverterTypeTrideEnvironmentSourceRef.allocationSize(value.`source`) +
             FfiConverterDouble.allocationSize(value.`scale`) +
             FfiConverterDouble.allocationSize(value.`alpha`) +
-            FfiConverterSequenceDouble.allocationSize(value.`rotation`)
+            FfiConverterSequenceDouble.allocationSize(value.`rotation`) +
+            FfiConverterString.allocationSize(value.`id`)
     )
 
     override fun write(value: TrideSkyMap, buf: ByteBuffer) {
@@ -8180,6 +8147,7 @@ public object FfiConverterTypeTrideSkyMap: FfiConverterRustBuffer<TrideSkyMap> {
             FfiConverterDouble.write(value.`scale`, buf)
             FfiConverterDouble.write(value.`alpha`, buf)
             FfiConverterSequenceDouble.write(value.`rotation`, buf)
+            FfiConverterString.write(value.`id`, buf)
     }
 }
 
@@ -10545,6 +10513,38 @@ public object FfiConverterOptionalTypeTrideEnvironmentSourceRef: FfiConverterRus
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeTrideFlowPoint: FfiConverterRustBuffer<TrideFlowPoint?> {
+    override fun read(buf: ByteBuffer): TrideFlowPoint? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeTrideFlowPoint.read(buf)
+    }
+
+    override fun allocationSize(value: TrideFlowPoint?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeTrideFlowPoint.allocationSize(value)
+        }
+    }
+
+    override fun write(value: TrideFlowPoint?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeTrideFlowPoint.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeTrideGeneratedGeometry: FfiConverterRustBuffer<TrideGeneratedGeometry?> {
     override fun read(buf: ByteBuffer): TrideGeneratedGeometry? {
         if (buf.get().toInt() == 0) {
@@ -11287,34 +11287,6 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterString.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.ByteArray>> {
-    override fun read(buf: ByteBuffer): List<kotlin.ByteArray> {
-        val len = buf.getInt()
-        return List<kotlin.ByteArray>(len) {
-            FfiConverterByteArray.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<kotlin.ByteArray>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterByteArray.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<kotlin.ByteArray>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterByteArray.write(it, buf)
         }
     }
 }
@@ -12170,85 +12142,12 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
     }
 }
         /**
-         * Cross-runtime parity probe for the sound analyser, used only by the corpus tests: observe one
-         * fixture of `tools/fixtures/core-parity/audio-corpus.json` (its synthetic signal fed in its
-         * chunk schedule) and return the observation JSON (`{frames, latestFrame, spectrumHash,
-         * tableHash, table}`) — or `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `audioCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_audio_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
-}
-    )
-    }
-    
-
-        /**
          * This runtime's build — `TrideKitScene.buildInfo` shows it on Apple platforms and Android.
          */ fun `buildInfo`(): TrideBuildInfo {
             return FfiConverterTypeTrideBuildInfo.lift(
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_build_info(
         _status)
-}
-    )
-    }
-    
-
-        /**
-         * Cross-runtime parity probe of cameras, used only by the corpus tests: observe one fixture of
-         * `tools/fixtures/core-parity/camera-corpus.json` and return the observation JSON (`{lanes,
-         * keysHash, worldHash, samples, mid}` — the manifest loaded and ticked by the runtime, its
-         * camera's lanes as loaded and its world matrices as FNV-1a hashes of their bits) — or
-         * `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `cameraCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_camera_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Cross-runtime parity probe for the cloner evaluator: observe one
-         * fixture of `tools/fixtures/core-parity/cloner-corpus.json` and return the observation JSON
-         * (`{clones, leaves, segments, skipped, contentHash, audio}`; `audio`, the scene's
-         * `audio.<input>.<probe>` as `name=<f32 hex bits>`, is absent without a Sound probe) — or
-         * `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `clonerCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_cloner_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Cross-runtime parity probe for deformers, used only by the corpus tests: observe one fixture of
-         * `tools/fixtures/core-parity/deformers-corpus.json` and return the observation JSON (`{nodes}` —
-         * every bent node's streams hashed bit for bit) — or `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `deformersCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_deformers_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
 }
     )
     }
@@ -12265,43 +12164,6 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_euler_to_quat(
         FfiConverterSequenceDouble.lower(`euler`),FfiConverterString.lower(`order`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Cross-runtime parity probe of the inputs batch, used only by the corpus tests: replay one
-         * fixture of `tools/fixtures/core-parity/inputs-corpus.json` and return its observations as a
-         * JSON array (one per step: the snapshot, the report, a write's answer, the state after a tick)
-         * — or `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `inputsCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_inputs_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Cross-runtime parity probe: evaluate one fixture of
-         * `tools/fixtures/core-parity/lsystem-geometry-corpus.json` and return the
-         * observation JSON (`{modules, segments, frames, vertexCount, indexCount,
-         * topology, contentHash}`) — or `{"error": "…"}`. Swift/Kotlin corpus tests
-         * compare it byte-for-byte with the Rust-recorded `expected` block.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `lsystemCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_lsystem_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
 }
     )
     }
@@ -12329,57 +12191,6 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_material_package_info(
         FfiConverterByteArray.lower(`bytes`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Cross-runtime parity probe of node-material records, used only by the corpus tests: load one
-         * fixture of `tools/fixtures/core-parity/material-record-corpus.json` and return its probes as a
-         * JSON array (package named, problem, table, values hash, graph key) — or `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `materialRecordCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_material_record_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Cross-runtime parity probe for the looping 4D noise: observe one
-         * fixture of `tools/fixtures/core-parity/noise-corpus.json` and return the observation JSON
-         * (`{samples, contentHash, loopExact, minBits, maxBits, headBits}`) — or `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `noiseCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_noise_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Cross-runtime parity probe for the noise palette, used only by the corpus tests: observe one
-         * fixture of `tools/fixtures/core-parity/noise-palette-corpus.json` and return the observation
-         * JSON (`{samples, contentHash, loopExact, minBits, maxBits, headBits}`) — or `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `noisePaletteCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_noise_palette_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
 }
     )
     }
@@ -12415,24 +12226,6 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
     
 
         /**
-         * Cross-runtime parity probe for Look at Camera, used only by the corpus tests: observe one
-         * fixture of `tools/fixtures/core-parity/tags-corpus.json` and return the observation JSON
-         * (`{nodes, contentHash?, turned}` — every turned node's quaternion as `f32` hex bits, the
-         * clones' instance hash after the turn pass) — or `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `tagsCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_tags_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
-}
-    )
-    }
-    
-
-        /**
          * The core's degrade notices (`warn_once!`, each once per process) raised since the last call, in
          * the order raised. A bridge calls it after each tick and load, outside any scene call, and writes
          * them to its own log and diagnostics; from the first call on, `tride-ffi` writes no notice to the
@@ -12443,43 +12236,6 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_take_core_notices(
         _status)
-}
-    )
-    }
-    
-
-        /**
-         * Cross-runtime parity probe of texts, used only by the corpus tests: replay one fixture of
-         * `tools/fixtures/core-parity/text-corpus.json` with its font files (`fonts`, one per
-         * `fixture.fonts` entry, same order) and return its observations as a JSON array (each text's
-         * layout and each Extrude's solid as hashes, the `text.<input>` events, `missingGlyphs`) — or
-         * `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `textCorpusObserve`(`fixtureJson`: kotlin.String, `fonts`: List<kotlin.ByteArray>): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_text_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),FfiConverterSequenceByteArray.lower(`fonts`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Cross-runtime parity probe of timeline keys: observe one fixture of
-         * `tools/fixtures/core-parity/timeline-corpus.json` and return the observation JSON
-         * (`{samplesHash, tangentsHash, values, mid}` — the channel's samples and resolved handles as
-         * FNV-1a hashes of their `f64` bits) — or `{"error": "…"}`.
-         *
-         * Deprecated since 0.22.0, removed in 0.24.0: a probe of Tride's own parity tests, no
-         * replacement.
-         */ fun `timelineCorpusObserve`(`fixtureJson`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_timeline_corpus_observe(
-        FfiConverterString.lower(`fixtureJson`),_status)
 }
     )
     }

@@ -8,8 +8,9 @@
  *     first use; a backend whose builder throws falls back to OpenGL once and for good. `release()` — the view
  *     let go; `views` counts them.
  *   - `builtIn(name, bytes)` — a kit package by name, built once and kept while the engine lives.
- *   - `acquirePackage(bytes)` / `releasePackage(material)` — a scene's package by the SHA-256 of its bytes,
- *     destroyed when its last user lets go (its instances are gone by then: Filament refuses otherwise).
+ *   - `acquirePackage(package)` / `releasePackage(material)` — a scene's package by the SHA-256 of its bytes (taken
+ *     off the main thread with them, `KeyedBytes`), destroyed when its last user lets go (its instances are gone by
+ *     then: Filament refuses otherwise).
  *   - `acquireIblMap(ktx)` / `releaseIblMap(map)` — a lighting map's cube and SH, the same way. Each view builds
  *     its own `IndirectLight` over them: its intensity and rotation are the view's.
  *   - `watch(queue)` / `unwatch(queue)` — a view's "own frame queued" probe; `takeRenderer(preferred)` — a Renderer
@@ -70,7 +71,6 @@ import com.google.android.filament.utils.KTX1Loader
 import com.google.android.filament.utils.Utils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.MessageDigest
 import java.util.IdentityHashMap
 
 private const val TAG = TrideLog.BRIDGE
@@ -110,6 +110,10 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
     private val packages = HashMap<String, Counted<Material>>()
     private val packageOf = IdentityHashMap<Material, Counted<Material>>()
     private val maps = HashMap<String, Counted<IblMap>>()
+
+    /** Scene packages and lighting maps held now (checks: a build let go leaves none of its own). */
+    internal val packagesHeld: Int get() = packages.size
+    internal val iblMapsHeld: Int get() = maps.size
     private val mapOf = IdentityHashMap<IblMap, Counted<IblMap>>()
 
     /** Renderers made and not destroyed yet (retired ones included), swap chains alive (checks). */
@@ -140,10 +144,11 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
     }
 
     /** A scene's package, shared by its bytes; throws when Filament refuses it. Each call is one user. */
-    fun acquirePackage(bytes: ByteArray): Material {
+    fun acquirePackage(pkg: KeyedBytes): Material {
         onOwner()
-        val key = sha256(bytes)
+        val key = pkg.key
         packages[key]?.let { it.users++; return it.value }
+        val bytes = pkg.bytes
         val material = Material.Builder().payload(direct(bytes), bytes.size).build(engine)
         val entry = Counted(key, material, 1)
         packages[key] = entry
@@ -162,10 +167,11 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
     }
 
     /** A lighting map's cube and SH, shared by its KTX bytes; `null` when the KTX carries no SH. Each call is one user. */
-    fun acquireIblMap(ktx: ByteArray): IblMap? {
+    fun acquireIblMap(keyed: KeyedBytes): IblMap? {
         onOwner()
-        val key = sha256(ktx)
+        val key = keyed.key
         maps[key]?.let { it.users++; return it.value }
+        val ktx = keyed.bytes
         val sh = KTX1Loader.getSphericalHarmonics(direct(ktx)) ?: return null
         val map = IblMap(KTX1Loader.createTexture(engine, direct(ktx)), sh)
         val entry = Counted(key, map, 1)
@@ -489,8 +495,5 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
 
         private fun direct(bytes: ByteArray): ByteBuffer =
             ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).also { it.flip() }
-
-        private fun sha256(bytes: ByteArray): String =
-            MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 }

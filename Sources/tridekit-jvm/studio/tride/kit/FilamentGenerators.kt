@@ -6,22 +6,26 @@
  *
  * Public API:
  *   - `upsertGeneratedMesh(id, geometry, host, packed)` (`packed`: the streams `MeshPacking` made off the main thread) / `removeGeneratedMesh(id)`, `setGeneratedMeshFlow(id, table)`.
- *   - `registerModuleMesh(uid, mesh)`, `syncModuleInstances(id, symbol, uid, transforms, colors, parent, look)`,
+ *   - `registerModuleMesh(uid, mesh, packed)`, `syncModuleInstances(id, symbol, uid, transforms, colors, parent, look)`,
  *     `samplesInstanceColors(slug)`, `removeModuleInstances(id)`, `moduleInstanceCount(id)`,
  *     `moduleShadowBatches(id)` / `generatedMeshCastsShadows(id)` (tests).
  *   - `updatePaletteMaterial(slug, params)` — recolour every built-in instance wearing the slug;
  *     `wearsBuiltInLook(slug)` — whether one does.
  *   - `generatedMaterialForSlug(slug, look)` — a built-in instance carrying the look, else the bark.
- *   - `setStandardMaterials(forms)` (the record's standard forms), `setGltfParameter` (the core's live
+ *   - `setStandardMaterials(forms, pushPictures)` (the record's standard forms; a build pushes their pictures one a
+ *     step, `pushStandardPictureOf`, and waits for them with `picturesReady`, a share of a frame at a time), `setGltfParameter` (the core's live
  *     parameters), `setInstanceState(slug, name, value)` (a cut-off or double side, on every instance of the
  *     slug but a node material's), `rekeyStandard(slug, key)` (the slug's key changed), `standardMaterialGaps()`,
  *     `standardInstanceCount()` / `standardMaterialNames(slug)` / `standardKeysOf(slug)`; a host with
  *     `fileMesh` is drawn as gltfio draws that mesh's primitives.
- *   - `registerMaterialGraph` / `updateMaterialGraph` — node materials: the scene's packages per family and
+ *   - `registerMaterialGraph` / `updateMaterialGraph` — node materials: the scene's packages (with their content key) per family and
  *     the runtime's uniforms. A file mesh draws its graph if the package loaded, else the record's standard
  *     form; generated meshes and batches fall back to the built-in look.
  *   - Photo slots: `refreshPictures(slug, family, groups)`, `photoSlotSlugs`, `boundRevisions`.
  *   - `javaMaterialKey(key)` — gltfio's Java key from the core's, field by field (top level, checked on its own).
+ *   - `prepared` / `preparedPictures` — file meshes' tangent frames and the scene's pictures (bytes in direct
+ *     buffers, decoded array layers) a scene's build made off the main thread, used while it applies; anything not
+ *     there is made here.
  *
  * Non-obvious constraints:
  *   - A file mesh: gltfio's layout (SHORT4 frames by `SurfaceOrientation` per primitive, UV0 /
@@ -73,7 +77,6 @@ import com.google.android.filament.MaterialInstance
 import com.google.android.filament.MorphTargetBuffer
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.Scene
-import com.google.android.filament.SurfaceOrientation
 import com.google.android.filament.Texture
 import com.google.android.filament.TextureSampler
 import com.google.android.filament.VertexBuffer
@@ -252,29 +255,29 @@ internal class FilamentGenerators(
 
     private fun bindMap(mi: MaterialInstance, ref: TrideTextureRef?, map: String, weight: String) {
         val tex = ref?.let { textureFor(it) }
-        if (tex != null && ref != null) { mi.setParameter(map, tex, samplerFor(ref)); mi.setParameter(weight, 1f) }
-        else { mi.setParameter(map, white(), nearestSampler); mi.setParameter(weight, 0f) }
+        if (tex != null && ref != null) { mi.journalled(map, tex, samplerFor(ref)); mi.journalled(weight, 1f) }
+        else { mi.journalled(map, white(), nearestSampler); mi.journalled(weight, 0f) }
     }
 
     private fun applyThinParams(mi: MaterialInstance, p: TrideMaterialParams?) {
-        mi.setParameter("diffuseTransmission", (p?.diffuseTransmission ?: 0.0).toFloat())
+        mi.journalled("diffuseTransmission", (p?.diffuseTransmission ?: 0.0).toFloat())
         val c = p?.diffuseTransmissionColor?.takeIf { it.size >= 3 }
-        mi.setParameter("diffuseTransmissionColor", (c?.get(0) ?: 1.0).toFloat(), (c?.get(1) ?: 1.0).toFloat(), (c?.get(2) ?: 1.0).toFloat())
+        mi.journalled("diffuseTransmissionColor", (c?.get(0) ?: 1.0).toFloat(), (c?.get(1) ?: 1.0).toFloat(), (c?.get(2) ?: 1.0).toFloat())
         val rim = p?.rimColor?.takeIf { it.size >= 3 }
-        mi.setParameter("rimColor", (rim?.get(0) ?: 0.0).toFloat(), (rim?.get(1) ?: 0.0).toFloat(), (rim?.get(2) ?: 0.0).toFloat())
-        mi.setParameter("rimPower", (p?.rimPower ?: 1.0).toFloat())
+        mi.journalled("rimColor", (rim?.get(0) ?: 0.0).toFloat(), (rim?.get(1) ?: 0.0).toFloat(), (rim?.get(2) ?: 0.0).toFloat())
+        mi.journalled("rimPower", (p?.rimPower ?: 1.0).toFloat())
         bindMap(mi, p?.diffuseTransmissionColorTexture, "diffuseTransmissionColorMap", "diffuseTransmissionColorMapWeight")
     }
 
     /** The gltfio-named parameters of a look (defaults = the bark), maps included. */
     private fun applyGeneratedParams(mi: MaterialInstance, p: TrideMaterialParams?, thin: Boolean) {
         val bc = p?.baseColor?.takeIf { it.size >= 4 }
-        if (bc != null) mi.setParameter("baseColorFactor", bc[0].toFloat(), bc[1].toFloat(), bc[2].toFloat(), bc[3].toFloat())
-        else mi.setParameter("baseColorFactor", 0.42f, 0.29f, 0.17f, 1f)
-        mi.setParameter("metallicFactor", (p?.metallic ?: 0.0).toFloat())
-        mi.setParameter("roughnessFactor", (p?.roughness ?: 0.85).toFloat())
+        if (bc != null) mi.journalled("baseColorFactor", bc[0].toFloat(), bc[1].toFloat(), bc[2].toFloat(), bc[3].toFloat())
+        else mi.journalled("baseColorFactor", 0.42f, 0.29f, 0.17f, 1f)
+        mi.journalled("metallicFactor", (p?.metallic ?: 0.0).toFloat())
+        mi.journalled("roughnessFactor", (p?.roughness ?: 0.85).toFloat())
         val e = p?.emissive?.takeIf { it.size >= 3 }
-        mi.setParameter("emissiveFactor", (e?.get(0) ?: 0.0).toFloat(), (e?.get(1) ?: 0.0).toFloat(), (e?.get(2) ?: 0.0).toFloat())
+        mi.journalled("emissiveFactor", (e?.get(0) ?: 0.0).toFloat(), (e?.get(1) ?: 0.0).toFloat(), (e?.get(2) ?: 0.0).toFloat())
         bindMap(mi, p?.baseColorTexture, "baseColorMap", "baseColorMapWeight")
         bindMap(mi, p?.emissiveTexture, "emissiveMap", "emissiveMapWeight")
         if (thin) applyThinParams(mi, p)
@@ -282,11 +285,18 @@ internal class FilamentGenerators(
 
     /** The factor half of a look — what an animated palette entry changes. */
     private fun applyPaletteFactors(mi: MaterialInstance, p: TrideMaterialParams, thin: Boolean) {
-        p.baseColor.takeIf { it.size >= 4 }?.let { mi.setParameter("baseColorFactor", it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it[3].toFloat()) }
-        mi.setParameter("metallicFactor", p.metallic.toFloat())
-        mi.setParameter("roughnessFactor", p.roughness.toFloat())
-        p.emissive.takeIf { it.size >= 3 }?.let { mi.setParameter("emissiveFactor", it[0].toFloat(), it[1].toFloat(), it[2].toFloat()) }
+        p.baseColor.takeIf { it.size >= 4 }?.let { mi.journalled("baseColorFactor", it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it[3].toFloat()) }
+        mi.journalled("metallicFactor", p.metallic.toFloat())
+        mi.journalled("roughnessFactor", p.roughness.toFloat())
+        p.emissive.takeIf { it.size >= 3 }?.let { mi.journalled("emissiveFactor", it[0].toFloat(), it[1].toFloat(), it[2].toFloat()) }
         if (thin) applyThinParams(mi, p)
+    }
+
+    /** The surface of pulses without a look of their own: they wear the base look's colour, metallic and roughness, as a palette write changes them. */
+    private fun applyPulseSurfaceFactors(mi: MaterialInstance, p: TrideMaterialParams) {
+        p.baseColor.takeIf { it.size >= 4 }?.let { mi.journalled("pulseBaseColorFactor", it[0].toFloat(), it[1].toFloat(), it[2].toFloat(), it[3].toFloat()) }
+        mi.journalled("pulseMetallicFactor", p.metallic.toFloat())
+        mi.journalled("pulseRoughnessFactor", p.roughness.toFloat())
     }
 
     // ---- palette instances of the built-in generated material ---------------------------------
@@ -303,7 +313,7 @@ internal class FilamentGenerators(
                 val family = family("tride-generated", params.thin, cutoff != null) ?: return null
                 val key = slug + (if (family.thin) "#thin" else "") + (if (family.masked) "#mask" else "")
                 val mi = paletteInstances.getOrPut(key) { family.material.createInstance(slug) }
-                if (family.masked && cutoff != null) mi.setMaskThreshold(cutoff)
+                if (family.masked && cutoff != null) CallJournal.setMaskThreshold(mi, cutoff)
                 applyGeneratedParams(mi, params, family.thin)
                 return mi
             }
@@ -340,8 +350,14 @@ internal class FilamentGenerators(
             if (batch.materialSlug != slug || batch.graphKey != null) continue
             applyPaletteFactors(batch.mi, params, batch.thin); touched++
         }
+        // A pulsed trunk's flow instance wears its slug's look under the pulses (the flow material is
+        // never thin), and pulses without a look of their own wear the same surface, after it.
         for ((_, state) in meshes) {
-            if (state.flowMi != null && state.baseSlug == slug) { applyGeneratedParams(state.flowMi!!, params, false); touched++ }
+            val flow = state.flowMi ?: continue
+            if (state.baseSlug != slug) continue
+            applyPaletteFactors(flow, params, false)
+            if (!state.pulseOwnLook) applyPulseSurfaceFactors(flow, params)
+            touched++
         }
         if (touched > 0) onSceneMutated()
         return touched
@@ -396,19 +412,19 @@ internal class FilamentGenerators(
      */
     private fun setNamedParameter(mi: MaterialInstance, name: String, values: FloatArray): Boolean {
         if (!mi.material.hasParameter(name)) return false
-        if (name == MASK_THRESHOLD) { mi.setMaskThreshold(values[0]); return true }
+        if (name == MASK_THRESHOLD) { CallJournal.setMaskThreshold(mi, values[0]); return true }
         if (name == DOUBLE_SIDED) {
             val on = values[0] != 0f
-            mi.setDoubleSided(on)
-            mi.setCullingMode(if (on) Material.CullingMode.NONE else Material.CullingMode.BACK)
-            mi.setTransparencyMode(if (on) Material.TransparencyMode.TWO_PASSES_TWO_SIDES else Material.TransparencyMode.DEFAULT)
+            CallJournal.setDoubleSided(mi, on)
+            CallJournal.setCullingMode(mi, if (on) Material.CullingMode.NONE else Material.CullingMode.BACK)
+            CallJournal.setTransparencyMode(mi, if (on) Material.TransparencyMode.TWO_PASSES_TWO_SIDES else Material.TransparencyMode.DEFAULT)
             return true
         }
         when (values.size) {
-            1 -> mi.setParameter(name, values[0])
-            3 -> mi.setParameter(name, values[0], values[1], values[2])
-            4 -> mi.setParameter(name, values[0], values[1], values[2], values[3])
-            9 -> mi.setParameter(name, MaterialInstance.FloatElement.MAT3, values, 0, 1)
+            1 -> mi.journalled(name, values[0])
+            3 -> mi.journalled(name, values[0], values[1], values[2])
+            4 -> mi.journalled(name, values[0], values[1], values[2], values[3])
+            9 -> mi.journalled(name, MaterialInstance.FloatElement.MAT3, values, 0, 1)
             else -> return false
         }
         return true
@@ -434,21 +450,53 @@ internal class FilamentGenerators(
      * The record's standard-form materials, before any file mesh wears them. Every map's picture is
      * pushed to gltfio's stb provider at once and the call returns once they are all decoded and uploaded.
      */
-    fun setStandardMaterials(forms: Map<String, TrideRecordStandard>) {
+    fun setStandardMaterials(forms: Map<String, TrideRecordStandard>, pushPictures: Boolean = true) {
         standardForms = forms
+        if (!pushPictures) return
         var pushed = 0
         for ((slug, form) in forms) for (map in form.maps) if (pushStandardPicture(slug, map)) pushed++
         if (pushed > 0) flushPictures()
     }
 
+    /** One standard map's picture pushed to the decoder (a build pushes them one a step and waits with [picturesReady]). */
+    fun pushStandardPictureOf(slug: String, map: TrideRecordMap) { pushStandardPicture(slug, map) }
+
+    /**
+     * The pictures pushed so far all decoded (on Filament's job threads) and uploaded, without waiting for them: the
+     * decoded ones go up now; `false` = some still decode. A scene's build asks again on its next share of a frame
+     * instead of blocking the main thread for the decodes ([flushPictures] does).
+     */
+    fun picturesReady(): Boolean {
+        val provider = stb ?: return true
+        if (picturesPopped >= picturesPushed) return true
+        provider.updateQueue()
+        popPictures(provider)
+        if (picturesPopped < picturesPushed) return false
+        engine.flush()
+        onSceneMutated()
+        return true
+    }
+
+    /** Pictures pushed to the decoder and popped from it (uploaded) so far. */
+    private var picturesPushed = 0
+    private var picturesPopped = 0
+
+    private fun popPictures(provider: TextureProvider) {
+        while (provider.popTexture() != null) {
+            picturesPopped++
+            provider.popMessage?.takeIf { it.isNotEmpty() }?.let { warnOnce("stb-pop:$it", "a picture of the scene: $it — drawn incomplete") }
+        }
+    }
+
     /** Waits for stb's decoding (the engine's job system), uploads the pictures with GPU mipmaps, pops them, flushes. */
+    /** Every picture pushed so far decoded and uploaded now, waiting for the decodes (the synchronous build). */
+    fun flushPicturesNow() { if (stb != null && picturesPopped < picturesPushed) flushPictures() }
+
     private fun flushPictures() {
         val provider = stb ?: return
         provider.waitForCompletion()
         provider.updateQueue()
-        while (provider.popTexture() != null) {
-            provider.popMessage?.takeIf { it.isNotEmpty() }?.let { warnOnce("stb-pop:$it", "a picture of the scene: $it — drawn incomplete") }
-        }
+        popPictures(provider)
         // The uploads and their mips go to the driver thread now, while the meshes are still being built, not
         // queued behind the first frame.
         engine.flush()
@@ -510,7 +558,7 @@ internal class FilamentGenerators(
                 if (!rm.hasComponent(e)) continue
                 val ri = rm.getInstance(e)
                 for (i in 0 until rm.getPrimitiveCount(ri)) {
-                    if (rm.getMaterialInstanceAt(ri, i).nativeObject == old.nativeObject) rm.setMaterialInstanceAt(ri, i, next)
+                    if (rm.getMaterialInstanceAt(ri, i).nativeObject == old.nativeObject) CallJournal.setMaterialInstanceAt(rm, e, i, next)
                 }
             }
         }
@@ -565,8 +613,11 @@ internal class FilamentGenerators(
             return false
         }
         val provider = stb ?: TextureProvider.createStb(engine).also { stb = it }
-        val tex = provider.pushTexture(direct(bytes), ref.mimeType.orEmpty(), if (srgb) TextureProvider.FLAG_SRGB else 0)
+        // The bytes in a direct buffer a build made off the main thread, else copied here.
+        val encoded = preparedPictures?.encoded(ref.uri) ?: direct(bytes).also { picturesReadHere++ }
+        val tex = provider.pushTexture(encoded, ref.mimeType.orEmpty(), if (srgb) TextureProvider.FLAG_SRGB else 0)
         pictures[key] = tex
+        if (tex != null) picturesPushed++
         if (tex == null) {
             left("could not be decoded (${provider.pushMessage})")
             return false
@@ -620,6 +671,7 @@ internal class FilamentGenerators(
             warnOnce("standard:${slug.orEmpty()}", "standard material '${slug.orEmpty()}': no ubershader for its key — not drawn")
             return null
         }
+        CallJournal.key(mi, key)
         val material = mi.material
         writeDepthIfGlass(mi)
         // `key` is the constrained one now (a third UV set drops its maps).
@@ -631,7 +683,7 @@ internal class FilamentGenerators(
             Triple(key.hasEmissiveTexture, key.emissiveUV, "emissiveIndex"),
             Triple(key.hasTransmission && key.hasTransmissionTexture, key.transmissionUV, "transmissionIndex"),
         )
-        for ((has, set, index) in indices) if (has && set < 2 && material.hasParameter(index)) mi.setParameter(index, set)
+        for ((has, set, index) in indices) if (has && set < 2 && material.hasParameter(index)) mi.journalled(index, set)
         if (form != null) {
             for (p in form.params) {
                 if (p.value.size > 9) continue
@@ -649,7 +701,7 @@ internal class FilamentGenerators(
             val e = look?.emissive?.takeIf { it.size >= 3 }
             setNamedParameter(mi, "emissiveFactor", floatArrayOf((e?.get(0) ?: 0.0).toFloat(), (e?.get(1) ?: 0.0).toFloat(), (e?.get(2) ?: 0.0).toFloat()))
         }
-        if (material.blendingMode == Material.BlendingMode.MASKED) mi.setMaskThreshold((form?.alphaCutoff ?: 0.5).toFloat())
+        if (material.blendingMode == Material.BlendingMode.MASKED) CallJournal.setMaskThreshold(mi, (form?.alphaCutoff ?: 0.5).toFloat())
         for (map in form?.maps.orEmpty()) {
             // A slot the key dropped (or never had) stays unbound, as gltfio leaves it.
             val keyed = when (map.slot) {
@@ -667,9 +719,9 @@ internal class FilamentGenerators(
                 continue
             }
             val tex = standardPicture(slug!!, map) ?: continue
-            mi.setParameter(sampler, tex, samplerFor(map.texture))
+            mi.journalled(sampler, tex, samplerFor(map.texture))
         }
-        if (material.hasParameter("emissiveStrength")) mi.setParameter("emissiveStrength", 1f)
+        if (material.hasParameter("emissiveStrength")) mi.journalled("emissiveStrength", 1f)
         standardInstances[cacheKey] = StandardHeld(slug.orEmpty(), k, mi)
         if (named) {
             // Every live write the slug took, over the record's values (gltfio's names, declared ones only).
@@ -778,11 +830,11 @@ internal class FilamentGenerators(
 
     /** One uniform by the table's lanes; `maskThreshold` is Filament's own cut-off. */
     private fun applyGraphValue(mi: MaterialInstance, g: GraphEntry, name: String, v: FloatArray) {
-        if (name == "maskThreshold") { if (v.isNotEmpty()) mi.setMaskThreshold(v[0]); return }
+        if (name == "maskThreshold") { if (v.isNotEmpty()) CallJournal.setMaskThreshold(mi, v[0]); return }
         when (g.lanes[name]) {
-            1 -> if (v.isNotEmpty()) mi.setParameter(name, v[0])
-            3 -> if (v.size >= 3) mi.setParameter(name, v[0], v[1], v[2])
-            4 -> if (v.size >= 4) mi.setParameter(name, v[0], v[1], v[2], v[3])
+            1 -> if (v.isNotEmpty()) mi.journalled(name, v[0])
+            3 -> if (v.size >= 3) mi.journalled(name, v[0], v[1], v[2])
+            4 -> if (v.size >= 4) mi.journalled(name, v[0], v[1], v[2], v[3])
         }
     }
 
@@ -792,7 +844,7 @@ internal class FilamentGenerators(
      * `rt414-environment-model.md` §7).
      */
     private fun writeDepthIfGlass(mi: MaterialInstance) {
-        if (mi.material.refractionMode == Material.RefractionMode.SCREEN_SPACE) mi.setDepthWrite(true)
+        if (mi.material.refractionMode == Material.RefractionMode.SCREEN_SPACE) CallJournal.setDepthWrite(mi, true)
     }
 
     /** The values last pushed. */
@@ -804,11 +856,11 @@ internal class FilamentGenerators(
     private fun newGraphInstance(g: GraphEntry, seed: Float): MaterialInstance {
         val mi = g.material.createInstance()
         // Glass: the core's table says the package refracts the screen, as on every host.
-        if (g.screenRefraction) mi.setDepthWrite(true)
-        for (a in g.arrays) mi.setParameter(a.name, a.texture, a.sampler)
-        for (s in g.slots) mi.setParameter(s.placeholder.name, slotTexture(s), s.placeholder.sampler)
+        if (g.screenRefraction) CallJournal.setDepthWrite(mi, true)
+        for (a in g.arrays) mi.journalled(a.name, a.texture, a.sampler)
+        for (s in g.slots) mi.journalled(s.placeholder.name, slotTexture(s), s.placeholder.sampler)
         applyGraphValues(mi, g)
-        if (g.seeded) mi.setParameter("objectSeed", seed)
+        if (g.seeded) mi.journalled("objectSeed", seed)
         g.live += mi
         return mi
     }
@@ -838,7 +890,11 @@ internal class FilamentGenerators(
             .usage(Texture.Usage.DEFAULT or Texture.Usage.GEN_MIPMAPPABLE).build(engine)
         for (layer in 0 until depth) {
             val ref = group.layers.getOrNull(layer)
-            val pixels = ref?.let { scenePictureRgba(assetBytes(it.uri), w, h) } ?: run {
+            // Decoded by a build off the main thread, else here.
+            val pixels = ref?.let { r ->
+                val made = preparedPictures?.takeDecoded(r.uri, w, h)
+                if (made != null) made.pixels else scenePictureRgba(assetBytes(r.uri), w, h).also { picturesReadHere++ }
+            } ?: run {
                 if (ref != null) warnOnce("graph-picture:${ref.uri}", "node material '$slug': picture '${ref.uri}' undecodable or not ${w}x$h — the layer stays white")
                 direct(ByteArray(w * h * 4) { -1 })
             }
@@ -856,11 +912,11 @@ internal class FilamentGenerators(
      * foreign package aborts in `Material.Builder`. `false` = not loaded: a file mesh draws the record's
      * glTF form, the other families the built-in look; the caller tells `material.package-refused`.
      */
-    fun registerMaterialGraph(slug: String, family: String, packageBytes: ByteArray, graph: TrideMaterialGraph): Boolean {
+    fun registerMaterialGraph(slug: String, family: String, pkg: KeyedBytes, graph: TrideMaterialGraph): Boolean {
         val key = graphKeyOf(slug, family)
         if (graphs.containsKey(key)) return true
         val material = try {
-            shared.acquirePackage(packageBytes)
+            shared.acquirePackage(pkg)
         } catch (e: Throwable) {
             TrideLog.warning(TAG) { "node material '$slug' ($family): Filament refused the package: ${e.message}" }
             return false
@@ -921,7 +977,7 @@ internal class FilamentGenerators(
         val texture = want?.let { acquireHostTexture(it) }
         val now = if (texture != null) want else null
         if (now == s.shown) return false
-        for (mi in g.live) mi.setParameter(s.placeholder.name, texture ?: s.placeholder.texture, s.placeholder.sampler)
+        for (mi in g.live) mi.journalled(s.placeholder.name, texture ?: s.placeholder.texture, s.placeholder.sampler)
         val old = s.shown
         s.shown = now
         // Destroyed only after every instance let go of it.
@@ -1016,6 +1072,7 @@ internal class FilamentGenerators(
     private fun uploadPacked(vb: VertexBuffer, ib: IndexBuffer, p: PackedStreams, withFlow: Boolean) {
         p.tangentsRefused?.let { warnOnce("tangents", it) }
         vb.setBufferAt(engine, 0, p.positions)
+        if (CallJournal.on) CallJournal.positions(vb, p.positions)
         vb.setBufferAt(engine, 1, p.frames)
         vb.setBufferAt(engine, 2, p.uvs)
         vb.setBufferAt(engine, 3, p.colors)
@@ -1046,41 +1103,44 @@ internal class FilamentGenerators(
             }
             .build(engine)
 
-    /** Filament's attribute type of a stored stream: its component × its count; `null` = none. */
-    private fun storedType(s: TrideStoredStream): VertexBuffer.AttributeType? {
-        val t = VertexBuffer.AttributeType.entries
-        val first = when (s.component) {
-            "i8" -> VertexBuffer.AttributeType.BYTE
-            "u8" -> VertexBuffer.AttributeType.UBYTE
-            "i16" -> VertexBuffer.AttributeType.SHORT
-            "u16" -> VertexBuffer.AttributeType.USHORT
-            else -> return null
-        }
-        val n = s.components.toInt()
-        // Filament orders each family X, X2, X3, X4.
-        return if (n in 1..4) t[first.ordinal + n - 1] else null
-    }
-
     /** Attribute `attr` in `slot`: the stored stream's type, `normalized` and stride, else `fallback` / `stride`. */
     private fun VertexBuffer.Builder.storedOr(
         attr: VertexBuffer.VertexAttribute, slot: Int, stream: TrideStoredStream?, fallback: VertexBuffer.AttributeType, stride: Int,
     ): VertexBuffer.Builder {
-        val type = stream?.let { storedType(it) }
+        val type = stream?.let { FileMeshFrames.storedType(it) }
         if (stream == null || type == null) return attribute(attr, slot, fallback, 0, stride)
         attribute(attr, slot, type, 0, stream.stride.toInt())
         return normalized(attr, stream.normalized)
     }
 
     /**
-     * The stored streams holding one row per vertex of `vertexCount` and a type Filament takes — what
-     * the layout and the upload both read; any other stream goes as float. `null` = none.
+     * gltfio's tangent frames of [p] (`FileMeshFrames.frames`): the ones a build made ahead for the same streams and
+     * target ([prepared]) — what refused them said here — else made now.
      */
-    private fun storedFor(stored: TrideStoredStreams?, vertexCount: Int): TrideStoredStreams? {
-        if (stored == null) return null
-        fun rows(s: TrideStoredStream?) = s?.takeIf { storedType(it) != null && it.bytes.size == vertexCount * it.stride.toInt() }
-        val out = TrideStoredStreams(rows(stored.positions), rows(stored.uvs), rows(stored.uvs1), rows(stored.colors), rows(stored.weights))
-        return out.takeIf { listOf(it.positions, it.uvs, it.uvs1, it.colors, it.weights).any { s -> s != null } }
+    private fun gltfioFrames(p: FileStreams, target: TrideMorphTarget? = null): ShortArray {
+        prepared?.take(p.positions, target)?.let { made ->
+            for ((key, message) in made.refusals) warnOnce(key, message)
+            return made.frames
+        }
+        framesMadeHere++
+        return FileMeshFrames.frames(p, target) { key, message -> warnOnce(key, message) }
     }
+
+    /** Tangent frames a scene's build made off the main thread, while it applies; `null` = none. */
+    var prepared: PreparedFrames? = null
+
+    /** Pictures a scene's build read and decoded off the main thread, while it applies; `null` = none. */
+    var preparedPictures: PreparedPictures? = null
+
+    /** Pictures copied or decoded on this (the main) thread so far — a build leaves none of them here (checks). */
+    internal var picturesReadHere = 0
+        private set
+
+    /** Meshes packed and file primitives framed on this (the main) thread so far — a build leaves none of them here (checks). */
+    internal var meshesPackedHere = 0
+        private set
+    internal var framesMadeHere = 0
+        private set
 
     /** The layout key of stored streams: equal keys build equal vertex buffers. */
     private fun storedLayoutOf(stored: TrideStoredStreams?): String =
@@ -1090,123 +1150,6 @@ internal class FilamentGenerators(
     /** The primitive carries the core's influences for each of its vertices. */
     private fun hasSkinStreams(p: FileStreams): Boolean =
         p.vertexCount > 0 && p.joints.size == p.vertexCount * 8 && p.weights.size == p.vertexCount * 16
-
-    private fun directFloats(src: FloatArray, from: Int, count: Int): ByteBuffer {
-        val out = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder())
-        out.asFloatBuffer().put(src, from, count)
-        return out
-    }
-
-    /** A vertex range one `SurfaceOrientation` frames (a primitive of the file), with what it carries in the file. */
-    private class FrameRange(val start: Int, val count: Int, val attributes: TrideVertexAttributes?)
-
-    /**
-     * One primitive of a file mesh as gltfio holds it — the mesh (its groups are its triangle primitives) or one of
-     * its parts: its streams, the ranges framed, its topology, its box and its morph targets' deltas.
-     */
-    private class FileStreams(
-        val uid: String,
-        val positions: ByteArray,
-        val normals: ByteArray,
-        val tangents: ByteArray,
-        val uvs: ByteArray,
-        val uvs1: ByteArray?,
-        val colors: ByteArray,
-        val indices: ByteArray,
-        val ranges: List<FrameRange>,
-        val topology: String,
-        val bounds: TrideBounds?,
-        val targets: List<TrideMorphTarget>,
-        /** The core's influences, set 0 (`u16 × 4` joints, `f32 × 4` weights normalized as gltfio does); empty without. */
-        val joints: ByteArray,
-        val weights: ByteArray,
-        /** A skin cut past 256 joints: its parts' index ranges in this primitive. */
-        val skinParts: List<TrideSkinPart>,
-        /** Its quantized streams as stored, one row per vertex; `null` = all float. */
-        val stored: TrideStoredStreams?,
-    ) {
-        val vertexCount get() = positions.size / 12
-        val indexCount get() = indices.size / 4
-    }
-
-    private fun streamsOf(mesh: TrideDatablockMesh): FileStreams {
-        val indexCount = mesh.indices.size / 4
-        val ranges = if (mesh.groups.isEmpty()) listOf(FrameRange(0, indexCount, mesh.attributes))
-            else mesh.groups.map { FrameRange(it.indexStart.toInt(), it.indexCount.toInt(), it.attributes ?: mesh.attributes) }
-        return FileStreams(mesh.uid, mesh.positions, mesh.normals, mesh.tangents, mesh.uvs, mesh.uvs1, mesh.colors, mesh.indices,
-            ranges, "triangles", mesh.bounds, mesh.morphTargets, mesh.joints ?: ByteArray(0), mesh.weights ?: ByteArray(0), mesh.skinParts,
-            storedFor(mesh.stored, mesh.positions.size / 12))
-    }
-
-    private fun streamsOf(uid: String, part: TrideDatablockPart): FileStreams =
-        FileStreams(uid, part.positions, part.normals, part.tangents, part.uvs, part.uvs1, part.colors, part.indices,
-            listOf(FrameRange(0, part.indices.size / 4, part.attributes)), part.topology, part.bounds, part.morphTargets,
-            part.joints, part.weights, part.skinParts, storedFor(part.stored, part.positions.size / 12))
-
-    /** `width` floats per vertex of `base` moved by a target's `xyz` deltas (a tangent keeps its `w`); `null` = `base` is not that size. */
-    private fun morphed(base: ByteArray, delta: ByteArray?, width: Int, vertexCount: Int): FloatArray? {
-        if (base.size != vertexCount * width * 4) return null
-        val out = floatsOf(base, vertexCount * width)
-        if (delta == null || delta.size != vertexCount * 12) return out
-        val d = floatsOf(delta, vertexCount * 3)
-        for (i in 0 until vertexCount) for (c in 0..2) out[i * width + c] += d[i * 3 + c]
-        return out
-    }
-
-    /**
-     * gltfio's tangent frames of a file primitive (`TangentsJob`): per range — a group's vertex range, the core giving
-     * each primitive its own vertices; the whole primitive without groups — Filament's `SurfaceOrientation` from what
-     * that range carries in its file (`attributes`): normals, its own tangents, `TEXCOORD_0`, positions and triangles
-     * always; a stream the file lacks is padding and never framed from (no normals → flat normals from the
-     * triangles). `target`: that morph target's frames — positions, normals and tangents moved by its deltas, the
-     * same rule. Only a triangle list is framed; a point / line / strip keeps identity frames (gltfio frames none).
-     * SHORT4, as gltfio packs them.
-     */
-    private fun gltfioFrames(p: FileStreams, target: TrideMorphTarget? = null): ShortArray {
-        val vertexCount = p.vertexCount
-        val indexCount = p.indexCount
-        val frames = ShortArray(vertexCount * 4)
-        for (i in 0 until vertexCount) frames[i * 4 + 3] = Short.MAX_VALUE
-        if (p.topology != "triangles") return frames
-        val pos = morphed(p.positions, target?.positions, 3, vertexCount) ?: return frames
-        val normals = morphed(p.normals, target?.normals, 3, vertexCount)
-        val tangents = morphed(p.tangents, target?.tangents, 4, vertexCount)
-        val uvs = if (p.uvs.size == vertexCount * 8) floatsOf(p.uvs, vertexCount * 2) else null
-        val idx = IntArray(indexCount)
-        ByteBuffer.wrap(p.indices).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(idx)
-        for (r in p.ranges) {
-            if (r.count < 3 || r.start + r.count > indexCount) continue
-            var first = Int.MAX_VALUE; var last = -1
-            for (k in r.start until r.start + r.count) { first = min(first, idx[k]); last = max(last, idx[k]) }
-            if (last < first || last >= vertexCount) continue
-            val n = last - first + 1
-            val triangles = r.count / 3
-            val local = ByteBuffer.allocateDirect(triangles * 12).order(ByteOrder.nativeOrder())
-            val localInts = local.asIntBuffer()
-            for (k in 0 until triangles * 3) localInts.put(idx[r.start + k] - first)
-            val a = r.attributes
-            // Without the core's word, a stream of the right size is the file's.
-            fun inFile(flag: (TrideVertexAttributes) -> Boolean) = a == null || flag(a)
-            val b = SurfaceOrientation.Builder().vertexCount(n)
-            if (normals != null && inFile { it.normals }) b.normals(directFloats(normals, first * 3, n * 3))
-            if (tangents != null && inFile { it.tangents }) b.tangents(directFloats(tangents, first * 4, n * 4))
-            b.positions(directFloats(pos, first * 3, n * 3))
-            b.triangleCount(triangles)
-            b.triangles_uint32(local)
-            if (uvs != null && inFile { it.uv0 }) b.uvs(directFloats(uvs, first * 2, n * 2))
-            val built = runCatching { b.build() }
-            val orientation = built.getOrNull()
-            if (orientation == null) {
-                warnOnce("frames:${p.uid}", "mesh '${p.uid}': SurfaceOrientation refused a primitive (${built.exceptionOrNull()?.message}) — its frames stay identity")
-                continue
-            }
-            val out = ByteBuffer.allocateDirect(n * 8).order(ByteOrder.nativeOrder())
-            try { orientation.getQuatsAsShort(out) } finally { orientation.destroy() }
-            out.rewind()
-            out.asShortBuffer().get(frames, first * 4, n * 4)
-        }
-        return frames
-    }
 
     private fun directShorts(values: ShortArray): ByteBuffer {
         val out = ByteBuffer.allocateDirect(values.size * 2).order(ByteOrder.nativeOrder())
@@ -1224,7 +1167,10 @@ internal class FilamentGenerators(
         val vertexCount = p.vertexCount
         // A stored stream as the file stores it (its slot was laid out for it).
         val own = p.stored
-        vb.setBufferAt(engine, 0, own?.positions?.let { direct(it.bytes) } ?: direct(p.positions))
+        val positions = own?.positions?.let { direct(it.bytes) } ?: direct(p.positions)
+        vb.setBufferAt(engine, 0, positions)
+        // Float positions only (a stored stream is the file's type), as every host journals them.
+        if (CallJournal.on && own?.positions == null) CallJournal.positions(vb, positions)
         vb.setBufferAt(engine, 1, directShorts(gltfioFrames(p)))
         vb.setBufferAt(engine, 2, own?.uvs?.let { direct(it.bytes) } ?: streamOr1(p.uvs, 2, vertexCount))
         vb.setBufferAt(engine, 3, own?.colors?.let { direct(it.bytes) } ?: streamOr1(p.colors, 4, vertexCount))
@@ -1283,7 +1229,7 @@ internal class FilamentGenerators(
     private fun filePartsOf(mesh: TrideDatablockMesh, host: GeneratorHost, id: String, skinned: Boolean): List<FilePart> {
         val out = ArrayList<FilePart>()
         for ((i, part) in mesh.parts.withIndex()) {
-            val streams = streamsOf(mesh.uid, part)
+            val streams = FileMeshFrames.streamsOf(mesh.uid, part)
             if (part.positions.size % 12 != 0 || part.indices.size % 4 != 0 || streams.vertexCount == 0 || streams.indexCount == 0) continue
             val type = primitiveTypeOf(part.topology) ?: run {
                 warnOnce("part-type:$id/${part.topology}", "file mesh '$id': part $i of topology '${part.topology}' is not drawn"); null
@@ -1341,10 +1287,10 @@ internal class FilamentGenerators(
         val tm = engine.transformManager
         for (d in s.skinDraws) {
             if (!d.own) continue
-            scene.remove(d.entity)
+            CallJournal.removeEntity(scene, d.entity)
             if (rm.hasComponent(d.entity)) rm.destroy(d.entity)
             if (tm.hasComponent(d.entity)) tm.destroy(tm.getInstance(d.entity))
-            EntityManager.get().destroy(d.entity)
+            CallJournal.destroy(d.entity)
         }
         s.skinDraws = emptyList()
     }
@@ -1362,7 +1308,7 @@ internal class FilamentGenerators(
         val tm = engine.transformManager
         if (!tm.hasComponent(entity)) tm.create(entity)
         val parent = parentPlace?.let { entityForPlace(it) } ?: return
-        if (tm.hasComponent(parent)) tm.setParent(tm.getInstance(entity), tm.getInstance(parent))
+        if (tm.hasComponent(parent)) CallJournal.setParent(tm, entity, parent)
     }
 
     // ---- skins: the core's bone palettes -------------------------------------------------------
@@ -1437,10 +1383,14 @@ internal class FilamentGenerators(
                 .skinning(r.bones)
             s.morph?.let { builder.morphing(it).morphing(0, 0, morphOffset) }
             builder.culling(true).castShadows(castsShadows(mi)).receiveShadows(receivesShadows(mi)).build(engine, entity)
+            if (CallJournal.on) {
+                CallJournal.renderable(rm, entity)
+                CallJournal.geometry(entity, 0, vb)
+            }
             tm.create(entity)
-            tm.setParent(tm.getInstance(entity), tm.getInstance(s.entity))
-            scene.addEntity(entity)
-            if (s.morph != null) rm.setMorphWeights(rm.getInstance(entity), s.morphWeights, 0)
+            CallJournal.setParent(tm, entity, s.entity)
+            CallJournal.addEntity(scene, entity)
+            if (s.morph != null) CallJournal.setMorphWeights(rm, entity, s.morphWeights, 0)
             draws += SkinDraw(entity, r.part, r.bones, true)
         }
         s.skinDraws = s.skinDraws + draws
@@ -1452,7 +1402,7 @@ internal class FilamentGenerators(
         if (!rm.hasComponent(draw.entity)) return
         val ri = rm.getInstance(draw.entity)
         val n = min(p.count, draw.bones)
-        if (n > 0) rm.setBonesAsMatrices(ri, p.bones.duplicate().apply { rewind() }, n, 0)
+        if (n > 0) CallJournal.setBonesAsMatrices(rm, draw.entity, p.bones.duplicate().apply { rewind() }, n)
         p.box?.let { rm.setAxisAlignedBoundingBox(ri, it) }
     }
 
@@ -1515,6 +1465,8 @@ internal class FilamentGenerators(
         var pulseCapacity = 0
         var pulseCount = 0
         var baseSlug: String? = null
+        /** The pulses have a look of their own; without one they wear the base look's surface. */
+        var pulseOwnLook = false
         /** The buffers sit in gltfio's vertex layout (a file mesh). */
         var gltfioLayout = false
         /** The file mesh's parts, drawn after its groups. */
@@ -1540,10 +1492,10 @@ internal class FilamentGenerators(
     private fun destroyMeshState(s: MeshState) {
         val rm = engine.renderableManager
         val tm = engine.transformManager
-        scene.remove(s.entity)
+        CallJournal.removeEntity(scene, s.entity)
         if (rm.hasComponent(s.entity)) rm.destroy(s.entity)
         if (tm.hasComponent(s.entity)) tm.destroy(tm.getInstance(s.entity))
-        EntityManager.get().destroy(s.entity)
+        CallJournal.destroy(s.entity)
         s.vb?.let { engine.destroyVertexBuffer(it) }; s.vb = null
         s.ib?.let { engine.destroyIndexBuffer(it) }; s.ib = null
         destroyFilePartsAndMorph(s)
@@ -1556,7 +1508,7 @@ internal class FilamentGenerators(
         s.pulseTexture?.let { destroyDataTexture(it) }
         s.pulseCapacity = capacity.coerceIn(1, PULSE_CAPACITY_MAX)
         s.pulseTexture = Texture.Builder().width(2).height(s.pulseCapacity).levels(1).sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.RGBA32F).build(engine)
-        s.flowMi!!.setParameter("pulses", s.pulseTexture!!, nearestSampler)
+        s.flowMi!!.journalled("pulses", s.pulseTexture!!, nearestSampler)
     }
 
     private fun uploadPulseRows(s: MeshState, rows: ByteArray?, count: Int) {
@@ -1564,8 +1516,9 @@ internal class FilamentGenerators(
             if (rows != null && count > 0) it.put(rows, 0, count * PULSE_ROW_FLOATS * 4)
             it.zeroRest()
         }
+        if (CallJournal.on) CallJournal.stagedFloats(s.pulseTexture!!, rows ?: ByteArray(0), 0, if (rows != null) count * PULSE_ROW_FLOATS * 4 else 0)
         s.pulseCount = count
-        s.flowMi!!.setParameter("pulseCount", count.toFloat())
+        s.flowMi!!.journalled("pulseCount", count.toFloat())
     }
 
     /** The flow instance of a pulsed trunk: the trunk's look + the pulse look the mask blends over it. */
@@ -1575,21 +1528,22 @@ internal class FilamentGenerators(
             s.flowMi = material.createInstance(key)
             allocatePulseTable(s, 1)
             uploadPulseRows(s, null, 0)
-            s.flowMi!!.setParameter("pulseLength", 0f); s.flowMi!!.setParameter("pulseTail", 0f); s.flowMi!!.setParameter("pulseSpread", 0f)
+            s.flowMi!!.journalled("pulseLength", 0f); s.flowMi!!.journalled("pulseTail", 0f); s.flowMi!!.journalled("pulseSpread", 0f)
         }
         val mi = s.flowMi!!
         applyGeneratedParams(mi, base, false)
         val look = pulse.materialParams
+        s.pulseOwnLook = look != null
         val surface = look ?: base
         val bc = surface?.baseColor?.takeIf { it.size >= 4 }
-        if (bc != null) mi.setParameter("pulseBaseColorFactor", bc[0].toFloat(), bc[1].toFloat(), bc[2].toFloat(), bc[3].toFloat())
-        else mi.setParameter("pulseBaseColorFactor", 0.42f, 0.29f, 0.17f, 1f)
-        mi.setParameter("pulseMetallicFactor", (surface?.metallic ?: 0.0).toFloat())
-        mi.setParameter("pulseRoughnessFactor", (surface?.roughness ?: 0.85).toFloat())
+        if (bc != null) mi.journalled("pulseBaseColorFactor", bc[0].toFloat(), bc[1].toFloat(), bc[2].toFloat(), bc[3].toFloat())
+        else mi.journalled("pulseBaseColorFactor", 0.42f, 0.29f, 0.17f, 1f)
+        mi.journalled("pulseMetallicFactor", (surface?.metallic ?: 0.0).toFloat())
+        mi.journalled("pulseRoughnessFactor", (surface?.roughness ?: 0.85).toFloat())
         // The pulses' own light MULTIPLIES this: a look glows with its emissive, no look = white.
         val e = look?.emissive?.takeIf { it.size >= 3 }
-        if (look != null) mi.setParameter("pulseEmissiveFactor", (e?.get(0) ?: 0.0).toFloat(), (e?.get(1) ?: 0.0).toFloat(), (e?.get(2) ?: 0.0).toFloat())
-        else mi.setParameter("pulseEmissiveFactor", 1f, 1f, 1f)
+        if (look != null) mi.journalled("pulseEmissiveFactor", (e?.get(0) ?: 0.0).toFloat(), (e?.get(1) ?: 0.0).toFloat(), (e?.get(2) ?: 0.0).toFloat())
+        else mi.journalled("pulseEmissiveFactor", 1f, 1f, 1f)
         return mi
     }
 
@@ -1658,7 +1612,7 @@ internal class FilamentGenerators(
         // A file mesh its node bends: the skin's joints when the skin is whole; its buffers carry the bone slots where it has influences.
         val skinBones = if (fileMesh != null) min(host.skinBones, 256) else 0
         val skinMesh = skinBones > 0
-        val mainStreams = if (fileMesh != null && hasMain) streamsOf(fileMesh) else null
+        val mainStreams = if (fileMesh != null && hasMain) FileMeshFrames.streamsOf(fileMesh) else null
         val mainSkinned = skinMesh && mainStreams != null && hasSkinStreams(mainStreams)
         // Skin part renderables hang under the mesh's entity: they go before it.
         destroySkinDraws(state)
@@ -1718,7 +1672,7 @@ internal class FilamentGenerators(
         } else {
             // The streams the preparation thread packed for this geometry, else packed here by the same rule.
             val streams = packed?.takeIf { it.vertexCount == vertexCount && it.indexBytes == indices.size && it.lines == lines }
-                ?: MeshPacking.pack(g) ?: return false
+                ?: (MeshPacking.pack(g).also { meshesPackedHere++ } ?: return false)
             uploadPacked(state.vb!!, state.ib!!, streams, state.flow)
             box = streams.box
         }
@@ -1765,8 +1719,13 @@ internal class FilamentGenerators(
             val casts = !lines && primitives.all { castsShadows(it.mi) } && parts.all { castsShadows(it.mi) }
             val receives = !lines && primitives.all { receivesShadows(it.mi) } && parts.all { receivesShadows(it.mi) }
             builder.culling(true).castShadows(casts).receiveShadows(receives).build(engine, state.entity)
-            scene.addEntity(state.entity)
-            if (state.morph != null) rm.setMorphWeights(rm.getInstance(state.entity), state.morphWeights, 0)
+            if (CallJournal.on) {
+                CallJournal.renderable(rm, state.entity)
+                for (i in primitives.indices) CallJournal.geometry(state.entity, i, state.vb!!)
+                for ((k, part) in parts.withIndex()) CallJournal.geometry(state.entity, primitives.size + k, part.vb)
+            }
+            CallJournal.addEntity(scene, state.entity)
+            if (state.morph != null) CallJournal.setMorphWeights(rm, state.entity, state.morphWeights, 0)
             if (skinMesh) state.skinDraws = listOf(SkinDraw(state.entity, 0, skinBones, false))
         } else {
             val ri = rm.getInstance(state.entity)
@@ -1791,9 +1750,9 @@ internal class FilamentGenerators(
             if (s.morph == null || s.morphPlace != place) continue
             s.morphWeights = s.morphWeights.copyOf(s.morphTargetCount)
             weights.copyInto(s.morphWeights, 0, 0, min(weights.size, s.morphTargetCount))
-            if (rm.hasComponent(s.entity)) rm.setMorphWeights(rm.getInstance(s.entity), s.morphWeights, 0)
+            if (rm.hasComponent(s.entity)) CallJournal.setMorphWeights(rm, s.entity, s.morphWeights, 0)
             // A skin cut into parts: each part's renderable draws the same targets.
-            for (d in s.skinDraws) if (d.own && rm.hasComponent(d.entity)) rm.setMorphWeights(rm.getInstance(d.entity), s.morphWeights, 0)
+            for (d in s.skinDraws) if (d.own && rm.hasComponent(d.entity)) CallJournal.setMorphWeights(rm, d.entity, s.morphWeights, 0)
             any = true
         }
         if (any) onSceneMutated()
@@ -1840,9 +1799,9 @@ internal class FilamentGenerators(
         if (wanted != s.pulseCapacity) allocatePulseTable(s, wanted)
         val live = table?.rows?.size?.div(PULSE_ROW_FLOATS * 4) ?: 0
         uploadPulseRows(s, table?.rows, min(live, s.pulseCapacity))
-        s.flowMi!!.setParameter("pulseLength", table?.length ?: 0f)
-        s.flowMi!!.setParameter("pulseTail", table?.tail ?: 0f)
-        s.flowMi!!.setParameter("pulseSpread", table?.spread ?: 0f)
+        s.flowMi!!.journalled("pulseLength", table?.length ?: 0f)
+        s.flowMi!!.journalled("pulseTail", table?.tail ?: 0f)
+        s.flowMi!!.journalled("pulseSpread", table?.spread ?: 0f)
         onSceneMutated()
         return true
     }
@@ -1889,7 +1848,7 @@ internal class FilamentGenerators(
     private val batches = LinkedHashMap<String, Batch>()
 
     /** Upload (or replace) the datablock mesh module instances draw; existing batches move to the new buffers, their boxes over its radius. */
-    fun registerModuleMesh(uid: String, mesh: TrideDatablockMesh): Boolean {
+    fun registerModuleMesh(uid: String, mesh: TrideDatablockMesh, packed: PackedStreams? = null): Boolean {
         val existing = moduleMeshes[uid]
         if (existing != null && existing.contentHash == mesh.contentHash) return true
         val positions = mesh.positions; val indices = mesh.indices
@@ -1898,7 +1857,9 @@ internal class FilamentGenerators(
         val indexCount = indices.size / 4
         val vb = buildVertexBuffer(vertexCount, false)
         val ib = IndexBuffer.Builder().indexCount(indexCount).bufferType(IndexBuffer.Builder.IndexType.UINT).build(engine)
-        val streams = MeshPacking.pack(positions, mesh.normals, mesh.uvs, mesh.colors, mesh.tangents, ByteArray(0), indices, false) ?: return false
+        // The streams the build thread packed for this mesh, else packed here by the same rule.
+        val streams = packed?.takeIf { it.vertexCount == vertexCount && it.indexBytes == indices.size && !it.lines }
+            ?: (MeshPacking.packModule(mesh).also { meshesPackedHere++ } ?: return false)
         uploadPacked(vb, ib, streams, false)
         val box = streams.box
         val c = box.center; val h = box.halfExtent
@@ -1927,6 +1888,10 @@ internal class FilamentGenerators(
             .culling(true).castShadows(castsShadows(batch.mi)).receiveShadows(receivesShadows(batch.mi))
             .instances(batch.count)
             .build(engine, batch.entity)
+        if (CallJournal.on) {
+            CallJournal.renderable(engine.renderableManager, batch.entity)
+            CallJournal.geometry(batch.entity, 0, mesh.vb)
+        }
     }
 
     /** Rows `first` … `first + count` of the core's column-major `mat4` stream. */
@@ -1965,14 +1930,14 @@ internal class FilamentGenerators(
     private fun destroyBatch(b: Batch) {
         val rm = engine.renderableManager
         val tm = engine.transformManager
-        if (b.visible) scene.remove(b.entity)
+        if (b.visible) CallJournal.removeEntity(scene, b.entity)
         b.visible = false
         if (rm.hasComponent(b.entity)) rm.destroy(b.entity)
         b.texture?.let { destroyDataTexture(it) }; b.texture = null
         b.colorTexture?.let { destroyDataTexture(it) }; b.colorTexture = null
         releaseBatchInstance(b)
         if (tm.hasComponent(b.entity)) tm.destroy(tm.getInstance(b.entity))
-        EntityManager.get().destroy(b.entity)
+        CallJournal.destroy(b.entity)
     }
 
     /** Batch `index` of a `(id, symbol)` key; the first keeps the bare key. */
@@ -1990,7 +1955,7 @@ internal class FilamentGenerators(
         var mutated = false
         for ((batchKey, batch) in batches) {
             if (chunkIndex(key, batchKey) < from || !batch.visible) continue
-            scene.remove(batch.entity); batch.visible = false; mutated = true
+            CallJournal.removeEntity(scene, batch.entity); batch.visible = false; mutated = true
         }
         return mutated
     }
@@ -2069,7 +2034,7 @@ internal class FilamentGenerators(
         // A node material's uniforms come from the runtime instead (`updateMaterialGraph`).
         if (batch.graphKey == null) {
             applyGeneratedParams(batch.mi, params, batch.thin)
-            if (batch.masked && cutoff != null) batch.mi.setMaskThreshold(cutoff)
+            if (batch.masked && cutoff != null) CallJournal.setMaskThreshold(batch.mi, cutoff)
         }
         if (batch.texture == null || count > batch.capacity) {
             batch.texture?.let { destroyDataTexture(it) }
@@ -2081,7 +2046,8 @@ internal class FilamentGenerators(
             it.put(transforms, first * TRANSFORM_STRIDE_BYTES, count * TRANSFORM_STRIDE_BYTES)
             it.zeroRest()
         }
-        batch.mi.setParameter("instanceTransforms", batch.texture!!, nearestSampler)
+        if (CallJournal.on) CallJournal.stagedFloats(batch.texture!!, transforms, first * TRANSFORM_STRIDE_BYTES, count * TRANSFORM_STRIDE_BYTES)
+        batch.mi.journalled("instanceTransforms", batch.texture!!, nearestSampler)
         uploadInstanceColors(batch, colors, first, count)
         batch.rows = transforms; batch.first = first
         batch.bounds = instancesBounds(rowsOf(transforms, first, count), count, mesh.radius)
@@ -2093,7 +2059,7 @@ internal class FilamentGenerators(
             rm.setAxisAlignedBoundingBox(rm.getInstance(batch.entity), batch.bounds)
         }
         parentUnder(batch.entity, parentPlace)
-        if (!batch.visible) { scene.addEntity(batch.entity); batch.visible = true }
+        if (!batch.visible) { CallJournal.addEntity(scene, batch.entity); batch.visible = true }
         return true
     }
 
@@ -2112,7 +2078,9 @@ internal class FilamentGenerators(
             .also { batch.colorTexture = it }
         val rows = InstanceColorRows.slice(colors, first, count, batch.capacity)
         dataUploads.stage(texture, rows.size * 2) { it.asShortBuffer().put(rows) }
-        batch.mi.setParameter("instanceColors", texture, nearestSampler)
+        // The rows in use (the spare ones are white on every host, whatever its capacity).
+        if (CallJournal.on) CallJournal.stagedHalves(texture, rows, count * 4)
+        batch.mi.journalled("instanceColors", texture, nearestSampler)
     }
 
     fun removeModuleInstances(id: String) {

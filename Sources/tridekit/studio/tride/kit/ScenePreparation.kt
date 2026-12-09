@@ -143,6 +143,22 @@ internal class CorePulls {
         return core.environmentFrame()
     }
 
+    // A build's reads, made on the build thread and kept: the first read of a key goes to the core.
+    private inline fun <K, V> HashMap<K, V>.keep(key: K, read: () -> V): V {
+        if (containsKey(key)) return getValue(key)
+        return read().also { put(key, it) }
+    }
+
+    fun keepGeometry(id: String, core: TrideScene) = geometry.keep(id) { core.generatedGeometry(id) }
+    fun keepTransforms(id: String, symbol: String, core: TrideScene) = transforms.keep(key(id, symbol)) { core.generatorModuleTransforms(id, symbol) }
+    fun keepColors(id: String, symbol: String, core: TrideScene) = colors.keep(key(id, symbol)) { core.generatorModuleColors(id, symbol) }
+    fun keepDatablock(uid: String, core: TrideScene) = datablocks.keep(uid) { core.datablockMesh(uid) }
+    fun keepDeformed(uid: String, core: TrideScene) = deformed.keep(uid) { core.deformedMesh(uid) }
+    fun keepValues(slug: String, family: String, core: TrideScene) = graphValues.keep(key(slug, family)) { core.materialGraphValues(slug, family) }
+
+    /** The size of the module transforms kept for [id] / [symbol] (0 when none). */
+    fun transformsBytes(id: String, symbol: String): Long = transforms[key(id, symbol)]?.size?.toLong() ?: 0L
+
     companion object {
         fun key(a: String, b: String): String = "$a\u0000$b"
 

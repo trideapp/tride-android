@@ -5,7 +5,8 @@
  *
  * Internal API:
  *   - `MeshPacking.pack(positions, normals, uvs, colors, tangents, flow, indices, lines)` → `PackedStreams`
- *     (`null` when the streams are not whole vertices / indices); `pack(geometry)` for a runtime trunk.
+ *     (`null` when the streams are not whole vertices / indices); `pack(geometry)` for a runtime trunk,
+ *     `packModule(mesh)` for a module mesh (a scene's build packs both on its own thread).
  *   - `direct`, `directOf`, `floatsOf`, `toHalf`, `packColors`, `tangentFrames`, `boundsOf` — the pieces, used by
  *     `FilamentGenerators` for the other layouts too.
  *
@@ -19,6 +20,7 @@ package studio.tride.kit
 
 import com.google.android.filament.Box
 import com.google.android.filament.SurfaceOrientation
+import studio.tride.core.TrideDatablockMesh
 import studio.tride.core.TrideGeneratedGeometry
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -41,11 +43,18 @@ internal class PackedStreams(
     val box: Box,
     /** Why `SurfaceOrientation` refused the supplied tangents (the frames then come from the normals); `null` = it did not. */
     val tangentsRefused: String?,
-)
+) {
+    /** The bytes these streams hand Filament. */
+    val bytes: Long get() = listOfNotNull(positions, frames, uvs, colors, flow, indices).sumOf { it.capacity().toLong() }
+}
 
 internal object MeshPacking {
     fun pack(g: TrideGeneratedGeometry): PackedStreams? =
         pack(g.positions, g.normals, g.uvs, g.colors, g.tangents, g.flow, g.indices, g.topology == "lines")
+
+    /** A module mesh's streams (triangles, no flow), as `FilamentGenerators.registerModuleMesh` uploads them. */
+    fun packModule(mesh: TrideDatablockMesh): PackedStreams? =
+        pack(mesh.positions, mesh.normals, mesh.uvs, mesh.colors, mesh.tangents, ByteArray(0), mesh.indices, false)
 
     fun pack(
         positions: ByteArray, normals: ByteArray, uvs: ByteArray, colors: ByteArray, tangents: ByteArray,

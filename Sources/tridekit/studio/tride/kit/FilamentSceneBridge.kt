@@ -459,15 +459,15 @@ internal class FilamentSceneBridge(
         for (rec in cameras.values) {
             engine.destroyCameraComponent(rec.entity)
             if (tm.hasComponent(rec.entity)) tm.destroy(rec.entity)
-            EntityManager.get().destroy(rec.entity)
+            CallJournal.destroy(rec.entity)
         }
         cameras.clear()
         // The places and the Light components built on them, after what hung under them.
         for (e in placeEntities) {
-            filamentScene.remove(e)
+            CallJournal.removeEntity(filamentScene, e)
             if (engine.lightManager.hasComponent(e)) engine.lightManager.destroy(e)
             if (tm.hasComponent(e)) tm.destroy(e)
-            EntityManager.get().destroy(e)
+            CallJournal.destroy(e)
         }
         placeEntities.clear()
         placeEntitySet.clear()
@@ -480,7 +480,7 @@ internal class FilamentSceneBridge(
         colorGrading = null
         engine.destroyScene(filamentScene)
         engine.destroyCameraComponent(defaultCameraEntity)
-        EntityManager.get().destroy(defaultCameraEntity)
+        CallJournal.destroy(defaultCameraEntity)
         target?.destroy()
         target = null
         shared.release()
@@ -502,15 +502,16 @@ internal class FilamentSceneBridge(
         for ((i, place) in places.withIndex()) {
             val e = EntityManager.get().create()
             tm.create(e)
+            CallJournal.place(i, e)
             placeEntities += e
             placeEntitySet += e
             indexToSlot[i] = nodeStates.size
             nodeStates += NodeState(e, place.translation.copyOf(), place.rotation.copyOf(), place.scale.copyOf())
         }
         for ((i, place) in places.withIndex()) {
-            val ti = tm.getInstance(placeEntities[i])
-            place.parent?.let { parent -> placeEntities.getOrNull(parent)?.let { tm.setParent(ti, tm.getInstance(it)) } }
-            tm.setTransform(ti, LocalMatrix.of(place.translation, place.rotation, place.scale))
+            val e = placeEntities[i]
+            place.parent?.let { parent -> placeEntities.getOrNull(parent)?.let { CallJournal.setParent(tm, e, it) } }
+            CallJournal.setTransform(tm, e, LocalMatrix.of(place.translation, place.rotation, place.scale))
         }
         framedAspect = 0.0
         poseTaken = false
@@ -518,6 +519,9 @@ internal class FilamentSceneBridge(
         needsRender = true
         TrideLog.debug(TAG) { "scene built from ${places.size} places" }
     }
+
+    /** The default camera framed now ([framingFor] at the buffer's aspect): a build's first tick sends its pose before the places load. */
+    fun frameDefaultCameraNow() { if (!disposed) frameDefaultCamera() }
 
     /** Pose and lens of the default camera from the core's framing at the buffer's aspect. */
     private fun frameDefaultCamera() {
@@ -653,7 +657,7 @@ internal class FilamentSceneBridge(
         val tm = engine.transformManager
         val ti = tm.getInstance(state.entity)
         if (ti == 0) return
-        tm.setTransform(ti, LocalMatrix.of(state.t, state.r, state.s))
+        CallJournal.setTransform(tm, state.entity, LocalMatrix.of(state.t, state.r, state.s))
         needsRender = true
     }
 
@@ -673,7 +677,7 @@ internal class FilamentSceneBridge(
         if (visible) hiddenPlaces.remove(place) else hiddenPlaces.add(place)
         val entity = nodeStates[slot].entity
         if (engine.lightManager.hasComponent(entity)) {
-            if (visible) filamentScene.addEntity(entity) else filamentScene.remove(entity)
+            if (visible) CallJournal.addEntity(filamentScene, entity) else CallJournal.removeEntity(filamentScene, entity)
         }
         setLayerRecursive(entity, visible)
         needsRender = true
@@ -682,7 +686,7 @@ internal class FilamentSceneBridge(
     private fun setLayerRecursive(entity: Int, visible: Boolean) {
         val rm = engine.renderableManager
         val tm = engine.transformManager
-        if (rm.hasComponent(entity)) rm.setLayerMask(rm.getInstance(entity), 0x01, if (visible) 0x01 else 0x00)
+        if (rm.hasComponent(entity)) CallJournal.setLayerMask(rm, entity, 0x01, if (visible) 0x01 else 0x00)
         if (!tm.hasComponent(entity)) return
         val ti = tm.getInstance(entity)
         val count = tm.getChildCount(ti)
@@ -741,7 +745,11 @@ internal class FilamentSceneBridge(
             if (isPunctual(built)) lm.setIntensityCandela(li, spec.intensity.toFloat()) else lm.setIntensity(li, spec.intensity.toFloat())
             // A directional light's range is 0: it reaches everywhere.
             if (spec.range > 0) lm.setFalloff(li, spec.range.toFloat())
-            filamentScene.addEntity(entity)
+            if (CallJournal.on) {
+                CallJournal.built(entity, "light")
+                CallJournal.light(lm, entity)
+            }
+            CallJournal.addEntity(filamentScene, entity)
             lightEntities[spec.id] = entity
             val w = tm.getWorldTransform(tm.getInstance(entity), FloatArray(16))
             TrideLog.debug(TAG) { "addLights: '${spec.id}' on place ${spec.place} world=(${w[12]}, ${w[13]}, ${w[14]})" }
@@ -778,6 +786,7 @@ internal class FilamentSceneBridge(
         if (disposed) return
         val li = lightInstance(id) ?: return
         engine.lightManager.setColor(li, r.toFloat(), g.toFloat(), b.toFloat()); needsRender = true
+        if (CallJournal.on) CallJournal.light(engine.lightManager, lightEntities.getValue(id))
     }
 
     fun setLightIntensity(id: String, intensity: Double) {
@@ -785,6 +794,7 @@ internal class FilamentSceneBridge(
         val li = lightInstance(id) ?: return
         val lm = engine.lightManager
         if (isPunctual(lm.getType(li))) lm.setIntensityCandela(li, intensity.toFloat()) else lm.setIntensity(li, intensity.toFloat())
+        if (CallJournal.on) CallJournal.light(lm, lightEntities.getValue(id))
         needsRender = true
     }
 
@@ -815,6 +825,7 @@ internal class FilamentSceneBridge(
         if (range <= 0) return
         val li = lightInstance(id) ?: return
         engine.lightManager.setFalloff(li, range.toFloat()); needsRender = true
+        if (CallJournal.on) CallJournal.light(engine.lightManager, lightEntities.getValue(id))
     }
 
     fun setLightCone(id: String, inner: Double, outer: Double) {
@@ -824,6 +835,7 @@ internal class FilamentSceneBridge(
         val candela = lm.getIntensity(li)
         lm.setSpotLightCone(li, inner.toFloat(), outer.toFloat())
         if (lm.getType(li) == LightManager.Type.FOCUSED_SPOT) lm.setIntensityCandela(li, candela)
+        if (CallJournal.on) CallJournal.light(lm, lightEntities.getValue(id))
         needsRender = true
     }
 
@@ -915,7 +927,7 @@ internal class FilamentSceneBridge(
         if (!tm.hasComponent(rec.node)) return
         val world = tm.getWorldTransform(tm.getInstance(rec.node), FloatArray(16))
         val rigid = TrideMath.rigid(world) ?: return
-        tm.setTransform(tm.getInstance(rec.entity), rigid)
+        CallJournal.setTransform(tm, rec.entity, rigid)
     }
 
     /** Light [id] shines: its entity is in the Filament scene (checks); `null` for no such light. */
@@ -928,11 +940,22 @@ internal class FilamentSceneBridge(
         return engine.getCameraComponent(rec.entity)?.let(::modelMatrix)
     }
 
+    /** The camera the view draws with, journalled (the call corpus' harness, after each step). */
+    internal fun journalViewCamera() {
+        if (disposed) return
+        // What the next frame draws with: every scene camera on its node, as before each frame.
+        followCameraNodes()
+        CallJournal.viewCamera(view)
+    }
+
     /** The projection and view matrices (column-major) of the camera the view draws with now (checks). */
     internal fun viewCameraMatrices(): Pair<DoubleArray, DoubleArray> {
         val camera = view.camera ?: error("the view has no camera")
         return camera.getProjectionMatrix(DoubleArray(16)) to camera.getViewMatrix(DoubleArray(16))
     }
+
+    /** The viewport Filament's view draws now (checks). */
+    internal val viewportShown: Viewport get() = view.viewport
 
     /** The scaling of camera [id]'s component (`[x, y, …]`, checks); `null` without one. */
     internal fun cameraScaling(id: String): DoubleArray? =

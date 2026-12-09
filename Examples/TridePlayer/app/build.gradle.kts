@@ -37,7 +37,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("ws.tride:tridekit-compose:0.23.1")
+    implementation("ws.tride:tridekit-compose:0.24.0")
     implementation(platform("androidx.compose:compose-bom:2025.06.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")

@@ -3,7 +3,9 @@
  * implementation (`SceneImpl`): attaching a bridge, the view's frames, the sound inputs, the picture load, the
  * test counters. One source for both platforms: each one's `TrideKitScene` holds its `SceneImpl` as `impl`.
  *
- * Public API (internal): `attach` / `detach` / `attachedBridge`, `onFrame` / `loopResumed` / `wakeOnce`,
+ * Public API (internal): `attach` (the synchronous build) / `build` / `stepBuild` / `finishBuild` / `isBuilding` / `isBuildingInto` / `awaitBuildPrepared` / `nextBuildStep` /
+ * `prepareStartedForChecks` /
+ * `buildReport` / `detach` / `attachedBridge`, `onFrame` / `loopResumed` / `wakeOnce`,
  * `hasFrameInFlight` / `awaitFrameInFlight`, `isClosed`, `drawsTransparent`, `checkOpenOnMain`, `audio` /
  * `audioHeard`, `loadImage` / `keptPictures`, `viewportSize`, `frameTrace`, `tickCount`, `reportFromView`,
  * `deliverCoreNotices`.
@@ -22,6 +24,18 @@ internal val TrideKitScene.tickCount: Long get() = impl.tickCount
 
 internal fun TrideKitScene.checkOpenOnMain() = impl.checkOpenOnMain()
 internal fun TrideKitScene.attach(bridge: FilamentSceneBridge, assets: KitAssets?) = impl.attach(bridge, assets)
+internal fun TrideKitScene.build(bridge: FilamentSceneBridge, assets: KitAssets?, listener: SceneBuildListener) = impl.build(bridge, assets, listener)
+internal fun TrideKitScene.stepBuild(bridge: FilamentSceneBridge, budgetNs: Long): Boolean = impl.stepBuild(bridge, budgetNs)
+internal fun TrideKitScene.isBuildingInto(bridge: FilamentSceneBridge): Boolean = impl.isBuildingInto(bridge)
+internal fun TrideKitScene.awaitBuildPrepared() = impl.awaitBuildPrepared()
+internal val TrideKitScene.nextBuildStep: String? get() = impl.nextBuildStep
+internal var TrideKitScene.prepareStartedForChecks: (() -> Unit)?
+    get() = impl.prepareStartedForChecks
+    set(value) { impl.prepareStartedForChecks = value }
+internal fun TrideKitScene.finishBuild() = impl.finishBuild()
+internal val TrideKitScene.isBuilding: Boolean get() = impl.isBuilding
+internal val TrideKitScene.buildReport: Map<String, Double> get() = impl.buildReport
+internal val TrideKitScene.buildLongestStep: String get() = impl.buildLongestStep
 internal fun TrideKitScene.detach(from: FilamentSceneBridge) = impl.detach(from)
 internal fun TrideKitScene.onFrame(frameTimeNanos: Long, maxDtMs: Float = SceneImpl.MAX_DT_MS) = impl.onFrame(frameTimeNanos, maxDtMs)
 internal fun TrideKitScene.loopResumed() = impl.loopResumed()

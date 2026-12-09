@@ -44,8 +44,11 @@ import studio.tride.core.TrideSkyStack
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** The KTX bytes of a frame's maps; `null` where the frame has none or its file could not be read. */
-internal class EnvironmentMaps(val light: ByteArray?, val sky: ByteArray?)
+/**
+ * The KTX bytes of a frame's maps; `null` where the frame has none or its file could not be read. The light's come
+ * with their content key (`KeyedBytes`, taken where they were read): the engine shares the map's cube by it.
+ */
+internal class EnvironmentMaps(val light: KeyedBytes?, val sky: ByteArray?)
 
 /** Filament's Skybox priority: the sky draws last in the opaque pass. */
 private const val SKY_PRIORITY = 7
@@ -89,16 +92,16 @@ internal class FilamentEnvironment(
         if (frame.sky.map != null && maps.sky != null) skyTexture = KTX1Loader.createTexture(engine, direct(maps.sky))
         val cube = skyTexture ?: black()
         sky?.let {
-            it.mi.setParameter("cube", cube, sampler)
-            scene.addEntity(it.entity)
+            it.mi.journalled("cube", cube, sampler)
+            CallJournal.addEntity(scene, it.entity)
         }
         transparent = frame.transparent
         if (transparent) {
             val e = eraser ?: fullScreen("tride-sky-erase", ERASER_PRIORITY)?.also { eraser = it }
-            e?.mi?.setParameter("cube", cube, sampler)
-            if (e != null && !eraserShown) scene.addEntity(e.entity)
+            e?.mi?.journalled("cube", cube, sampler)
+            if (e != null && !eraserShown) CallJournal.addEntity(scene, e.entity)
             eraserShown = e != null
-        } else eraser?.let { if (eraserShown) scene.remove(it.entity); eraserShown = false }
+        } else eraser?.let { if (eraserShown) CallJournal.removeEntity(scene, it.entity); eraserShown = false }
         view.blendMode = if (transparent) View.BlendMode.TRANSLUCENT else View.BlendMode.OPAQUE
         setValues(frame)
     }
@@ -111,9 +114,9 @@ internal class FilamentEnvironment(
     fun dispose() {
         dropLight()
         for (full in listOfNotNull(sky, eraser)) {
-            scene.remove(full.entity)
+            CallJournal.removeEntity(scene, full.entity)
             engine.destroyEntity(full.entity)
-            EntityManager.get().destroy(full.entity)
+            CallJournal.destroy(full.entity)
             engine.destroyMaterialInstance(full.mi)
         }
         sky = null; eraser = null; eraserShown = false
@@ -125,7 +128,7 @@ internal class FilamentEnvironment(
 
     // ---- light ----
 
-    private fun makeLight(frame: TrideEnvironmentFrame, ktx: ByteArray?) {
+    private fun makeLight(frame: TrideEnvironmentFrame, ktx: KeyedBytes?) {
         dropLight()
         val l = frame.light
         light = when (l.kind) {
@@ -140,7 +143,7 @@ internal class FilamentEnvironment(
                 } else {
                     val map = shared.acquireIblMap(ktx)
                     if (map == null) {
-                        problem("environment", "the lighting map's KTX carries no SH (${ktx.size} bytes): the scene is lit by its lights only")
+                        problem("environment", "the lighting map's KTX carries no SH (${ktx.bytes.size} bytes): the scene is lit by its lights only")
                         Light("none", null, null, emptyList())
                     } else {
                         val ibl = IndirectLight.Builder()
@@ -155,7 +158,7 @@ internal class FilamentEnvironment(
             }
             else -> Light("none", null, null, emptyList())
         }
-        scene.indirectLight = light?.ibl
+        CallJournal.setIndirectLight(scene, light?.ibl)
     }
 
     private fun buildIbl(cube: Texture, rgb: List<Double>, frame: TrideEnvironmentFrame): IndirectLight =
@@ -178,18 +181,18 @@ internal class FilamentEnvironment(
         if (l.kind == "color" && live.cube != null && l.rgb != live.rgb) {
             fillCube(live.cube, l.rgb)
             val next = buildIbl(live.cube, l.rgb, frame)
-            scene.indirectLight = next
+            CallJournal.setIndirectLight(scene, next)
             engine.destroyIndirectLight(ibl)
             light = Light("color", next, live.cube, l.rgb)
             return
         }
-        ibl.intensity = l.lux.toFloat()
-        ibl.setRotation(floats(l.rotation, IDENTITY3))
+        CallJournal.setIblIntensity(ibl, l.lux.toFloat())
+        CallJournal.setIblRotation(ibl, floats(l.rotation, IDENTITY3))
     }
 
     private fun dropLight() {
         val live = light ?: return
-        scene.indirectLight = null
+        CallJournal.setIndirectLight(scene, null)
         live.ibl?.let { engine.destroyIndirectLight(it) }
         live.cube?.let { engine.destroyTexture(it) }
         live.map?.let { shared.releaseIblMap(it) }
@@ -201,15 +204,15 @@ internal class FilamentEnvironment(
     private fun setStack(mi: MaterialInstance, stack: TrideSkyStack) {
         val map = stack.map
         val r = map?.rotation?.takeIf { it.size >= 9 } ?: IDENTITY3
-        mi.setParameter("rx", r[0].toFloat(), r[1].toFloat(), r[2].toFloat())
-        mi.setParameter("ry", r[3].toFloat(), r[4].toFloat(), r[5].toFloat())
-        mi.setParameter("rz", r[6].toFloat(), r[7].toFloat(), r[8].toFloat())
-        mi.setParameter("mapScale", (map?.scale ?: 0.0).toFloat())
-        mi.setParameter("mapAlpha", (map?.alpha ?: 0.0).toFloat())
+        mi.journalled("rx", r[0].toFloat(), r[1].toFloat(), r[2].toFloat())
+        mi.journalled("ry", r[3].toFloat(), r[4].toFloat(), r[5].toFloat())
+        mi.journalled("rz", r[6].toFloat(), r[7].toFloat(), r[8].toFloat())
+        mi.journalled("mapScale", (map?.scale ?: 0.0).toFloat())
+        mi.journalled("mapAlpha", (map?.alpha ?: 0.0).toFloat())
         val o = floats(stack.over, listOf(0.0, 0.0, 0.0, 0.0))
         val u = floats(stack.under, listOf(0.0, 0.0, 0.0, 0.0))
-        mi.setParameter("over", o[0], o[1], o[2], o[3])
-        mi.setParameter("under", u[0], u[1], u[2], u[3])
+        mi.journalled("over", o[0], o[1], o[2], o[3])
+        mi.journalled("under", u[0], u[1], u[2], u[3])
     }
 
     private fun setValues(frame: TrideEnvironmentFrame) {
@@ -221,8 +224,8 @@ internal class FilamentEnvironment(
         val t = skyTexture ?: return
         // The instances leave the texture before it goes.
         val b = black()
-        sky?.mi?.setParameter("cube", b, sampler)
-        eraser?.mi?.setParameter("cube", b, sampler)
+        sky?.mi?.journalled("cube", b, sampler)
+        eraser?.mi?.journalled("cube", b, sampler)
         engine.destroyTexture(t)
         skyTexture = null
     }

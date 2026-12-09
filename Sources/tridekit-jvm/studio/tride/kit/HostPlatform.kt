@@ -1,9 +1,10 @@
 /**
  * The desktop JVM side of the shared bridge's seams (`HostSeams.kt`): the AWT event thread as the
- * main thread (Compose Desktop's UI thread), one daemon thread for the scene's preparation, java.util.logging,
+ * main thread (Compose Desktop's UI thread), one daemon thread for the scene's preparation and one for its build,
+ * java.util.logging,
  * the jar's own resources.
  *
- * Public API (internal): `mainQueue`, `isMainThread()`, `preparationQueue(name)`, `hostLogLine`,
+ * Public API (internal): `mainQueue`, `isMainThread()`, `preparationQueue(name)`, `buildQueue(name)`, `hostLogLine`,
  * `hostDebugPinned`, `runtimeUnavailable`, `isEmulator()`, `loadHostNatives`, `fallbackBackend`, `hostEngineOptions`,
  * `hostKeepsPipelines`, `hostPipelinesUnsaved`, `hostDestroySwapChain`, `hostReleaseWindow`, `desktopBackend`, `filamentVersion`, `ResourceKitAssets`.
  *
@@ -57,9 +58,14 @@ internal val mainQueue: HostQueue get() = EventThreadQueue
 internal fun isMainThread(): Boolean = EventQueue.isDispatchThread()
 
 /** A single daemon thread [name] above normal priority (Android: display priority), and its queue. */
-internal fun preparationQueue(name: String): HostQueue {
+internal fun preparationQueue(name: String): HostQueue = daemonQueue(name, Thread.NORM_PRIORITY + 2)
+
+/** A single daemon thread [name] at normal priority (below the preparation thread's), and its queue. */
+internal fun buildQueue(name: String): HostQueue = daemonQueue(name, Thread.NORM_PRIORITY)
+
+private fun daemonQueue(name: String, threadPriority: Int): HostQueue {
     val executor = Executors.newSingleThreadScheduledExecutor { r ->
-        Thread(r, name).apply { isDaemon = true; priority = Thread.NORM_PRIORITY + 2 }
+        Thread(r, name).apply { isDaemon = true; priority = threadPriority }
     }
     return object : HostQueue {
         private val pending = IdentityHashMap<Runnable, MutableList<ScheduledFuture<*>>>()

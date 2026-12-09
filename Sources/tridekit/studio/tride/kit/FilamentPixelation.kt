@@ -102,7 +102,7 @@ internal class FilamentPixelation(
             view.setFrustumCullingEnabled(false)
             view.setScreenSpaceRefractionEnabled(false)
             val instance = material.createInstance()
-            instance.setParameter("source", placeholder, sampler)
+            instance.journalled("source", placeholder, sampler)
             val entity = EntityManager.get().create()
             RenderableManager.Builder(1)
                 .boundingBox(Box(0f, 0f, 0f, 1f, 1f, 1f))
@@ -112,7 +112,7 @@ internal class FilamentPixelation(
                 .castShadows(false)
                 .receiveShadows(false)
                 .build(engine, entity)
-            scene.addEntity(entity)
+            CallJournal.addEntity(scene, entity)
             Pass(scene, view, entity, instance)
         }
     }
@@ -136,7 +136,7 @@ internal class FilamentPixelation(
         rows?.let {
             if (it.width != texX || it.height != h) {
                 rowsPass.view.renderTarget = null
-                columnsPass.instance.setParameter("source", placeholder, sampler)
+                columnsPass.instance.journalled("source", placeholder, sampler)
                 rows = free(it)
             }
         }
@@ -144,7 +144,7 @@ internal class FilamentPixelation(
         blocks?.let {
             if (it.width != texX || it.height != texY) {
                 columnsPass.view.renderTarget = null
-                outPass.instance.setParameter("source", placeholder, sampler)
+                outPass.instance.journalled("source", placeholder, sampler)
                 blocks = free(it)
             }
         }
@@ -179,7 +179,7 @@ internal class FilamentPixelation(
         if (frame != null) sceneView.renderTarget = null
         passes[0].view.renderTarget = null
         passes[1].view.renderTarget = null
-        for (p in passes) p.instance.setParameter("source", placeholder, sampler)
+        for (p in passes) p.instance.journalled("source", placeholder, sampler)
         frame = frame?.let { free(it) }
         rows = rows?.let { free(it) }
         blocks = blocks?.let { free(it) }
@@ -193,9 +193,9 @@ internal class FilamentPixelation(
     fun destroy() {
         off()
         for (p in passes) {
-            p.scene.remove(p.entity)
+            CallJournal.removeEntity(p.scene, p.entity)
             engine.destroyEntity(p.entity)
-            EntityManager.get().destroy(p.entity)
+            CallJournal.destroy(p.entity)
             engine.destroyMaterialInstance(p.instance)
             engine.destroyView(p.view)
             engine.destroyScene(p.scene)
@@ -204,7 +204,7 @@ internal class FilamentPixelation(
         engine.destroyIndexBuffer(indices)
         engine.destroyTexture(placeholder)
         engine.destroyCameraComponent(cameraEntity)
-        EntityManager.get().destroy(cameraEntity)
+        CallJournal.destroy(cameraEntity)
     }
 
     private fun texture(w: Int, h: Int, format: Texture.InternalFormat, usage: Int): Texture =
@@ -232,8 +232,8 @@ internal class FilamentPixelation(
 
     /** [p] reads [from], whose bottom-left [contentW] × [contentH] the previous pass drew. */
     private fun source(p: Pass, from: Target, contentW: Int, contentH: Int, g: TridePixelationGrid, mode: Int) {
-        p.instance.setParameter("source", from.color, sampler)
-        p.instance.setParameter("sourceSize", from.width.toFloat(), from.height.toFloat(), contentW.toFloat(), contentH.toFloat())
-        p.instance.setParameter("grid", g.block.toFloat(), g.shiftX.toFloat(), g.shiftY.toFloat(), mode.toFloat())
+        p.instance.journalled("source", from.color, sampler)
+        p.instance.journalled("sourceSize", from.width.toFloat(), from.height.toFloat(), contentW.toFloat(), contentH.toFloat())
+        p.instance.journalled("grid", g.block.toFloat(), g.shiftX.toFloat(), g.shiftY.toFloat(), mode.toFloat())
     }
 }

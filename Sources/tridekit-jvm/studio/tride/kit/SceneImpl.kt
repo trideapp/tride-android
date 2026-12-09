@@ -8,7 +8,8 @@
  * (`TrideKitEvent`, `TrideKitDiagnostic`, `TrideImageResult`, …) are declared here, once.
  *
  * Public API (internal): the calls of `TrideKitScene` (their words are on it), and for the views and checks
- * `attach` / `detach`, `onFrame` / `loopResumed` / `wakeOnce`, `audio`, `loadImage`, `isClosed`
+ * `build` / `stepBuild` / `finishBuild` / `attach` (synchronous) / `detach`, `onFrame` / `loopResumed` / `wakeOnce`,
+ * `audio`, `loadImage`, `isClosed`
  * (`TrideKitSceneInternals.kt` hands them on from a `TrideKitScene`).
  *
  * Non-obvious constraints:
@@ -17,7 +18,11 @@
  *     node's visibility to the renderer (`/node/{uid}/drawVisible`), and every node with a datablock draws the
  *     core's mesh: a file mesh as gltfio draws its primitives, in the record's materials (one ubershader
  *     instance per slug and key), a procedural one in the core's look. A scene the core hands no record of is
- *     not built: the attach throws `IllegalStateException("scene not built: …")`.
+ *     not built: the build fails with `IllegalStateException("scene not built: …")`.
+ *   - A view's build (`SceneBuild`): the runtime's reads and first tick on the build thread, the bridge
+ *     calls on the main thread in steps, in the old order; no tick or frame of the scene before the last step. Calls
+ *     taking the runtime's lock meanwhile wait (pictures held, `play` remembered, `pick` empty); `tickOnce` /
+ *     `advance` / `reset` finish the build first.
  *   - A light / camera is the node row that names it: built from the record's resolved values on its
  *     node's place, posed and hidden by the node's lanes like any node (a hidden node's light goes dark); live
  *     parameters arrive resolved and paired from the core, nothing is held here.
@@ -233,6 +238,18 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         @Volatile
         var defaultTickMode: TrideKitTickMode = TrideKitTickMode.BACKGROUND
 
+        /** A build applied without a view's frames: one share every this many ms, half a 60 Hz frame each by default. */
+        private const val PUMP_MS = 16L
+
+        /** Node writes a step poses: a scene's whole first frame is spread, an ordinary tick takes one step. */
+        private const val NODE_WRITES_PER_STEP = 256
+        private const val PUMP_IDLE_NS = 50_000_000L
+        private const val DEFAULT_BUDGET_NS = 8_333_333L
+
+        /** The engine's material version (its built-in package's `materialPackageInfo`), read once per process. */
+        @Volatile
+        private var engineVersion: UInt? = null
+
         /**
          * The core's material problems a scene tells (`materialGraphProblems`: stale / version records, a
          * package the archive does not hold): once per material and code, in the core's words.
@@ -304,10 +321,20 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     private var pendingAdvance: MutableList<TrideMutation> = ArrayList()
     private val mainHandler = mainQueue
     /** The sound the scene hears; its sources feed the runtime from their own threads. */
-    internal val audio = SceneAudioInputs(coreAudioRuntime(core)) { input, key, message ->
+    internal val audio = SceneAudioInputs(heldResets(coreAudioRuntime(core))) { input, key, message ->
         val kind = if (key == "decode" || key == "format") TrideKitDiagnosticKind.LOAD else TrideKitDiagnosticKind.RUNTIME
         mainHandler.post { if (!closed) reportNow(kind, "audio.$input", message) }
     }
+    /** [runtime] with a reset asked on the main thread held while a build is in progress (it takes the runtime's lock). */
+    private fun heldResets(runtime: AudioRuntime): AudioRuntime = object : AudioRuntime by runtime {
+        override fun resetAudio(input: String) {
+            if (!isMainThread() || build == null) { runtime.resetAudio(input); return }
+            heldCalls += {
+                try { runtime.resetAudio(input) } catch (e: Exception) { reportNow(TrideKitDiagnosticKind.RUNTIME, "audio.$input", "reset failed: ${e.message ?: e}") }
+            }
+        }
+    }
+
     /** The app's decoded pictures by `(input, revision)` — the one store slot textures are built from. */
     private val pictures = HostPictureStore()
     private val imageRequests = HostImageRequests()
@@ -499,10 +526,17 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     internal fun checkOpenOnMain() { checkMain(); checkOpen() }
 
+    /**
+     * The scene's declared bindings and authored render settings: static, read once at load, so asking for them
+     * never waits for the runtime's lock (a build's first tick holds it).
+     */
+    private val declaredBindings = core.listBindings()
+    private val authoredRenderSettings: TrideRenderSettings? = core.renderSettings()
+
     public fun availableBindings(): List<TrideKitBinding> {
         checkOpen()
         val unknown = ArrayList<Pair<String, String>>()
-        val bindings = core.listBindings().map { d ->
+        val bindings = declaredBindings.map { d ->
             val kind = BINDING_KINDS[d.kind] ?: TrideKitBindingKind.OTHER.also { unknown += d.name to d.kind }
             TrideKitBinding(d.name, kind, d.options, d.computed != null)
         }
@@ -518,7 +552,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     public fun validateBindings(required: List<String>) {
         checkOpen()
-        val declared = core.listBindings().map { it.name }.toSet()
+        val declared = declaredBindings.map { it.name }.toSet()
         val missing = required.filter { it !in declared }
         if (missing.isNotEmpty()) throw MissingBindingsException(missing, declared.sorted())
     }
@@ -549,7 +583,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     public fun currentState(): String { checkOpen(); return core.currentState() }
 
     public val sceneRenderSettings: TrideRenderSettings?
-        get() { checkOpen(); return core.renderSettings() }
+        get() { checkOpen(); return authoredRenderSettings?.copy() }
 
     public val renderOverrides: TrideRenderOverrides? get() = knobs?.copy()
 
@@ -559,7 +593,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         if (next == knobs) return
         settleFrame()
         knobs = next
-        bridge?.let { applyRenderSettings(it, fresh = false) }
+        // A build reads the knobs when it applies the settings.
+        if (build == null) bridge?.let { applyRenderSettings(it, fresh = false) }
     }
 
     public val layerCount: Int get() { checkOpen(); return core.layerCount().toInt() }
@@ -637,6 +672,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     public fun pick(x: Float, y: Float): List<TrideKitHit> {
         checkOpenOnMain()
+        // The view shows nothing of the scene while it builds: nothing under the finger, the runtime not asked.
+        if (build != null) return emptyList()
         // Pick what the view shows: the frame in flight lands first.
         settleFrame()
         pushViewport()
@@ -660,14 +697,14 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     @MainThread
     public fun imageLoading(name: String) {
         checkOpenOnMain()
-        core.imageLoading(name)
+        whenNoBuild("imageLoading") { core.imageLoading(name) }
         imageRequests.begin(name)
     }
 
     @MainThread
     public fun clearImage(name: String) {
         checkOpenOnMain()
-        core.clearImage(name)
+        whenNoBuild("clearImage") { core.clearImage(name) }
         imageRequests.begin(name)
         picturesToPrune += name
     }
@@ -677,7 +714,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     internal suspend fun loadImage(name: String, decode: () -> HostPixels): TrideImageResult = withContext(Dispatchers.Main.immediate) {
         checkOpen()
-        core.imageLoading(name)
+        whenNoBuild("imageLoading") { core.imageLoading(name) }
         val token = imageRequests.begin(name)
         val decoded = try {
             withContext(Dispatchers.Default) {
@@ -695,6 +732,9 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             throw e
         }
         if (closed || !imageRequests.isLatest(name, token)) return@withContext TrideImageResult.Superseded
+        // The picture's revision is the runtime's: after a build in progress (and the calls it held).
+        awaitNoBuild()
+        if (closed || !imageRequests.isLatest(name, token)) return@withContext TrideImageResult.Superseded
         val pixels = decoded.getOrElse { return@withContext failImage(name, it.message ?: "the picture could not be decoded") }
         val revision = try {
             core.setImage(name, pixels.width.toUInt(), pixels.height.toUInt()).toLong()
@@ -708,7 +748,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     /** `failed` with [reason] — the placeholder shows — said once to logcat and [onDiagnostic]. */
     private fun failImage(name: String, reason: String): TrideImageResult {
-        core.imageFailed(name, reason)
+        whenNoBuild("imageFailed") { core.imageFailed(name, reason) }
         picturesToPrune += name
         reportNow(TrideKitDiagnosticKind.LOAD, "image.$name", "image input '$name': $reason — the placeholder shows")
         return TrideImageResult.Failed(reason)
@@ -731,11 +771,14 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         picturesToPrune.clear()
     }
 
-    /** The view size and, while the bridge draws through its own camera, that camera; [onlyIfMoved]: the tick's check. */
-    private fun pushViewport(onlyIfMoved: Boolean = false) {
+    /**
+     * The view size and, while the bridge draws through its own camera, that camera; [onlyIfMoved]: the tick's
+     * check; [cameraOf]: the bridge whose camera it is (a build's, before the scene draws in it).
+     */
+    private fun pushViewport(onlyIfMoved: Boolean = false, cameraOf: FilamentSceneBridge? = bridge) {
         if (viewportWidth <= 0 || viewportHeight <= 0) return
         var camera: TrideHostCamera? = null
-        val b = bridge
+        val b = cameraOf
         if (b != null && b.activeCameraId == null) {
             val pose = b.defaultCameraPose()
             camera = TrideHostCamera(
@@ -755,6 +798,13 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     public fun play() {
         checkOpenOnMain()
         if (isPlaying) return
+        if (build != null) {
+            // The scene's ticks start once it is built; the runtime hears its loop resume then.
+            isPlaying = true
+            lastFrameNanos = 0L
+            resumeAfterBuild = true
+            return
+        }
         // The loop stood (or never ran): the scrolling container's move since then is no speed.
         try {
             core.resume()
@@ -775,7 +825,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     /** The view's frame: a tick while playing (dt from the frame timestamps, clamped to two 60 Hz frames). */
     internal fun onFrame(frameTimeNanos: Long, maxDtMs: Float = MAX_DT_MS) {
-        if (!isPlaying || closed) return
+        // A scene being built ticks once it is applied: its first tick is the build's.
+        if (!isPlaying || closed || build != null) return
         val dtMs = if (lastFrameNanos == 0L) 1000f / 60f else min((frameTimeNanos - lastFrameNanos) / 1_000_000f, maxDtMs)
         lastFrameNanos = frameTimeNanos
         wake(dtMs, maxDtMs)
@@ -789,6 +840,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         lastFrameNanos = 0L
         carriedMs = 0f
         if (!isPlaying) return
+        if (build != null) { resumeAfterBuild = true; return }
         try {
             core.resume()
         } catch (e: Exception) { reportNow(TrideKitDiagnosticKind.RUNTIME, "resume", e.message ?: e.toString()) }
@@ -796,13 +848,15 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     public fun tickOnce(dtMs: Float) {
         checkOpenOnMain()
-        // Synchronous whatever the mode: the frame in flight lands, then this step on this thread.
+        // Synchronous whatever the mode: a build in progress is finished, the frame in flight lands, then this step.
+        finishBuild()
         settleFrame()
         tickAndDispatch(dtMs)
     }
 
     public fun reset() {
         checkOpenOnMain()
+        finishBuild()
         settleFrame()
         // Signals from before the reset are of a scene that is gone: reset's step enters it afresh.
         heldSignals.clear()
@@ -813,6 +867,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     public fun advance(scriptJson: String): TrideKitAdvance {
         checkOpenOnMain()
+        finishBuild()
         settleFrame()
         audio.hear()
         pushViewport(onlyIfMoved = true)
@@ -838,6 +893,10 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         checkMain()
         if (closed) return
         closed = true
+        // A build lets go first: its thread's call in progress returns before the runtime closes under it.
+        build?.let { b -> cancelBuild(); b.awaitStopped() }
+        heldCalls.clear()
+        releaseHeldCalls()
         pause()
         bridge = null
         audio.close()
@@ -847,72 +906,728 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     /** The view that drew this scene is gone: keep the runtime, draw nothing until the next [attach]. */
     internal fun detach(from: FilamentSceneBridge) {
+        if (build?.bridge === from) cancelBuild()
         if (bridge === from) bridge = null
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Attach: load into Filament and materialise the scene
+    // Build: prepared on the build thread, applied to the bridge on the main thread in steps
     // ---------------------------------------------------------------------------------------------
 
-    /** Load the scene into `bridge` and apply the manifest: lights, cameras, visibility, env, settings. */
+    /** The build in progress (one at a time); `null` once the scene is built, or while no view builds it. */
+    private var build: SceneBuild? = null
+    /** A view is building this scene: it draws nothing of it yet, its ticks wait. */
+    internal val isBuilding: Boolean get() = build != null
+
+    /** A build into [bridge] is in progress. */
+    internal fun isBuildingInto(bridge: FilamentSceneBridge): Boolean = build?.bridge === bridge
+
+    /** Checks: the build's frame prepared, nothing applied ([stepBuild] with a zero budget applies one step). */
+    internal fun awaitBuildPrepared() {
+        val b = build ?: return
+        if (b.start()) prepare(b) else b.awaitPrepared()
+    }
+
+    /** Checks: the name of the build's next step (`null` before its steps are made, or no build). */
+    internal val nextBuildStep: String? get() = build?.steps?.firstOrNull()?.name
+    /** The last applied build's numbers (`SceneBuild.report`; tests and measurements). */
+    internal var buildReport: Map<String, Double> = emptyMap()
+        private set
+    /** The name of that build's longest step on the main thread. */
+    internal var buildLongestStep: String = ""
+        private set
+    /** Host calls a build holds until it is applied or let go (pictures: they take the runtime's lock), in order. */
+    private val heldCalls = ArrayList<() -> Unit>()
+    /** Coroutines waiting for no build ([awaitNoBuild]). */
+    private val buildWaiters = ArrayList<() -> Unit>()
+    /** [play] (or the loop's resume) met a build: the runtime hears its loop resume once the build is applied. */
+    private var resumeAfterBuild = false
+    /** The packages this scene checked: archive uri → content key and this engine's verdict (the archive never changes). */
+    private val packageChecks = java.util.concurrent.ConcurrentHashMap<String, PackageCheck>()
+    private class PackageCheck(val size: Int, val key: String, val version: UInt?, val backends: List<String>?)
+    /** The draws of module meshes the build thread packed, by part uid, while a build applies. */
+    private var buildPacked: Map<String, PackedStreams>? = null
+    /** The datablock nodes' meshes the build thread packed, by the mesh read, while a build applies (each used once). */
+    private var buildMeshPacked: MutableMap<TrideDatablockMesh, MutableList<PackedStreams>>? = null
+
+    /**
+     * The synchronous path: the build prepared on this thread and applied whole before this returns — the
+     * desktop's offscreen view, checks. Throws what the build met (`scene not built: …`).
+     */
     internal fun attach(bridge: FilamentSceneBridge, assets: KitAssets?) {
+        val b = startBuild(bridge, assets, null, async = false)
+        finishBuild()
+        b.frame.failure?.let { throw it }
+    }
+
+    /**
+     * The view's path: [bridge] gets this scene from the build thread's frame, applied on the view's frames
+     * ([stepBuild]); [listener] hears it applied or failed. A build in progress elsewhere is cancelled.
+     */
+    internal fun build(bridge: FilamentSceneBridge, assets: KitAssets?, listener: SceneBuildListener) {
+        startBuild(bridge, assets, listener, async = true)
+    }
+
+    /**
+     * On the main thread: the first tick's inputs are sealed here — what every sound sounds like, the view and its
+     * camera; whatever the host writes from now on lands in the second tick.
+     */
+    private fun startBuild(bridge: FilamentSceneBridge, assets: KitAssets?, listener: SceneBuildListener?, async: Boolean): SceneBuild {
         checkOpenOnMain()
+        cancelBuild()
         // The frame in flight was prepared for the view before (or none): it lands there first.
         settleFrame()
-        this.bridge = bridge
-        bridge.onLoadProblem = ::reportLoad
-        bridge.onRenderNotice = { subject, message -> report(TrideKitDiagnosticKind.RUNTIME, subject, message) }
-        // The numbers are this scene's in this view: from zero, whatever the view counted before it took the scene.
-        bridge.frameCounters.reset()
-        // The new renderables hold no weights yet: forget the old vectors before this attach's frames fill them.
-        morphWeights.reset()
-        val materialPackage = { name: String -> assets?.read("tride/materials/$name.filamat") }
-        // The pixelation pass's material comes from the same library assets.
-        bridge.materialPackage = materialPackage
-        bridge.generators = FilamentGenerators(
-            shared = bridge.shared,
-            scene = bridge.filamentScene,
-            materialPackage = materialPackage,
-            assetBytes = ::cachedAssetBytes,
-            entityForPlace = bridge::entityForPlace,
-            onSceneMutated = { bridge.needsRender = true },
-            report = ::reportLoad,
-            hostPixels = pictures::get,
-            // Inside the frame's dispatch: queued like the tick's other problems, delivered after the frame.
-            pictureFailed = { input, reason ->
-                core.imageFailed(input, reason)
-                picturesToPrune += input
-                report(TrideKitDiagnosticKind.LOAD, "image.$input", "image input '$input': $reason — the placeholder shows")
-            },
-            ubershaders = bridge.ubershaders,
-        )
+        // The scene leaves the view it drew in; it draws in [bridge] once built.
+        this.bridge = null
         // The default camera is the core's framing for the view's aspect — no rule of the bridge's own.
         bridge.framingFor = { aspect -> core.defaultFraming(aspect) }
-        val record = core.sceneRecord() ?: run {
-            // The view rethrows: the scene is not shown, its state, bindings and signals stay usable.
-            val message = "scene not built: the runtime handed no scene record"
-            reportNow(TrideKitDiagnosticKind.LOAD, "scene", message)
-            throw IllegalStateException(message)
+        bridge.frameDefaultCameraNow()
+        val b = SceneBuild(bridge, assets, listener, bridge.engine.backend.name.lowercase(), knobs?.copy())
+        build = b
+        tickCount++
+        audio.hear()
+        // The view's own camera when the scene has no camera of its own (the record decides only after the
+        // build; an authored camera the record lacks gets the view's camera from the second tick).
+        pushViewport(cameraOf = if (authoredCamera == null) bridge else null)
+        try {
+            core.sealInputs()
+        } catch (e: Exception) { reportNow(TrideKitDiagnosticKind.RUNTIME, "sealInputs", e.message ?: e.toString()) }
+        if (async) {
+            SceneBuildQueue.post(b) { prepare(b) }
+            // A view in a window steps it from its next frame; the messages take over only when none does.
+            lastViewStepNs = System.nanoTime()
+            mainQueue.removeCallbacks(pump)
+            mainQueue.postDelayed(pump, PUMP_MS)
+        } else if (b.start()) prepare(b)
+        return b
+    }
+
+    /** Checks: runs on the build thread as the build's frame starts (a throw fails the build). */
+    internal var prepareStartedForChecks: (() -> Unit)? = null
+
+    /** When a view last applied a share of the build ([stepBuild]), and the budget it gave. */
+    private var lastViewStepNs = 0L
+    private var lastBudgetNs = DEFAULT_BUDGET_NS
+
+    /**
+     * A build no view applies — its view out of any window, its frame loop standing (the app hidden) — is applied
+     * by main-thread messages of a view's share instead, one every [PUMP_MS]: it never waits for a frame that does
+     * not come, and what waits on it (pictures, held calls) goes on.
+     */
+    private val pump: Runnable = Runnable {
+        val b = build ?: return@Runnable
+        if (b.isPrepared && System.nanoTime() - lastViewStepNs > PUMP_IDLE_NS) {
+            val start = System.nanoTime()
+            runSteps(b, start) { next -> System.nanoTime() - start + b.foresee(next) <= lastBudgetNs }
         }
-        loadByRecord(record, bridge)
-        materializeLights(bridge)
-        materializeCameras(bridge)
-        bridge.setActiveCamera(core.activeCamera())
+        if (build === b) mainQueue.postDelayed(pump, PUMP_MS)
+    }
+
+    /** The scene's authored camera (static: the manifest's), read once at load. */
+    private val authoredCamera: String? = core.activeCamera()
+
+    /**
+     * The build's frame — every read of the runtime the steps will need, in the order the steps need them, and the
+     * first tick — on the build thread (or the caller's, the synchronous path). Touches the runtime and pure code only.
+     */
+    private fun prepare(b: SceneBuild) {
+        val f = b.frame
+        val t0 = System.nanoTime()
+        try {
+            prepareStartedForChecks?.invoke()
+            b.check()
+            val record = core.sceneRecord() ?: throw IllegalStateException("scene not built: the runtime handed no scene record")
+            f.record = record
+            f.built = RecordScene(record)
+            b.check()
+            try {
+                core.setDrawVisibility(true)
+            } catch (e: Exception) {
+                f.drawVisibilityProblem = "the runtime does not say what is drawn: ${e.message}"
+            }
+            prepareMaterialGraphs(b)
+            prepareGenerators(b)
+            prepareParametricNodes(b)
+            // The settings with the knobs the build started with, in the order the runtime was always read.
+            b.check()
+            f.renderSettings = core.renderSettingsWith(b.knobs ?: TrideRenderOverrides())
+            prepareEnvironment(b)
+            // A new bridge holds nothing the runtime already handed out: the first tick is whole.
+            b.check()
+            core.requestFullFrame()
+            try {
+                val t = System.nanoTime()
+                val tick = core.tick(0f)
+                b.tickNs = System.nanoTime() - t
+                f.tick = tick
+                f.signals = coreSignals.drain()
+                if (tick.mutations.isNotEmpty()) {
+                    // The record's own tables: the scene's are written only when the build applies.
+                    val r = routeMutations(tick.mutations.map { PointerMutation(it.pointer, decode(it)) }, recordResolver(f.built))
+                    f.routed = r
+                    val first = CorePulls.prefetch(r, buildPlan(f), core)
+                    f.first = first
+                    // The module meshes the first tick rebuilds (a datablock its clones wear), packed per draw as at load.
+                    for (uid in r.datablockGeometry) {
+                        if (f.generators.none { d -> d.modules.any { it.datablock == uid } }) continue
+                        val mesh = first.datablockMesh(uid, core) ?: continue
+                        for ((part, sub) in moduleDraws(uid, mesh)) {
+                            val key = CorePulls.key(part.uid, sub.contentHash)
+                            if (!f.modulePacked.containsKey(key)) MeshPacking.packModule(sub)?.let { f.modulePacked[key] = it }
+                        }
+                    }
+                    // The datablock nodes the first tick draws anew, packed here as well: once for each upload it makes of
+                    // them (a rebuilt datablock, then a bent node, may upload the same node twice).
+                    for (n in f.built.datablockNodes) {
+                        val uploads = (if (n.datablockUid in r.datablockGeometry) 1 else 0) + (if (n.nodeUid in r.deformedGeometry) 1 else 0)
+                        if (uploads == 0) continue
+                        val mesh = first.deformedMesh(n.nodeUid, core) ?: first.datablockMesh(n.datablockUid, core) ?: continue
+                        repeat(uploads) { packParametric(f, mesh, n, again = true) }
+                    }
+                }
+            } catch (e: Exception) {
+                f.tickFailure = e
+                f.signals = coreSignals.drain()
+            }
+        } catch (c: BuildCancelled) {
+            // Nothing more of it is read or applied.
+        } catch (e: Exception) {
+            f.failure = e
+        } finally {
+            b.prepareNs = System.nanoTime() - t0
+            b.prepared()
+            b.stopped()
+        }
+    }
+
+    /** The node lookup of a record, as the build applies it ([loadByRecord]). */
+    private fun recordResolver(built: RecordScene): NodeResolver {
+        val rows = HashMap<String, Int>()
+        for ((row, uid) in built.uidAt.withIndex()) rows[uid] = row
+        return object : NodeResolver {
+            override fun resolveManifestNode(nodeId: String): String? = if (rows.containsKey(nodeId)) nodeId else null
+            override fun gltfIndexForNode(nodeId: String): Int? = rows[nodeId]
+        }
+    }
+
+    /** What the first tick's dispatch will read: the scene as the steps leave it ([pullPlan] of the built scene). */
+    private fun buildPlan(f: BuildFrame): PullPlan {
+        val modules = HashMap<String, List<TrideModuleBindingDescriptor>>()
+        for (d in f.generators) if (d.modules.isNotEmpty()) modules[d.id] = d.modules
+        val families = HashMap<String, MutableList<String>>()
+        val slots = HashSet<String>()
+        val rowSlugs = HashSet<String>()
+        for (p in f.packages) {
+            if (p.why != null) continue
+            families.getOrPut(p.slug) { ArrayList() } += p.family
+            if (p.graph.groups.any { it.hostImage != null }) slots += p.slug
+            if (p.family == "instanced" && p.graph.instanceColors) rowSlugs += p.slug
+        }
+        val rows = HashSet<String>()
+        for ((id, list) in modules) for (binding in list) {
+            val mesh = f.before.datablockMesh(binding.datablock, core)
+            val slugs = if (mesh == null) emptyList() else if (mesh.groups.isEmpty()) listOf(mesh.material) else mesh.groups.map { it.material }
+            if (slugs.any { it in rowSlugs }) rows += CorePulls.key(id, binding.symbol)
+        }
+        return PullPlan(
+            modules = modules,
+            rowSymbols = rows,
+            registered = modules.values.flatten().map { it.datablock }.toHashSet(),
+            uploadedTrunk = emptyMap(),
+            pulsed = f.generators.filter { it.pulse != null }.map { it.id }.toHashSet(),
+            parametric = f.built.datablockNodes,
+            graphFamilies = families,
+            slotSlugs = slots,
+        )
+    }
+
+    /**
+     * Every node material's packages with this device's verdict (its engine's version and backend — a foreign
+     * package aborts in `Material.Builder`), their content keys and current uniforms. A package is checked and
+     * keyed once per scene ([packageChecks]); the engine's version once per process ([engineMaterialVersion]).
+     */
+    private fun prepareMaterialGraphs(b: SceneBuild) {
+        val f = b.frame
+        b.check()
+        val slugs = core.materialGraphSlugs()
+        f.materialSlugs = slugs.size
+        if (slugs.isNotEmpty()) {
+            val engineVersion = engineMaterialVersion(b.assets)
+            for (slug in slugs) for (family in listOf("mesh", "generated", "instanced")) {
+                b.check()
+                val graph = core.materialGraph(slug, family) ?: continue
+                // A package the archive does not hold, or one the core refused, is the core's problem.
+                val bytes = core.assetBytes(graph.packageUri) ?: continue
+                val check = packageChecks[graph.packageUri]?.takeIf { it.size == bytes.size } ?: run {
+                    val info = materialPackageInfo(bytes)
+                    PackageCheck(bytes.size, KeyedBytes.sha256(bytes), info?.version, info?.backends)
+                }.also { packageChecks[graph.packageUri] = it }
+                val why = when {
+                    check.version == null -> "not a material package"
+                    check.version != engineVersion -> "package version ${check.version}, engine $engineVersion"
+                    b.backend !in check.backends.orEmpty() -> "built for ${check.backends.orEmpty().joinToString()}, the engine draws with ${b.backend}"
+                    else -> null
+                }
+                f.packages += BuildFrame.Package(slug, family, graph, KeyedBytes(check.key, bytes), why)
+                if (why == null) f.before.keepValues(slug, family, core)
+                for (group in graph.groups) for (ref in group.layers) ref?.let {
+                    keepAsset(f, it.uri)
+                    // The array layer decoded here, once for the package that will upload it.
+                    if (why == null) f.pictures.keepDecoded(it.uri, group.width.toInt(), group.height.toInt(), f.assetBytes[it.uri])
+                }
+            }
+        }
+        f.materialProblems = core.materialGraphProblems()
+    }
+
+    private fun keepAsset(f: BuildFrame, uri: String) {
+        if (!f.assetBytes.containsKey(uri)) f.assetBytes[uri] = core.assetBytes(uri)
+    }
+
+    private fun keepPictures(f: BuildFrame, params: TrideMaterialParams?) {
+        if (params == null) return
+        for (ref in listOfNotNull(params.baseColorTexture, params.emissiveTexture, params.diffuseTransmissionColorTexture)) keepAsset(f, ref.uri)
+    }
+
+    /** Each generator's trunk (packed) and its modules' meshes (packed per draw part), transforms and rows. */
+    private fun prepareGenerators(b: SceneBuild) {
+        val f = b.frame
+        b.check()
+        f.generators = core.listGenerators()
+        val rowSlugs = f.packages.filter { it.why == null && it.family == "instanced" && it.graph.instanceColors }.map { it.slug }.toSet()
+        for (d in f.generators) {
+            b.check()
+            keepPictures(f, d.materialParams)
+            f.before.keepGeometry(d.id, core)?.let { g -> MeshPacking.pack(g)?.let { f.before.packed[d.id] = it } }
+            for (binding in d.modules) {
+                b.check()
+                val mesh = f.before.keepDatablock(binding.datablock, core)
+                if (mesh != null) {
+                    keepPictures(f, mesh.materialParams)
+                    for ((part, sub) in moduleDraws(binding.datablock, mesh)) {
+                        keepPictures(f, sub.materialParams)
+                        val key = CorePulls.key(part.uid, sub.contentHash)
+                        if (!f.modulePacked.containsKey(key)) MeshPacking.packModule(sub)?.let { f.modulePacked[key] = it }
+                    }
+                }
+                f.before.keepTransforms(d.id, binding.symbol, core)
+                val slugs = if (mesh == null) emptyList() else if (mesh.groups.isEmpty()) listOf(mesh.material) else mesh.groups.map { it.material }
+                if (slugs.any { it in rowSlugs }) f.before.keepColors(d.id, binding.symbol, core)
+            }
+        }
+    }
+
+    /** Every datablock node's mesh (bent, else its recipe's), packed where it draws in the built-in layout. */
+    private fun prepareParametricNodes(b: SceneBuild) {
+        val f = b.frame
+        for (r in f.built.materials) r.standard?.maps?.forEach {
+            keepAsset(f, it.texture.uri)
+            f.pictures.keepEncoded(it.texture.uri, f.assetBytes[it.texture.uri])
+        }
+        for (n in f.built.datablockNodes) {
+            b.check()
+            val mesh = f.before.keepDeformed(n.nodeUid, core) ?: f.before.keepDatablock(n.datablockUid, core) ?: continue
+            keepPictures(f, mesh.materialParams)
+            for (g in mesh.groups) keepPictures(f, g.materialParams)
+            packParametric(f, mesh, n)
+        }
+        b.check()
+        f.deformedNodes = core.listDeformedNodes()
+        // A bent node is uploaded again once the nodes are (its own buffers, packed once more).
+        for (uid in f.deformedNodes) {
+            val n = f.built.datablockNodes.firstOrNull { it.nodeUid == uid } ?: continue
+            val mesh = f.before.deformedMesh(uid, core) ?: f.before.datablockMesh(n.datablockUid, core) ?: continue
+            packParametric(f, mesh, n, again = true)
+        }
+    }
+
+    /** [mesh] of datablock node [n] packed in the built-in layout, or a file mesh's frames in gltfio's. */
+    private fun packParametric(f: BuildFrame, mesh: TrideDatablockMesh, n: TrideParametricNode, again: Boolean = false) {
+        // A file mesh is uploaded in gltfio's layout: its tangent frames are made here (once, kept for every upload).
+        if (isFileMesh(mesh)) { f.fileFrames.prepare(mesh); return }
+        if (!again && f.parametricPacked.containsKey(mesh)) return
+        MeshPacking.pack(parametricGeometry(mesh, "parametric:${n.nodeUid}"))?.let { f.parametricPacked.getOrPut(mesh) { ArrayList() } += it }
+    }
+
+    /**
+     * The environment frame and its maps' bytes: a preset from the library's `tride/ibl/`, a custom map from the
+     * `.trd`'s `assets/ibl/` — the light's keyed here, off the main thread.
+     */
+    private fun prepareEnvironment(b: SceneBuild) {
+        val f = b.frame
+        b.check()
+        val frame = core.environmentFrame() ?: run {
+            f.environmentProblems += "environment" to "the runtime hands no environment frame — no environment light, nothing behind the scene"
+            return
+        }
+        f.environment = frame
+        fun mapBytes(source: TrideEnvironmentSourceRef, suffix: String): ByteArray? = when (source.kind) {
+            "preset" -> b.assets?.read("tride/ibl/${source.name}_$suffix.ktx")
+                ?: run { f.environmentProblems += source.name to "environment preset '${source.name}' has no $suffix file in this TrideKit"; null }
+            "custom" -> core.assetBytes("assets/ibl/${source.name}_$suffix.ktx")
+                ?: run { f.environmentProblems += source.name to "environment '${source.name}' has no $suffix file in the scene"; null }
+            else -> { f.environmentProblems += source.name to "environment source '${source.kind}' is no map"; null }
+        }
+        f.environmentLight = frame.light.source?.takeIf { frame.light.kind == "map" }?.let { mapBytes(it, "ibl") }?.let(KeyedBytes::of)
+        f.environmentSky = frame.sky.map?.let { mapBytes(it.source, "skybox") }
+    }
+
+    /**
+     * The applying steps of [b] in the order the scene was always built: the record's places, lights and cameras,
+     * node materials (one package a step) before any mesh wears them, generators and datablock nodes (one a step),
+     * visibility, render settings, environment, then the first tick's frame. Every read is the frame's.
+     */
+    private fun stepsOf(b: SceneBuild): ArrayDeque<BuildStep> {
+        val f = b.frame
+        val bridge = b.bridge
+        val steps = ArrayDeque<BuildStep>()
+        steps += BuildStep("record") {
+            bridge.onLoadProblem = ::reportLoad
+            bridge.onRenderNotice = { subject, message -> report(TrideKitDiagnosticKind.RUNTIME, subject, message) }
+            // The numbers are this scene's in this view: from zero, whatever the view counted before it took the scene.
+            bridge.frameCounters.reset()
+            // The new renderables hold no weights yet: forget the old vectors before this build's frames fill them.
+            morphWeights.reset()
+            val materialPackage = { name: String -> b.assets?.read("tride/materials/$name.filamat") }
+            // The pixelation pass's material comes from the same library assets.
+            bridge.materialPackage = materialPackage
+            assetBytesCache.clear()
+            assetBytesCache.putAll(f.assetBytes)
+            bridge.generators = FilamentGenerators(
+                shared = bridge.shared,
+                scene = bridge.filamentScene,
+                materialPackage = materialPackage,
+                assetBytes = ::cachedAssetBytes,
+                entityForPlace = bridge::entityForPlace,
+                onSceneMutated = { bridge.needsRender = true },
+                report = ::reportLoad,
+                hostPixels = pictures::get,
+                // Inside the frame's dispatch: queued like the tick's other problems, delivered after the frame.
+                pictureFailed = { input, reason ->
+                    core.imageFailed(input, reason)
+                    picturesToPrune += input
+                    report(TrideKitDiagnosticKind.LOAD, "image.$input", "image input '$input': $reason — the placeholder shows")
+                },
+                ubershaders = bridge.ubershaders,
+            ).also { it.prepared = f.fileFrames; it.preparedPictures = f.pictures }
+            loadByRecord(f.built, f.record, bridge)
+            f.drawVisibilityProblem?.let { reportLoad("drawVisibility", it) }
+        }
+        steps += BuildStep("lights and cameras") {
+            materializeLights(bridge)
+            materializeCameras(bridge)
+            bridge.setActiveCamera(authoredCamera)
+            materialGraphFamilies.clear()
+            sentUniforms.clear()
+        }
         // Node materials load before any mesh wears them.
-        materializeMaterialGraphs(bridge, assets)
-        materializeGenerators(bridge)
-        materializeParametricNodes(bridge)
-        applyNodeVisibility(bridge)
-        applyRenderSettings(bridge, fresh = true)
-        applyEnvironment(bridge, assets)
-        if (pendingAdvance.isNotEmpty()) { dispatch(pendingAdvance, bridge); pendingAdvance = ArrayList() }
-        // A new bridge holds nothing the runtime already handed out: the next tick is whole.
-        core.requestFullFrame()
-        pushViewport()
-        // The first frame: whatever the first tick moved, environment and settings included. Its signals wait.
-        tickAndDispatch(0f, holdSignals = true)
-        bridge.needsRender = true
-        TrideLog.debug(TAG) { "attached: nodes=${nodeIdToIndex.size} lights=${record.lights.size} cameras=${record.cameras.size} activeCamera=${core.activeCamera() ?: "-"}" }
+        val refused = ArrayList<TrideMaterialGraphProblem>()
+        for (p in f.packages) steps += BuildStep("package ${p.slug} ${p.family}", bytes = p.bytes.bytes.size.toLong()) { loadMaterialGraph(p, bridge, refused) }
+        steps += BuildStep("material problems") {
+            TrideLog.debug(TAG) { "node materials: ${materialGraphFamilies.size} of ${f.materialSlugs} loaded" }
+            for (problem in materialProblemsToTell(f.materialProblems + refused)) reportLoad(problem.slug, problem.message, problem.code)
+            generatorHostIndex.clear(); generatorHostUid.clear(); generatorMaterialSlug.clear(); generatorMaterialParams.clear(); generatorPulseLook.clear()
+            generatorModules.clear(); registeredModuleMeshes.clear(); moduleParts.clear(); moduleMaterialParams.clear(); moduleMaterialSlug.clear()
+            uploadedTrunkEpoch.clear()
+            paletteSent.clear()
+        }
+        for (d in f.generators) {
+            var drawn = false
+            steps += BuildStep("generator ${d.id}", bytes = f.before.packed[d.id]?.bytes ?: 0L) {
+                d.nodeUid?.let { uid -> nodeIdToIndex[uid]?.let { generatorHostIndex[d.id] = it; generatorHostUid[d.id] = uid } }
+                d.material?.let { generatorMaterialSlug[d.id] = it }
+                d.materialParams?.let { generatorMaterialParams[d.id] = it }
+                d.pulse?.let { generatorPulseLook[d.id] = it }
+                if (d.modules.isNotEmpty()) generatorModules[d.id] = d.modules
+                drawn = uploadTrunk(d.id, bridge, null)
+            }
+            for (binding in d.modules) {
+                val bytes = f.before.transformsBytes(d.id, binding.symbol) + (f.before.datablockMesh(binding.datablock, core)?.let(::meshBytes) ?: 0L)
+                steps += BuildStep("module ${d.id} ${binding.symbol}", bytes = bytes) { if (drawn) syncModule(d.id, binding, bridge) }
+            }
+        }
+        val standardForms = f.built.materials.mapNotNull { m -> m.standard?.let { m.slug to it } }.toMap()
+        steps += BuildStep("standard materials") {
+            if (f.generators.isNotEmpty()) TrideLog.debug(TAG) { "materialized ${f.generators.size} generator mesh(es)" }
+            val gen = bridge.generators
+            // Every node with a datablock is drawn this way, an imported mesh included; a file mesh wears the
+            // record's materials, handed over before the meshes.
+            // Their pictures are pushed one a step (below) and decode on Filament's job threads meanwhile: the build
+            // waits for them before its first frame ("pictures"), never blocking a share of a frame on them.
+            gen?.setStandardMaterials(standardForms, pushPictures = false)
+            parametricNodes = f.built.datablockNodes
+        }
+        for ((slug, form) in standardForms) for (map in form.maps) {
+            steps += BuildStep("picture ${map.texture.uri}", bytes = f.assetBytes[map.texture.uri]?.size?.toLong() ?: 0L) {
+                bridge.generators?.pushStandardPictureOf(slug, map)
+            }
+        }
+        for (n in f.built.datablockNodes) {
+            val mesh = f.before.deformedMesh(n.nodeUid, core) ?: f.before.datablockMesh(n.datablockUid, core)
+            steps += BuildStep("node ${n.nodeUid}", bytes = mesh?.let(::meshBytes) ?: 0L) { bridge.generators?.let { uploadParametricNode(n, it) } }
+        }
+        steps += BuildStep("partial draw") {
+            val gen = bridge.generators
+            if (gen != null) {
+                if (parametricNodes.isNotEmpty()) TrideLog.debug(TAG) { "materialized ${parametricNodes.size} parametric node(s)" }
+                // A key asking for what the record does not carry (or a picture this build cannot decode): drawn in part.
+                RecordScene.gapsNotice(gen.standardMaterialGaps())?.let(::notePartialDraw)
+            }
+        }
+        // The nodes the runtime bent at load (a parametric one drew bent above).
+        for (uid in f.deformedNodes) {
+            val bytes = f.before.deformedMesh(uid, core)?.let(::meshBytes) ?: 0L
+            steps += BuildStep("bent $uid", bytes = bytes) { refreshDeformed(uid, bridge) }
+        }
+        steps += BuildStep("visibility, settings") {
+            if (f.deformedNodes.isNotEmpty() && bridge.generators != null) TrideLog.debug(TAG) { "materialized ${f.deformedNodes.size} bent node(s)" }
+            applyNodeVisibility(bridge)
+            // The knobs set since the build started are taken again once it is applied ([builtNow]).
+            applyRenderSettings(bridge, fresh = true, settings = f.renderSettings, with = b.knobs)
+        }
+        steps += BuildStep("environment") {
+            for ((subject, message) in f.environmentProblems) reportLoad(subject, message)
+            f.environment?.let { frame ->
+                bridge.applyEnvironment(frame, EnvironmentMaps(f.environmentLight, f.environmentSky))
+                TrideLog.debug(TAG) { "environment: light=${frame.light.kind} map shown=${frame.sky.map != null} transparent=${frame.transparent}" }
+            }
+        }
+        steps += BuildStep(
+            "pictures",
+            ready = { bridge.generators?.picturesReady() ?: true },
+            wait = { bridge.generators?.flushPicturesNow() },
+        ) {}
+        steps += BuildStep("first tick") {
+            if (pendingAdvance.isNotEmpty()) { dispatch(pendingAdvance, bridge); pendingAdvance = ArrayList() }
+            // The first frame: whatever the first tick moved, environment and settings included. Its signals wait.
+            this.bridge = bridge
+            beginFirstTick(b)
+            // Its changes as a frame's, a step each, made now that the scene's tables are built (the tick's reads).
+            val routed = f.routed
+            if (f.tick != null && routed != null) {
+                for (step in dispatchSteps(routed, bridge, false).asReversed()) b.steps?.addFirst(step.on(f.first))
+            }
+        }
+        steps += BuildStep("first tick's palettes") {
+            endFirstTick(f, bridge)
+            bridge.needsRender = true
+            TrideLog.debug(TAG) { "attached: nodes=${nodeIdToIndex.size} lights=${f.record.lights.size} cameras=${f.record.cameras.size} activeCamera=${authoredCamera ?: "-"}" }
+        }
+        return steps
+    }
+
+    /** The bytes a runtime mesh hands Filament, about (its streams and indices, its parts'). */
+    private fun meshBytes(m: TrideDatablockMesh): Long =
+        (m.positions.size + m.normals.size + m.uvs.size + m.colors.size + m.tangents.size + m.indices.size).toLong() +
+            m.parts.sumOf { (it.positions.size + it.normals.size + it.uvs.size + it.colors.size + it.indices.size).toLong() }
+
+    /** One node material's package on the bridge (or this device's refusal), with its current uniforms. */
+    private fun loadMaterialGraph(p: BuildFrame.Package, bridge: FilamentSceneBridge, refused: MutableList<TrideMaterialGraphProblem>) {
+        val gen = bridge.generators ?: return
+        if (p.why != null) {
+            TrideLog.warning(TAG) { "node material '${p.slug}' (${p.family}) refused: ${p.why}" }
+            refused += hostRefused(p.slug, p.family); return
+        }
+        if (!gen.registerMaterialGraph(p.slug, p.family, p.bytes, p.graph)) { refused += hostRefused(p.slug, p.family); return }
+        materialGraphFamilies.getOrPut(p.slug) { ArrayList() } += p.family
+        pushMaterialGraphValues(p.slug, p.family, gen)
+    }
+
+    /** The first tick of the build, as a view's frame: its signals held, its problems queued (its changes are steps). */
+    private fun beginFirstTick(b: SceneBuild) {
+        val f = b.frame
+        if (b.takeSignals()) heldSignals += f.signals
+        val result = f.tick ?: run {
+            reportNow(TrideKitDiagnosticKind.RUNTIME, "tick", f.tickFailure?.let { it.message ?: it.toString() } ?: "no tick result")
+            return
+        }
+        trace("tick", result.mutations); trace("palettes", result.bonePalettes)
+        publishDiagnostics(result.diagnostics)
+    }
+
+    /** After the first tick's changes: the skins' palettes, the pictures kept, the problems delivered. */
+    private fun endFirstTick(f: BuildFrame, bridge: FilamentSceneBridge) {
+        val result = f.tick ?: return
+        if (f.routed != null) bridge.needsRender = true
+        applyBonePalettes(result.bonePalettes, bridge)
+        prunePictures()
+        deliverSignals()
+    }
+
+    /**
+     * One display frame's share of the build: steps applied while the next one, as long as foreseen
+     * ([SceneBuild.foresee]), still fits in [budgetNs] of the main thread (one at least; a step is never cut, so one
+     * longer than the budget overruns it by itself); `true` while a build is still in progress after it.
+     * Nothing is applied before the frame is prepared.
+     */
+    internal fun stepBuild(bridge: FilamentSceneBridge, budgetNs: Long): Boolean {
+        // Only the view the scene is built into applies it (a scene moved to another view builds there).
+        val b = build?.takeIf { it.bridge === bridge } ?: return false
+        lastViewStepNs = System.nanoTime()
+        lastBudgetNs = budgetNs
+        if (!b.isPrepared) return true
+        val start = System.nanoTime()
+        runSteps(b, start) { next -> System.nanoTime() - start + b.foresee(next) <= budgetNs }
+        return build != null
+    }
+
+    /**
+     * The build in progress, finished now: its frame waited for, every step applied — before a synchronous step
+     * ([tickOnce], [advance], [reset]), and the synchronous path ([attach]).
+     */
+    internal fun finishBuild() {
+        val b = build ?: return
+        val start = System.nanoTime()
+        // Not started yet (other builds ahead of it on the build thread): prepared here, never waiting for theirs;
+        // started: its own runtime call in progress, then the rest of its frame.
+        if (b.start()) prepare(b) else b.awaitPrepared()
+        b.syncWaitNs += System.nanoTime() - start
+        runSteps(b, System.nanoTime(), blocking = true) { true }
+    }
+
+    /** Steps of [b] while [more] — one main-thread call from [startNs]; the build applied, or failed, at its end. */
+    private fun runSteps(b: SceneBuild, startNs: Long, blocking: Boolean = false, more: (next: BuildStep) -> Boolean) {
+        if (b.isCancelled) return
+        val steps = b.steps ?: run {
+            b.frame.failure?.let { failBuild(b, it); return }
+            b.listener?.applying(b.frame.transparent)
+            stepsOf(b).also { b.steps = it }
+        }
+        buildPacked = b.frame.modulePacked
+        buildMeshPacked = b.frame.parametricPacked
+        val gen = b.bridge.generators
+        gen?.prepared = b.frame.fileFrames
+        gen?.preparedPictures = b.frame.pictures
+        try {
+            do {
+                val next = steps.firstOrNull() ?: break
+                // Not ready (work on Filament's threads): asked again on the next share, waited for when blocking.
+                if (next.ready?.invoke() == false) { if (blocking) next.wait() else break }
+                val step = steps.removeFirstOrNull() ?: break
+                b.stepCount++
+                pulls = step.pulls ?: b.frame.before
+                val t = System.nanoTime()
+                try {
+                    step.run()
+                    b.stepTook(step, System.nanoTime() - t)
+                } catch (e: Exception) {
+                    // A step the bridge refused: the scene is not shown (the view lets go of the bridge).
+                    failBuild(b, e)
+                    return
+                } finally {
+                    pulls = null
+                }
+            } while (build === b && steps.firstOrNull()?.let(more) == true)
+        } finally {
+            buildPacked = null
+            buildMeshPacked = null
+            // The record step makes the generators: whatever the steps left, no frames outlive the build.
+            gen?.prepared = null
+            gen?.preparedPictures = null
+            b.bridge.generators?.prepared = null
+            b.bridge.generators?.preparedPictures = null
+            b.mainCall(System.nanoTime() - startNs)
+        }
+        if (steps.isEmpty() && build === b) builtNow(b)
+    }
+
+    private fun builtNow(b: SceneBuild) {
+        build = null
+        b.appliedAt = System.nanoTime()
+        buildReport = b.report() + mapOf(
+            // What the build left to the main thread that its own thread makes: 0 = every mesh and frame was ready.
+            "meshesPackedOnMain" to (b.bridge.generators?.meshesPackedHere ?: 0).toDouble(),
+            "framesMadeOnMain" to (b.bridge.generators?.framesMadeHere ?: 0).toDouble(),
+            "picturesReadOnMain" to (b.bridge.generators?.picturesReadHere ?: 0).toDouble(),
+        )
+        buildLongestStep = b.longestStep
+        TrideLog.debug(TAG) { "built: $buildReport, longest step '${b.longestStep}'" }
+        mainQueue.removeCallbacks(pump)
+        // Knobs set after the settings step: the same view takes them now.
+        if (knobs != knobsShown) applyRenderSettings(b.bridge, fresh = false)
+        releaseHeldCalls()
+        if (resumeAfterBuild) {
+            resumeAfterBuild = false
+            if (isPlaying) try { core.resume() } catch (e: Exception) { reportNow(TrideKitDiagnosticKind.RUNTIME, "resume", e.message ?: e.toString()) }
+        }
+        b.listener?.built()
+    }
+
+    /** The build could not make the scene: said to the diagnostics, the bridge keeps nothing, the view hears why. */
+    private fun failBuild(b: SceneBuild, error: Exception) {
+        build = null
+        if (b.frame.failure == null) b.frame.failure = error
+        if (bridge === b.bridge) bridge = null
+        // The scene is not shown; its state, bindings and signals stay usable.
+        reportNow(TrideKitDiagnosticKind.LOAD, "scene", error.message ?: error.toString())
+        mainQueue.removeCallbacks(pump)
+        releaseHeldCalls()
+        b.listener?.failed(error)
+    }
+
+    /** No build any more (or another one now): the build in progress lets go of its bridge and nothing more of it is applied. */
+    private fun cancelBuild() {
+        val b = build ?: return
+        build = null
+        b.cancel()
+        mainQueue.removeCallbacks(pump)
+        if (bridge === b.bridge) bridge = null
+        // Applied in part: the view lets go of the bridge (its Filament objects) and shows nothing of it.
+        if (b.steps != null) b.listener?.cancelled()
+        // The calls held for it reach the runtime once the build thread let go of the scene (a serial queue: after
+        // it), and the signals of a first tick it ran wait for the next step — never lost with the build.
+        if (b.isPrepared) keepSignalsOf(b)
+        SceneBuildQueue.after {
+            mainQueue.post {
+                if (closed) return@post
+                keepSignalsOf(b)
+                if (build == null) releaseHeldCalls()
+            }
+        }
+    }
+
+    /** The first tick a cancelled build ran: its signals held for the next step, its problems said (once). */
+    private fun keepSignalsOf(b: SceneBuild) {
+        if (!b.takeSignals()) return
+        heldSignals += b.frame.signals
+        b.frame.tick?.let { publishDiagnostics(it.diagnostics) }
+    }
+
+    private fun releaseHeldCalls() {
+        if (heldCalls.isNotEmpty()) {
+            val calls = ArrayList(heldCalls)
+            heldCalls.clear()
+            for (call in calls) call()
+        }
+        if (buildWaiters.isNotEmpty()) {
+            val waiters = ArrayList(buildWaiters)
+            buildWaiters.clear()
+            for (w in waiters) w()
+        }
+        // A picture a held call cleared or replaced: only what is still shown or bound is kept.
+        if (!closed && build == null) prunePictures()
+    }
+
+    /**
+     * A call that takes the runtime's lock: held while a build is in progress, run in order after it — a refusal
+     * then reaches [onDiagnostic] (the caller has returned).
+     */
+    private fun whenNoBuild(what: String, call: () -> Unit) {
+        if (build == null) { call(); return }
+        heldCalls += {
+            try { call() } catch (e: Exception) { reportNow(TrideKitDiagnosticKind.RUNTIME, what, e.message ?: e.toString()) }
+        }
+    }
+
+    /** Suspends until no build is in progress (main thread). */
+    private suspend fun awaitNoBuild() {
+        while (build != null) kotlinx.coroutines.suspendCancellableCoroutine<Unit> { c -> buildWaiters += { if (c.isActive) c.resumeWith(Result.success(Unit)) } }
+    }
+
+    /** The engine's own material version (its built-in package's), once per process. */
+    private fun engineMaterialVersion(assets: KitAssets?): UInt? {
+        engineVersion?.let { return it }
+        return assets?.read("tride/materials/tride-generated.filamat")?.let { materialPackageInfo(it) }?.version?.also { engineVersion = it }
     }
 
     /**
@@ -920,8 +1635,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
      * index. The core says each node's visibility to the renderer.
      * A `requires` Android does not draw is said once (`partialDraw`).
      */
-    private fun loadByRecord(record: TrideSceneRecord, bridge: FilamentSceneBridge) {
-        val built = RecordScene(record)
+    private fun loadByRecord(built: RecordScene, record: TrideSceneRecord, bridge: FilamentSceneBridge) {
         lastBonePalettes.clear()
         partialDrawNotice = null
         bridge.loadPlaces(built.places)
@@ -935,11 +1649,6 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         recordScene = built
         for (notice in built.notices) reportLoad("record", notice)
         RecordScene.requiresNotice(record.requires)?.let(::notePartialDraw)
-        try {
-            core.setDrawVisibility(true)
-        } catch (e: Exception) {
-            reportLoad("drawVisibility", "the runtime does not say what is drawn: ${e.message}")
-        }
     }
 
     public fun nodeWorlds(): Map<String, FloatArray> {
@@ -1014,97 +1723,10 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     // Generators, parametric nodes, node materials — pulled from the runtime, drawn by FilamentGenerators
     // ---------------------------------------------------------------------------------------------
 
-    /**
-     * Load every node material's packages — checked against this engine's
-     * Filament and backend first (a foreign package aborts in `Material.Builder`) — with their current
-     * uniforms; the meshes built after them wear them. Without a loaded package a file mesh draws the
-     * record's glTF form (written by the core), generated meshes and batches the built-in look. The core's problems (stale / version records, a package the archive does not hold or the
-     * core refused) and the packages this device refused ([hostRefused]) are told once per material and
-     * code ([materialProblemsToTell]).
-     */
-    private fun materializeMaterialGraphs(bridge: FilamentSceneBridge, assets: KitAssets?) {
-        materialGraphFamilies.clear()
-        sentUniforms.clear()
-        val refused = loadMaterialGraphs(bridge, assets)
-        for (p in materialProblemsToTell(core.materialGraphProblems() + refused)) reportLoad(p.slug, p.message, p.code)
-    }
-
-    /** Loads the packages this device takes; returns the ones the core accepted and this device refused ([hostRefused]). */
-    private fun loadMaterialGraphs(bridge: FilamentSceneBridge, assets: KitAssets?): List<TrideMaterialGraphProblem> {
-        val gen = bridge.generators ?: return emptyList()
-        val slugs = core.materialGraphSlugs()
-        if (slugs.isEmpty()) return emptyList()
-        val refused = ArrayList<TrideMaterialGraphProblem>()
-        // The engine's own version is the version of its built-in package.
-        val engineVersion = assets?.read("tride/materials/tride-generated.filamat")?.let { materialPackageInfo(it) }?.version
-        // The package's backend names (`materialPackageInfo`): opengl, vulkan, metal — Filament's own, lowercased.
-        val backend = bridge.engine.backend.name.lowercase()
-        for (slug in slugs) for (family in listOf("mesh", "generated", "instanced")) {
-            val graph = core.materialGraph(slug, family) ?: continue
-            // A package the archive does not hold, or one the core refused, is the core's problem.
-            val bytes = core.assetBytes(graph.packageUri) ?: continue
-            val info = materialPackageInfo(bytes)
-            val why = when {
-                info == null -> "not a material package"
-                info.version != engineVersion -> "package version ${info.version}, engine $engineVersion"
-                backend !in info.backends -> "built for ${info.backends.joinToString()}, the engine draws with $backend"
-                else -> null
-            }
-            if (why != null) {
-                TrideLog.warning(TAG) { "node material '$slug' ($family) refused: $why" }
-                refused += hostRefused(slug, family); continue
-            }
-            if (!gen.registerMaterialGraph(slug, family, bytes, graph)) { refused += hostRefused(slug, family); continue }
-            materialGraphFamilies.getOrPut(slug) { ArrayList() } += family
-            pushMaterialGraphValues(slug, family, gen)
-        }
-        TrideLog.debug(TAG) { "node materials: ${materialGraphFamilies.size} of ${slugs.size} loaded" }
-        return refused
-    }
-
     /** The runtime's uniforms of `slug` on `family` at the scene's current values that moved since the last push, to every instance. */
     private fun pushMaterialGraphValues(slug: String, family: String, gen: FilamentGenerators) {
         val moved = sentUniforms.changes(slug, family, coreGraphValues(slug, family))
         if (moved.isNotEmpty()) gen.updateMaterialGraph(slug, family, moved)
-    }
-
-    private fun materializeGenerators(bridge: FilamentSceneBridge) {
-        generatorHostIndex.clear(); generatorHostUid.clear(); generatorMaterialSlug.clear(); generatorMaterialParams.clear(); generatorPulseLook.clear()
-        generatorModules.clear(); registeredModuleMeshes.clear(); moduleParts.clear(); moduleMaterialParams.clear(); moduleMaterialSlug.clear()
-        uploadedTrunkEpoch.clear()
-        paletteSent.clear(); assetBytesCache.clear()
-        val generators = core.listGenerators()
-        for (d in generators) {
-            d.nodeUid?.let { uid -> nodeIdToIndex[uid]?.let { generatorHostIndex[d.id] = it; generatorHostUid[d.id] = uid } }
-            d.material?.let { generatorMaterialSlug[d.id] = it }
-            d.materialParams?.let { generatorMaterialParams[d.id] = it }
-            d.pulse?.let { generatorPulseLook[d.id] = it }
-            if (d.modules.isNotEmpty()) generatorModules[d.id] = d.modules
-            uploadGeneratedMesh(d.id, bridge)
-        }
-        if (generators.isNotEmpty()) TrideLog.debug(TAG) { "materialized ${generators.size} generator mesh(es)" }
-    }
-
-    /**
-     * Every parametric node draws its datablock's mesh — built by the runtime
-     * from the recipe — as a generated mesh under the node, in the runtime's look (palette entry, else
-     * the core's default look, white plastic).
-     */
-    private fun materializeParametricNodes(bridge: FilamentSceneBridge) {
-        val gen = bridge.generators ?: return
-        val built = recordScene ?: return
-        // Every node with a datablock is drawn this way, an imported mesh included; a file mesh wears the
-        // record's materials, handed over before the meshes.
-        gen.setStandardMaterials(built.materials.mapNotNull { m -> m.standard?.let { m.slug to it } }.toMap())
-        parametricNodes = built.datablockNodes
-        for (n in parametricNodes) uploadParametricNode(n, gen)
-        if (parametricNodes.isNotEmpty()) TrideLog.debug(TAG) { "materialized ${parametricNodes.size} parametric node(s)" }
-        // A key asking for what the record does not carry (or a picture this build cannot decode): drawn in part.
-        RecordScene.gapsNotice(gen.standardMaterialGaps())?.let(::notePartialDraw)
-        // The nodes the runtime bent at load (a parametric one drew bent above).
-        val bent = core.listDeformedNodes()
-        for (uid in bent) refreshDeformed(uid, bridge)
-        if (bent.isNotEmpty()) TrideLog.debug(TAG) { "materialized ${bent.size} bent node(s)" }
     }
 
     /**
@@ -1145,35 +1767,36 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     private class ModulePart(val suffix: String, val uid: String)
 
     /**
-     * Register a module mesh with the bridge — whole, or one sub-mesh per draw group (the whole vertex streams, the
-     * group's slice of the indices, content key `<hash>#<i>`) — and cache each part's look. `null` when the bridge
-     * rejects one.
+     * A module mesh's draws: the mesh itself without draw groups, else one sub-mesh per group (the whole vertex
+     * streams, the group's slice of the indices, content key `<hash>#<i>`, the group's look). Pure: the build thread
+     * packs each.
+     */
+    private fun moduleDraws(uid: String, mesh: TrideDatablockMesh): List<Pair<ModulePart, TrideDatablockMesh>> {
+        if (mesh.groups.isEmpty()) return listOf(ModulePart("", uid) to mesh)
+        return mesh.groups.mapIndexed { i, group ->
+            val start = group.indexStart.toInt() * 4
+            ModulePart("#$i", "$uid#$i") to mesh.copy(
+                material = group.material,
+                materialParams = group.materialParams ?: mesh.materialParams,
+                indices = mesh.indices.copyOfRange(start, start + group.indexCount.toInt() * 4),
+                contentHash = "${mesh.contentHash}#$i",
+                groups = emptyList(),
+            )
+        }
+    }
+
+    /**
+     * Register a module mesh with the bridge ([moduleDraws]: whole, or per draw group) and cache each part's look —
+     * with the streams a build packed ([buildPacked]) while one applies. `null` when the bridge rejects one.
      */
     private fun registerModuleMesh(uid: String, mesh: TrideDatablockMesh, gen: FilamentGenerators): List<ModulePart>? {
         val parts = ArrayList<ModulePart>()
-        if (mesh.groups.isEmpty()) {
-            if (!gen.registerModuleMesh(uid, mesh)) return null
-            registeredModuleMeshes[uid] = mesh.contentHash
-            moduleMaterialParams[uid] = mesh.materialParams
-            mesh.material?.let { moduleMaterialSlug[uid] = it } ?: moduleMaterialSlug.remove(uid)
-            parts += ModulePart("", uid)
-        } else {
-            for ((i, group) in mesh.groups.withIndex()) {
-                val part = ModulePart("#$i", "$uid#$i")
-                val start = group.indexStart.toInt() * 4
-                val sub = mesh.copy(
-                    material = group.material,
-                    materialParams = group.materialParams ?: mesh.materialParams,
-                    indices = mesh.indices.copyOfRange(start, start + group.indexCount.toInt() * 4),
-                    contentHash = "${mesh.contentHash}#$i",
-                    groups = emptyList(),
-                )
-                if (!gen.registerModuleMesh(part.uid, sub)) return null
-                registeredModuleMeshes[part.uid] = sub.contentHash
-                moduleMaterialParams[part.uid] = sub.materialParams
-                group.material?.let { moduleMaterialSlug[part.uid] = it } ?: moduleMaterialSlug.remove(part.uid)
-                parts += part
-            }
+        for ((part, sub) in moduleDraws(uid, mesh)) {
+            if (!gen.registerModuleMesh(part.uid, sub, buildPacked?.get(CorePulls.key(part.uid, sub.contentHash)))) return null
+            registeredModuleMeshes[part.uid] = sub.contentHash
+            moduleMaterialParams[part.uid] = sub.materialParams
+            sub.material?.let { moduleMaterialSlug[part.uid] = it } ?: moduleMaterialSlug.remove(part.uid)
+            parts += part
         }
         moduleParts[uid] = parts
         return parts
@@ -1188,7 +1811,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             warnOnce(TrideKitDiagnosticKind.LOAD, "${n.datablockUid}", "parametric node ${n.nodeUid}: datablock ${n.datablockUid} could not be built — not drawn"); return
         }
         val id = "parametric:${n.nodeUid}"
-        if (!upload(mesh, id, parent, n.nodeUid, gen)) {
+        // The streams a build packed for this very mesh (once: each upload hands Filament buffers of its own).
+        if (!upload(mesh, id, parent, n.nodeUid, gen, buildMeshPacked?.get(mesh)?.removeFirstOrNull())) {
             reportLoad(id, "parametric mesh '$id' could not be drawn")
         }
     }
@@ -1197,9 +1821,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
      * One runtime mesh drawn as generated mesh `id` under node `parent`, in the mesh's look — or, a file mesh
      * ([isFileMesh]), as gltfio draws its primitives.
      */
-    private fun upload(mesh: TrideDatablockMesh, id: String, parent: Int, objectUid: String, gen: FilamentGenerators): Boolean {
-        // A multi-material import keeps a draw group per primitive, each in its look.
-        val geometry = TrideGeneratedGeometry(id, 0uL, "triangles", mesh.positions, mesh.normals, mesh.uvs, ByteArray(0), mesh.colors, mesh.indices, mesh.groups, mesh.tangents)
+    private fun upload(mesh: TrideDatablockMesh, id: String, parent: Int, objectUid: String, gen: FilamentGenerators, packed: PackedStreams? = null): Boolean {
+        val geometry = parametricGeometry(mesh, id)
         val fileMesh = if (isFileMesh(mesh)) mesh else null
         // A mesh with targets starts at the weights the stream last set for its row, else the node's at rest.
         val weights = if (fileMesh != null && fileMesh.morphTargets.isNotEmpty()) {
@@ -1209,8 +1832,12 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         // names its own (`skinParts`). The palettes come per tick.
         val skinBones = if (fileMesh != null) recordScene?.let { r -> r.skinOf[objectUid]?.let { min(r.skins[it].joints.size, 256) } } ?: 0 else 0
         val host = GeneratorHost(parent, mesh.material, mesh.materialParams, null, objectUid, materialObjectSeed(objectUid).toFloat(), fileMesh, weights, skinBones)
-        return gen.upsertGeneratedMesh(id, geometry, host)
+        return gen.upsertGeneratedMesh(id, geometry, host, packed)
     }
+
+    /** A runtime mesh as the generated mesh [id] — a multi-material import keeps a draw group per primitive, each in its look. */
+    private fun parametricGeometry(mesh: TrideDatablockMesh, id: String) =
+        TrideGeneratedGeometry(id, 0uL, "triangles", mesh.positions, mesh.normals, mesh.uvs, ByteArray(0), mesh.colors, mesh.indices, mesh.groups, mesh.tangents)
 
     /**
      * A file mesh names what its primitives carry in the file — on the mesh without groups, else on every group, and
@@ -1233,9 +1860,17 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
      * `trunkEpoch` the uploaded trunk already came from skips the trunk: only the instances moved.
      */
     private fun uploadGeneratedMesh(id: String, bridge: FilamentSceneBridge, trunkEpoch: Long? = null) {
-        val gen = bridge.generators ?: return
-        if (trunkEpoch != null && uploadedTrunkEpoch[id] == trunkEpoch) { syncModuleInstances(id, bridge); return }
-        val geometry = coreGeometry(id) ?: run { reportLoad(id, "generator '$id' has no geometry (its evaluation failed?)"); return }
+        if (uploadTrunk(id, bridge, trunkEpoch)) syncModuleInstances(id, bridge)
+    }
+
+    /**
+     * The trunk of [id] (not when [trunkEpoch] is the one on screen); `false` = no bridge or no geometry: its modules
+     * are not synced either.
+     */
+    private fun uploadTrunk(id: String, bridge: FilamentSceneBridge, trunkEpoch: Long?): Boolean {
+        val gen = bridge.generators ?: return false
+        if (trunkEpoch != null && uploadedTrunkEpoch[id] == trunkEpoch) return true
+        val geometry = coreGeometry(id) ?: run { reportLoad(id, "generator '$id' has no geometry (its evaluation failed?)"); return false }
         // The streams the preparation thread packed: only the upload is left here.
         if (gen.upsertGeneratedMesh(id, geometry, hostFor(id), pulls?.packed?.get(id))) {
             if (trunkEpoch != null) uploadedTrunkEpoch[id] = trunkEpoch else uploadedTrunkEpoch.remove(id)
@@ -1243,29 +1878,39 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             reportLoad(id, "generated mesh '$id' could not be drawn")
             uploadedTrunkEpoch.remove(id)
         }
-        syncModuleInstances(id, bridge)
+        return true
     }
 
     private fun syncModuleInstances(id: String, bridge: FilamentSceneBridge) {
+        for (binding in generatorModules[id] ?: return) syncModule(id, binding, bridge)
+    }
+
+    /** One module binding of generator [id]: its mesh registered once, its instances (and rows) synced. */
+    private fun syncModule(id: String, binding: TrideModuleBindingDescriptor, bridge: FilamentSceneBridge) {
         val gen = bridge.generators ?: return
-        val modules = generatorModules[id] ?: return
-        for (binding in modules) {
-            if (moduleParts[binding.datablock] == null) {
-                val mesh = coreDatablock(binding.datablock) ?: run {
-                    warnOnce(TrideKitDiagnosticKind.LOAD, "$id:${binding.symbol}", "generator '$id' module '${binding.symbol}': datablock ${binding.datablock} could not be decoded — not rendered"); continue
-                }
-                if (registerModuleMesh(binding.datablock, mesh, gen) == null) { warnOnce(TrideKitDiagnosticKind.LOAD, "${binding.datablock}", "bridge rejected module mesh ${binding.datablock}"); continue }
+        if (moduleParts[binding.datablock] == null) {
+            val mesh = coreDatablock(binding.datablock) ?: run {
+                warnOnce(TrideKitDiagnosticKind.LOAD, "$id:${binding.symbol}", "generator '$id' module '${binding.symbol}': datablock ${binding.datablock} could not be decoded — not rendered"); return
             }
-            val transforms = coreTransforms(id, binding.symbol)
-            // One batch per draw part over the same transforms and rows ([moduleParts]).
-            for (part in moduleParts[binding.datablock].orEmpty()) {
-                val slug = moduleMaterialSlug[part.uid]
-                // The instance rows travel with the transforms, pulled only where the material samples them.
-                val colors = if (gen.samplesInstanceColors(slug)) coreColors(id, binding.symbol) else null
-                gen.syncModuleInstances(id, binding.symbol + part.suffix, part.uid, transforms, colors, generatorHostIndex[id],
-                    PaletteLook(slug, moduleMaterialParams[part.uid]))
-            }
+            if (registerModuleMesh(binding.datablock, mesh, gen) == null) { warnOnce(TrideKitDiagnosticKind.LOAD, "${binding.datablock}", "bridge rejected module mesh ${binding.datablock}"); return }
         }
+        val transforms = coreTransforms(id, binding.symbol)
+        // One batch per draw part over the same transforms and rows ([moduleParts]).
+        for (part in moduleParts[binding.datablock].orEmpty()) {
+            val slug = moduleMaterialSlug[part.uid]
+            // The instance rows travel with the transforms, pulled only where the material samples them.
+            val colors = if (gen.samplesInstanceColors(slug)) coreColors(id, binding.symbol) else null
+            gen.syncModuleInstances(id, binding.symbol + part.suffix, part.uid, transforms, colors, generatorHostIndex[id],
+                PaletteLook(slug, moduleMaterialParams[part.uid]))
+        }
+    }
+
+    /** A generator's trunk, then each module binding, as steps (a build's; a frame runs them in a row). */
+    private fun generatorSteps(id: String, bridge: FilamentSceneBridge, trunkEpoch: Long?): List<BuildStep> {
+        var drawn = false
+        val steps = arrayListOf(BuildStep("trunk $id") { drawn = uploadTrunk(id, bridge, trunkEpoch) })
+        for (binding in generatorModules[id].orEmpty()) steps += BuildStep("module $id ${binding.symbol}") { if (drawn) syncModule(id, binding, bridge) }
+        return steps
     }
 
     private fun uploadGeneratorFlow(id: String, bridge: FilamentSceneBridge) {
@@ -1323,8 +1968,13 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
      * the view draws as a new view does — one that took knobbed settings goes back to the options it was made
      * with (`restoreInitialRenderSettings`); the schema's defaults are not what a new view draws.
      */
-    private fun applyRenderSettings(bridge: FilamentSceneBridge, fresh: Boolean) {
-        val settings = core.renderSettingsWith(knobs ?: TrideRenderOverrides())
+    private fun applyRenderSettings(
+        bridge: FilamentSceneBridge,
+        fresh: Boolean,
+        settings: TrideRenderSettings? = core.renderSettingsWith(knobs ?: TrideRenderOverrides()),
+        with: TrideRenderOverrides? = knobs,
+    ) {
+        knobsShown = with?.copy()
         if (fresh) {
             liveRender = LiveRenderLeaves(settings?.fog?.let { doubleArrayOf(it.colorR.toDouble(), it.colorG.toDouble(), it.colorB.toDouble()) } ?: doubleArrayOf(0.0, 0.0, 0.0))
         }
@@ -1335,37 +1985,17 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         }
         bridge.applyRenderSettings(settings)
         // Dynamic resolution the host turned on needs Filament's frame times: said once if none come.
-        if (knobs?.dynamicResolution?.enabled == true && settings.dynamicResolution.enabled) bridge.watchFrameTime()
+        if (with?.dynamicResolution?.enabled == true && settings.dynamicResolution.enabled) bridge.watchFrameTime()
     }
+
+    /** The knobs the bridge's settings were laid with last. */
+    private var knobsShown: TrideRenderOverrides? = null
 
     /**
      * The frame has alpha (static for the scene) — the view makes its surface translucent for it
      * before the scene is attached; `false` when the runtime hands no frame.
      */
     internal fun drawsTransparent(): Boolean = core.environmentFrame()?.transparent ?: false
-
-    /**
-     * The scene's environments as the core reads them (`environmentFrame`): the light's map and the shown map's
-     * picture read here, once — a preset from the library's `tride/ibl/`, a custom map from the `.trd`'s
-     * `assets/ibl/` — then every value goes to the bridge as the core computed it.
-     */
-    private fun applyEnvironment(bridge: FilamentSceneBridge, assets: KitAssets?) {
-        val frame = core.environmentFrame() ?: run {
-            reportLoad("environment", "the runtime hands no environment frame — no environment light, nothing behind the scene")
-            return
-        }
-        fun mapBytes(source: TrideEnvironmentSourceRef, suffix: String): ByteArray? = when (source.kind) {
-            "preset" -> assets?.read("tride/ibl/${source.name}_$suffix.ktx")
-                ?: run { reportLoad(source.name, "environment preset '${source.name}' has no $suffix file in this TrideKit"); null }
-            "custom" -> core.assetBytes("assets/ibl/${source.name}_$suffix.ktx")
-                ?: run { reportLoad(source.name, "environment '${source.name}' has no $suffix file in the scene"); null }
-            else -> { reportLoad(source.name, "environment source '${source.kind}' is no map"); null }
-        }
-        val light = frame.light.source?.takeIf { frame.light.kind == "map" }?.let { mapBytes(it, "ibl") }
-        val sky = frame.sky.map?.let { mapBytes(it.source, "skybox") }
-        bridge.applyEnvironment(frame, EnvironmentMaps(light, sky))
-        TrideLog.debug(TAG) { "environment: light=${frame.light.kind} map shown=${frame.sky.map != null} transparent=${frame.transparent}" }
-    }
 
     // ---------------------------------------------------------------------------------------------
     // Tick → frame → Filament
@@ -1507,7 +2137,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     internal fun awaitFrameInFlight() { inFlight?.await() }
 
     /** One frame of the view with [dtMs], as the view's loop makes it, playing or not (tests). */
-    internal fun wakeOnce(dtMs: Float, maxStepMs: Float = MAX_DT_MS) { checkOpenOnMain(); wake(dtMs, maxStepMs, whilePlaying = false) }
+    internal fun wakeOnce(dtMs: Float, maxStepMs: Float = MAX_DT_MS) { checkOpenOnMain(); if (build == null) wake(dtMs, maxStepMs, whilePlaying = false) }
 
     public fun frameStats(): TrideFrameStats? {
         checkMain()
@@ -1557,10 +2187,107 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         dispatchRouted(route(mutations), bridge, complete)
 
     private fun dispatchRouted(routed: RoutedMutations, bridge: FilamentSceneBridge, complete: Boolean) {
-        for (p in routed.problems) warnOnce(TrideKitDiagnosticKind.POINTER, "${p.pointer}", "${p.pointer}: ${p.message} [${p.code}]")
+        for (step in dispatchSteps(routed, bridge, complete)) step.run()
+    }
 
-        // Nodes through the pointer grammar into the persistent accumulator.
-        for (m in routed.node) {
+    /**
+     * A tick's changes onto the bridge as steps, in order: nodes, then lights / cameras / environment / settings, each
+     * announced trunk, the pulse tables, each rebuilt datablock and bent node, then the looks. A frame runs them in a
+     * row; a build spreads its first tick's over display frames.
+     */
+    private fun dispatchSteps(routed: RoutedMutations, bridge: FilamentSceneBridge, complete: Boolean): List<BuildStep> {
+        val steps = ArrayList<BuildStep>()
+        steps += BuildStep("nodes") {
+            for (p in routed.problems) warnOnce(TrideKitDiagnosticKind.POINTER, "${p.pointer}", "${p.pointer}: ${p.message} [${p.code}]")
+        }
+        // Nodes through the pointer grammar into the persistent accumulator, a portion of the writes a step (a scene's
+        // whole first frame poses every node): each portion's moved nodes reach the bridge with it, a node a later
+        // portion moves again is set again — the last setting is the frame's, as all at once.
+        for (from in routed.node.indices step NODE_WRITES_PER_STEP) {
+            val portion = routed.node.subList(from, minOf(from + NODE_WRITES_PER_STEP, routed.node.size))
+            steps += BuildStep("nodes $from") { poseNodes(portion, bridge) }
+        }
+        steps += BuildStep("node visibility and weights") {
+            for (w in routed.drawVisible) {
+                val row = nodeIdToIndex[w.uid]
+                if (row == null) {
+                    warnOnce(TrideKitDiagnosticKind.POINTER, "/node/${w.uid}/drawVisible", "/node/${w.uid}/drawVisible: no node of the scene")
+                    continue
+                }
+                if (drawVisible[row] == w.visible) continue
+                drawVisible[row] = w.visible
+                bridge.setNodeVisible(row, w.visible)
+            }
+            for ((gltfIndex, lanes) in accumulator.morphWeights) {
+                val count = bridge.morphTargetCount(gltfIndex)
+                if (count <= 0) { warnOnce(TrideKitDiagnosticKind.POINTER, "$gltfIndex", "node $gltfIndex has no morph targets — its weights are ignored"); continue }
+                // A node's vector starts at its row's weights at rest: lanes nothing writes keep what the mesh was uploaded with.
+                val rest = recordScene?.let { r -> r.uidAt.getOrNull(gltfIndex)?.let(r.restWeights::get) }
+                val fold = morphWeights.fold(gltfIndex, count, rest, lanes)
+                for (lane in fold.rejected) warnOnce(TrideKitDiagnosticKind.POINTER, "$gltfIndex/$lane", "node $gltfIndex has no morph target $lane")
+                bridge.setMorphWeights(gltfIndex, fold.vector)
+            }
+            accumulator.morphWeights.clear()
+        }
+        steps += BuildStep("lights, cameras, environment, settings") {
+            dispatchViewState(routed, bridge, complete)
+            for (mm in routed.material) {
+                if (mm.materialSlug == null) warnOnce(TrideKitDiagnosticKind.POINTER, "material-index", "/materials/{i}/… writes by index are not applied on Android yet (${mm.subPath})")
+            }
+        }
+        // Palette looks written this tick (`/materialOverrides/{slug}/…`) → recolour from the runtime.
+        val dirtyPalettes = LinkedHashSet<String>()
+        val writtenLooks = HashSet<String>()
+        for (mm in routed.material) {
+            val slug = mm.materialSlug
+            if (slug != null) {
+                dirtyPalettes += slug
+                if (complete || !isGraphLeaf(mm.subPath)) writtenLooks += slug
+            }
+        }
+        // Generators: trunks announced this tick, then their pulse tables, then the palette recolours.
+        val announced = LinkedHashMap<String, Long?>()
+        for (a in routed.generatorGeometry) announced[a.id] = a.trunkEpoch
+        for ((id, trunk) in announced) steps += generatorSteps(id, bridge, trunk)
+        val flows = LinkedHashSet(routed.generatorFlow)
+        if (flows.isNotEmpty()) steps += BuildStep("pulse tables") { for (id in flows) uploadGeneratorFlow(id, bridge) }
+        // Rebuilt parametric datablocks — their nodes and their module meshes.
+        val dirtyDatablocks = LinkedHashSet(routed.datablockGeometry)
+        for (uid in dirtyDatablocks) steps += BuildStep("datablock $uid") { refreshParametric(uid, bridge) }
+        // After the rebuilds: a bent node draws what its deformers make of the new base.
+        val dirtyDeformed = LinkedHashSet(routed.deformedGeometry)
+        for (uid in dirtyDeformed) steps += BuildStep("bent $uid") { refreshDeformed(uid, bridge) }
+        steps += BuildStep("looks") {
+            for (slug in dirtyPalettes) recolourPalette(slug, slug in writtenLooks, bridge)
+            // The core's resolved glTF parameters, the scene meshes' instances, in batch order: a changed key makes
+            // the slug's instances again (with every parameter taken so far), the parameters after it land on them.
+            for (g in routed.gltfParams) when (g) {
+                is GltfParamWrite -> if ((bridge.generators?.setGltfParameter(g.slug, g.name, g.values) ?: 0) == 0) {
+                    warnOnce(TrideKitDiagnosticKind.POINTER, "/materialOverrides/${g.slug}/gltf/${g.name}",
+                        "material '${g.slug}': no glTF instance of it declares '${g.name}' — not drawn")
+                }
+                // A material that does not declare it draws as glTF says (`setInstanceState`): nothing to tell.
+                is InstanceStateWrite -> bridge.generators?.setInstanceState(g.slug, g.name, g.value)
+                is MaterialKeyWrite -> if (bridge.generators?.rekeyStandard(g.slug, g.key) == null) {
+                    warnOnce(TrideKitDiagnosticKind.POINTER, "/materialOverrides/${g.slug}/gltf/materialKey",
+                        "material '${g.slug}': its key changed, but no scene mesh here draws it in its glTF form")
+                }
+            }
+            // A glass write, once the meshes of the tick are made: a problem only where the built-in look draws it.
+            bridge.generators?.let { gen ->
+                for (p in glassProblems(routed.glass, gen::wearsBuiltInLook)) warnOnce(TrideKitDiagnosticKind.POINTER, p.pointer, "${p.pointer}: ${p.message} [${p.code}]")
+            }
+            refreshPhotoSlots(if (complete) null else dirtyPalettes, bridge)
+            // A mesh re-uploaded under a hidden host must stay hidden.
+            val anyHidden = drawVisible.values.any { !it }
+            if ((announced.isNotEmpty() || dirtyDatablocks.isNotEmpty() || dirtyDeformed.isNotEmpty()) && anyHidden) applyNodeVisibility(bridge)
+        }
+        return steps
+    }
+
+    /** [writes] through the pointer grammar into the accumulator, then the nodes they moved onto the bridge. */
+    private fun poseNodes(writes: List<PointerMutation>, bridge: FilamentSceneBridge) {
+        for (m in writes) {
             when (val d = PointerDispatch.dispatch(m.pointer, m.value, resolver)) {
                 is Dispatch.Ok -> accumulator.apply(d.mutation)
                 is Dispatch.Fail -> warnOnce(TrideKitDiagnosticKind.POINTER, "${m.pointer}", "${m.pointer}: ${d.message}")
@@ -1574,27 +2301,10 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             // The node's own flag is not drawn: the core says each row's visibility (`drawVisible`, below).
         }
         accumulator.dirty.clear()
-        for (w in routed.drawVisible) {
-            val row = nodeIdToIndex[w.uid]
-            if (row == null) {
-                warnOnce(TrideKitDiagnosticKind.POINTER, "/node/${w.uid}/drawVisible", "/node/${w.uid}/drawVisible: no node of the scene")
-                continue
-            }
-            if (drawVisible[row] == w.visible) continue
-            drawVisible[row] = w.visible
-            bridge.setNodeVisible(row, w.visible)
-        }
-        for ((gltfIndex, lanes) in accumulator.morphWeights) {
-            val count = bridge.morphTargetCount(gltfIndex)
-            if (count <= 0) { warnOnce(TrideKitDiagnosticKind.POINTER, "$gltfIndex", "node $gltfIndex has no morph targets — its weights are ignored"); continue }
-            // A node's vector starts at its row's weights at rest: lanes nothing writes keep what the mesh was uploaded with.
-            val rest = recordScene?.let { r -> r.uidAt.getOrNull(gltfIndex)?.let(r.restWeights::get) }
-            val fold = morphWeights.fold(gltfIndex, count, rest, lanes)
-            for (lane in fold.rejected) warnOnce(TrideKitDiagnosticKind.POINTER, "$gltfIndex/$lane", "node $gltfIndex has no morph target $lane")
-            bridge.setMorphWeights(gltfIndex, fold.vector)
-        }
-        accumulator.morphWeights.clear()
+    }
 
+    /** Lights, cameras, the active camera, the environment and the animatable render settings of a tick. */
+    private fun dispatchViewState(routed: RoutedMutations, bridge: FilamentSceneBridge, complete: Boolean) {
         // Lights: their parameters, resolved by the core; a pair (the cones, the colour) arrives whole.
         if (routed.light.isNotEmpty()) {
             val accs = LinkedHashMap<String, LightAcc>()
@@ -1654,52 +2364,6 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             if (moved.bloom) bridge.setBloomStrength(liveRender.bloomStrength)
             if (moved.pixelation) bridge.setPixelation(liveRender.pixelationEnabled, liveRender.pixelationSize)
         }
-        // Palette looks written this tick (`/materialOverrides/{slug}/…`) → recolour from the runtime.
-        val dirtyPalettes = LinkedHashSet<String>()
-        val writtenLooks = HashSet<String>()
-        for (mm in routed.material) {
-            val slug = mm.materialSlug
-            if (slug != null) {
-                dirtyPalettes += slug
-                if (complete || !isGraphLeaf(mm.subPath)) writtenLooks += slug
-            }
-            else warnOnce(TrideKitDiagnosticKind.POINTER, "material-index", "/materials/{i}/… writes by index are not applied on Android yet (${mm.subPath})")
-        }
-        // Generators: trunks announced this tick, then their pulse tables, then the palette recolours.
-        val announced = LinkedHashMap<String, Long?>()
-        for (a in routed.generatorGeometry) announced[a.id] = a.trunkEpoch
-        val dirtyGenerators = announced.keys
-        for ((id, trunk) in announced) uploadGeneratedMesh(id, bridge, trunk)
-        for (id in LinkedHashSet(routed.generatorFlow)) uploadGeneratorFlow(id, bridge)
-        // Rebuilt parametric datablocks — their nodes and their module meshes.
-        val dirtyDatablocks = LinkedHashSet(routed.datablockGeometry)
-        for (uid in dirtyDatablocks) refreshParametric(uid, bridge)
-        // After the rebuilds: a bent node draws what its deformers make of the new base.
-        val dirtyDeformed = LinkedHashSet(routed.deformedGeometry)
-        for (uid in dirtyDeformed) refreshDeformed(uid, bridge)
-        for (slug in dirtyPalettes) recolourPalette(slug, slug in writtenLooks, bridge)
-        // The core's resolved glTF parameters, the scene meshes' instances, in batch order: a changed key makes
-        // the slug's instances again (with every parameter taken so far), the parameters after it land on them.
-        for (g in routed.gltfParams) when (g) {
-            is GltfParamWrite -> if ((bridge.generators?.setGltfParameter(g.slug, g.name, g.values) ?: 0) == 0) {
-                warnOnce(TrideKitDiagnosticKind.POINTER, "/materialOverrides/${g.slug}/gltf/${g.name}",
-                    "material '${g.slug}': no glTF instance of it declares '${g.name}' — not drawn")
-            }
-            // A material that does not declare it draws as glTF says (`setInstanceState`): nothing to tell.
-            is InstanceStateWrite -> bridge.generators?.setInstanceState(g.slug, g.name, g.value)
-            is MaterialKeyWrite -> if (bridge.generators?.rekeyStandard(g.slug, g.key) == null) {
-                warnOnce(TrideKitDiagnosticKind.POINTER, "/materialOverrides/${g.slug}/gltf/materialKey",
-                    "material '${g.slug}': its key changed, but no scene mesh here draws it in its glTF form")
-            }
-        }
-        // A glass write, once the meshes of the tick are made: a problem only where the built-in look draws it.
-        bridge.generators?.let { gen ->
-            for (p in glassProblems(routed.glass, gen::wearsBuiltInLook)) warnOnce(TrideKitDiagnosticKind.POINTER, p.pointer, "${p.pointer}: ${p.message} [${p.code}]")
-        }
-        refreshPhotoSlots(if (complete) null else dirtyPalettes, bridge)
-        // A mesh re-uploaded under a hidden host must stay hidden.
-        val anyHidden = drawVisible.values.any { !it }
-        if ((dirtyGenerators.isNotEmpty() || dirtyDatablocks.isNotEmpty() || dirtyDeformed.isNotEmpty()) && anyHidden) applyNodeVisibility(bridge)
     }
 
     /** A step's signals into [inbox], behind those an attach's step held. */

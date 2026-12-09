@@ -1,12 +1,12 @@
 /**
  * What the shared bridge (this source folder, compiled into the Android AAR and the desktop JVM jar)
- * asks of its platform: the main thread's queue, the preparation thread, the log, the library's own assets.
+ * asks of its platform: the main thread's queue, the preparation and build threads, the log, the library's own assets.
  *
  * Public API (internal):
  *   - `HostQueue` — a thread's job queue (`post`, `postDelayed`, `removeCallbacks`; Android: a `Handler`).
  *   - `KitAssets` — the library's packaged files by path (`tride/materials/…`, `tride/ibl/…`).
  *   - Each platform's `HostPlatform.kt` defines, with these exact names: `mainQueue`, `isMainThread()`,
- *     `preparationQueue(name)`, `hostLogLine(level, tag, message)`, `hostDebugPinned(tag)`,
+ *     `preparationQueue(name)`, `buildQueue(name)` (below the preparation thread's priority), `hostLogLine(level, tag, message)`, `hostDebugPinned(tag)`,
  *     `runtimeUnavailable(error)`, `isEmulator()`, `filamentVersion`, `loadHostNatives()` (before the core or
  *     Filament is touched), `fallbackBackend` (the engine a failed backend falls back to, or none),
  *     `hostEngineOptions(builder, backend)` and `hostKeepsPipelines(backend)` (what the platform adds to an engine it
