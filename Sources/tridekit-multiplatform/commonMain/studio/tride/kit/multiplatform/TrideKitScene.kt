@@ -1,12 +1,13 @@
 /**
  * `TrideKitScene` — one Tride scene for Kotlin Multiplatform common code: the names of
  * TrideKit's `TrideKitScene` on Android and iOS, the part common code needs (clock, bindings, triggers, the
- * finger, events, state changes, render knobs, frame statistics). Everything else — pictures, sound,
+ * finger, events, state changes, render knobs, frame statistics, adaptive load). Everything else — pictures, sound,
  * scrolling — stays in the platform SDK.
  *
  * Public API: `TrideKitScene(bytes)`, `play` / `pause` / `isPlaying`, `tickOnce(dtMs)`, `reset`,
  * `availableBindings`, `setBinding` / `getBinding`, `trigger`, `pointer(phase, x, y)`, `onEvent`,
- * `onStateChange`, `setRenderOverrides`, `frameStats`, `close`; `TrideKitPlatform.isSupported`.
+ * `onStateChange`, `setRenderOverrides`, `frameStats`, `adaptation` / `adaptationLevel` / `minFps` /
+ * `minPixelScale` / `onAdaptationChange` (the adaptive-load policy), `close`; `TrideKitPlatform.isSupported`.
  *
  * Non-obvious constraints:
  *   - Main thread only, as both platforms require.
@@ -77,11 +78,42 @@ public class TrideKitScene(bytes: ByteArray) : AutoCloseable {
 
     /**
      * The frames of the view the scene is shown in, counted since that view took the scene; `null` while no view
-     * shows it. The counters only grow: take the difference of two reads over the window you want. Lower quality
+     * shows it. The counters only grow: take the difference of two reads over the window you want (the mean GPU time
+     * of a frame is that of `gpuMillisTotal` over that of `gpuFramesTimed`). Lower quality
      * (`pixelScale`, `preferredFps`, the render knobs) when `framesDroppedByGpu` or `vsyncsMissed` grow, or turn
      * on dynamic resolution and let Filament do it — not on `gpuMillis` (see [TrideFrameStats]).
      */
     public fun frameStats(): TrideFrameStats? = platform.frameStats()
+
+    /**
+     * Whether and how the scene lowers its load when the device heats up or loses frames: `OFF` (the default),
+     * `BALANCED`, `SHARP` or `SMOOTH`. The platform feeds the heat (Android 10+; none on the desktop: frame losses
+     * only) and the view's frame losses to the runtime's policy and applies its level: the view's frame rate and
+     * pixel scale (never above its `preferredFps` / `pixelScale`), the scene's costliest cloners and its noise and Curl
+     * detail.
+     */
+    public var adaptation: TrideKitAdaptation
+        get() = platform.adaptation
+        set(value) { platform.adaptation = value }
+
+    /** The app's own level (0 … 4) on the order [adaptation] names; `null` (the default) leaves it to the policy. */
+    public var adaptationLevel: Int?
+        get() = platform.adaptationLevel
+        set(value) { platform.adaptationLevel = value }
+
+    /** The lowest frame rate the policy goes to; `null` = no floor (it stops at 30). */
+    public var minFps: Int?
+        get() = platform.minFps
+        set(value) { platform.minFps = value }
+
+    /** The lowest pixel scale the policy goes to; `null` = half the screen's density, never below 1. */
+    public var minPixelScale: Float?
+        get() = platform.minPixelScale
+        set(value) { platform.minPixelScale = value }
+
+    /** Every change of the adaptive-load level, on the main thread with the frame that applies it. */
+    public fun onAdaptationChange(handler: (TrideKitAdaptationChange) -> Unit): TrideKitSubscription =
+        platform.onAdaptationChange(handler)
 
     /** Releases the runtime — after the scene's view is gone. */
     override fun close(): Unit = platform.close()
@@ -103,6 +135,11 @@ internal interface PlatformScene : AutoCloseable {
     fun onStateChange(handler: (TrideKitStateChange) -> Unit): TrideKitSubscription
     fun setRenderOverrides(overrides: TrideKitRenderOverrides?)
     fun frameStats(): TrideFrameStats?
+    var adaptation: TrideKitAdaptation
+    var adaptationLevel: Int?
+    var minFps: Int?
+    var minPixelScale: Float?
+    fun onAdaptationChange(handler: (TrideKitAdaptationChange) -> Unit): TrideKitSubscription
 }
 
 internal expect val platformSupportsScenes: Boolean

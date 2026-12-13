@@ -177,13 +177,14 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
         return (0 until n).map { history[it] }.filter { it.gpuFrameDuration > 0 }.associate { it.frameId to it.gpuFrameDuration / 1e6 }
     }
 
-    private var history: Array<Renderer.FrameInfo>? = null
+    private var history: Array<Renderer.FrameInfo> = emptyArray()
+    private val historyIds = IntArray(HISTORY_MAX)
+    private val historyGpuNanos = LongArray(HISTORY_MAX)
 
-    /** Filament's frame history of this view's Renderer, newest first, into one array kept for the next read. */
-    private fun readHistory(r: Renderer): Pair<Array<Renderer.FrameInfo>, Int> {
-        val kept = history?.takeIf { it.size == r.maxFrameHistorySize }
-            ?: Array(r.maxFrameHistorySize) { Renderer.FrameInfo() }.also { history = it }
-        return kept to r.getFrameInfoHistory(kept)
+    /** Filament's frame history of this view's Renderer, newest first, into [history] (kept for the next read): its length. */
+    private fun readHistory(r: Renderer): Int {
+        if (history.size != r.maxFrameHistorySize) history = Array(r.maxFrameHistorySize) { Renderer.FrameInfo() }
+        return r.getFrameInfoHistory(history)
     }
 
     /**
@@ -192,19 +193,34 @@ internal class SurfaceTarget(private val shared: SharedEngine) {
      */
     fun lastGpuMillis(): Double? {
         val r = renderer ?: return null
-        val (frames, n) = readHistory(r)
-        if (n == 0) return null
-        val denoised = frames[0].denoisedGpuFrameDuration
+        if (readHistory(r) == 0) return null
+        val denoised = history[0].denoisedGpuFrameDuration
         return if (denoised > 0) denoised / 1e6 else null
     }
 
     /** Filament timed a frame of this view's Renderer (its history keeps the last 16); `null` without one. */
     fun timesFrames(): Boolean? {
         val r = renderer ?: return null
-        val (frames, n) = readHistory(r)
-        return (0 until n).any { frames[it].gpuFrameDuration > 0 }
+        val n = readHistory(r)
+        return (0 until n).any { history[it].gpuFrameDuration > 0 }
+    }
+
+    /** The frames of this view's Renderer Filament finished since the last read, with their GPU time, into [counters]. */
+    fun countGpuFrames(counters: FrameCounters) {
+        val r = renderer ?: return
+        val n = minOf(readHistory(r), HISTORY_MAX)
+        for (i in 0 until n) {
+            historyIds[i] = history[i].frameId
+            historyGpuNanos[i] = history[i].gpuFrameDuration
+        }
+        counters.gpuFrames(r, historyIds, historyGpuNanos, n)
     }
 
     /** Holds Filament's driver thread for [nanos] — the engine's, so every view's (tests). */
     fun stallDriver(nanos: Long) { renderer?.pauseRenderThread(nanos) }
+
+    private companion object {
+        /** Filament's `Renderer.getMaxFrameHistorySize()`; its history keeps at most 16 of them. */
+        const val HISTORY_MAX = 32
+    }
 }

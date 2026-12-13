@@ -1,0 +1,151 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../tridekit-multiplatform/0.25.0/tridekit-multiplatform-0.25.0.module",
+    "group": "ws.tride",
+    "module": "tridekit-multiplatform",
+    "version": "0.25.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "jvmApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "ws.tride",
+          "module": "tridekit-jvm",
+          "version": {
+            "requires": "0.25.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.runtime",
+          "module": "runtime",
+          "version": {
+            "requires": "1.11.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.ui",
+          "module": "ui",
+          "version": {
+            "requires": "1.11.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "tridekit-multiplatform-jvm-0.25.0.jar",
+          "url": "tridekit-multiplatform-jvm-0.25.0.jar",
+          "size": 68487,
+          "sha512": "6bac0ab1b6697c3307ee1884d6c73294c592f66b44433658334617ac1de56c222e6fa2835d15b3ff7055246c85e11e48642852fb7853c34955625165ccbd59d4",
+          "sha256": "b45fa25f1fe346c417ddac4ae8d708cd8a0f377e3a2ee1b9cd27e90d60a27a6c",
+          "sha1": "c194d343bdd3492b11cca4cc4e51615a1b741ada",
+          "md5": "e87aceb1ef8f1f31839ede2a225288c1"
+        }
+      ]
+    },
+    {
+      "name": "jvmRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "dependencies": [
+        {
+          "group": "ws.tride",
+          "module": "tridekit-jvm",
+          "version": {
+            "requires": "0.25.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.runtime",
+          "module": "runtime",
+          "version": {
+            "requires": "1.11.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.ui",
+          "module": "ui",
+          "version": {
+            "requires": "1.11.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.foundation",
+          "module": "foundation",
+          "version": {
+            "requires": "1.11.1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "tridekit-multiplatform-jvm-0.25.0.jar",
+          "url": "tridekit-multiplatform-jvm-0.25.0.jar",
+          "size": 68487,
+          "sha512": "6bac0ab1b6697c3307ee1884d6c73294c592f66b44433658334617ac1de56c222e6fa2835d15b3ff7055246c85e11e48642852fb7853c34955625165ccbd59d4",
+          "sha256": "b45fa25f1fe346c417ddac4ae8d708cd8a0f377e3a2ee1b9cd27e90d60a27a6c",
+          "sha1": "c194d343bdd3492b11cca4cc4e51615a1b741ada",
+          "md5": "e87aceb1ef8f1f31839ede2a225288c1"
+        }
+      ]
+    },
+    {
+      "name": "jvmSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "standard-jvm",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "jvm"
+      },
+      "files": [
+        {
+          "name": "tridekit-multiplatform-jvm-0.25.0-sources.jar",
+          "url": "tridekit-multiplatform-jvm-0.25.0-sources.jar",
+          "size": 13227,
+          "sha512": "4627ffa96ac9cb868a283a92996149b2dff5ee1eba4316bc898e71dd6da3076fa2dd23b68a3e2c1d9825086ffb1d6d204f3106b48d2e5136077b3a03651739b0",
+          "sha256": "c3831e6302ccfbbc521949b79e2babe2a7507dbbacd100c1cfbeb6a0b170019a",
+          "sha1": "ab4e6847a6a7576d8737374f86d2f7866e8ab8a0",
+          "md5": "881ec03b0ac1eed84670fd4b3210ee2f"
+        }
+      ]
+    }
+  ]
+}

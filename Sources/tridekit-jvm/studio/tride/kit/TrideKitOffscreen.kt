@@ -34,6 +34,18 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executor
 
+/**
+ * The frame's pixels for an asked [width] × [height] at [askedScale] pixels per dp: the asked size itself while the
+ * policy lowers nothing ([adaptedScale] `null`), else that size at [adaptedScale], rounded, at least 1. Never
+ * `width × askedScale / askedScale` in Float: it falls a hair under `width` for many widths (61 at 1.1 is 60.99…)
+ * and truncation drew the frame a pixel short.
+ */
+internal fun drawnSize(width: Int, height: Int, askedScale: Float, adaptedScale: Float?): Pair<Int, Int> {
+    if (adaptedScale == null) return width to height
+    val ratio = adaptedScale.toDouble() / askedScale.toDouble()
+    return maxOf(1, Math.round(width * ratio).toInt()) to maxOf(1, Math.round(height * ratio).toInt())
+}
+
 /** One read-back frame: premultiplied RGBA8 in sRGB, `width × height`, rows from the top. */
 public class TrideKitFrame internal constructor(public val width: Int, public val height: Int, public val rgba: ByteBuffer)
 
@@ -80,10 +92,36 @@ public class TrideKitOffscreen(private val scene: TrideKitScene) : AutoCloseable
         set(value) {
             if (field == value) return
             field = value
-            preferredRate.set(value, scene)
-            handPace()
+            tellPolicyCeilings()
+            applyRate()
         }
     private val preferredRate = PreferredRate(pacer, TrideLog.VIEW)
+
+    /** The size and pixels per dp the app asked for (`resize`); the frame may be drawn smaller (the policy's scale). */
+    private var askedWidth = 0
+    private var askedHeight = 0
+    private var askedScale = 1f
+
+    /** The scene's adaptive-load policy, while it is open. */
+    private val policy: SceneAdaptation? get() = scene.takeUnless { it.isClosed }?.impl?.policy
+
+    /** The policy decided anew: the frames' rate and size follow (held here: the policy's is weak). */
+    private val adaptationHost = AdaptationViewHost { applyRate(); applySize() }
+
+    /** The app's rate and pixels per dp are the policy's ceilings: 60 and the asked scale when unset. */
+    private fun tellPolicyCeilings() {
+        val p = policy ?: return
+        p.view = adaptationHost
+        p.setRateCeiling(RenderRate.resolve(preferredFps).fps ?: 60)
+        p.setScaleCeiling(askedScale, askedScale)
+    }
+
+    /** Filament's frame rate: the policy's while it decides (never above [preferredFps]), else [preferredFps]. */
+    private fun applyRate() {
+        val adapted = policy?.adaptedFps
+        if (adapted != null) pacer.setRate(adapted) else preferredRate.set(preferredFps, scene)
+        handPace()
+    }
 
     /** The refresh rate of the screen the frames are shown on (0 or less = 60), for Filament's pace. */
     public var displayRefreshRate: Float = 60f
@@ -129,11 +167,28 @@ public class TrideKitOffscreen(private val scene: TrideKitScene) : AutoCloseable
             bridge.dispose()
             throw e
         }
+        tellPolicyCeilings()
     }
 
-    /** The frame is [widthPx] × [heightPx] pixels, [pixelsPerDp] of them a dp (the scene's unit). */
+    /**
+     * The frame is [widthPx] × [heightPx] pixels, [pixelsPerDp] of them a dp (the scene's unit); while the scene's
+     * adaptive-load policy lowers sharpness, fewer (the app stretches the frame over its view).
+     */
     public fun resize(widthPx: Int, heightPx: Int, pixelsPerDp: Float) {
         if (closed || widthPx <= 0 || heightPx <= 0) return
+        askedWidth = widthPx
+        askedHeight = heightPx
+        askedScale = pixelsPerDp
+        tellPolicyCeilings()
+        applySize()
+    }
+
+    /** The asked size at the policy's pixels per dp, when it lowers them. */
+    private fun applySize() {
+        if (closed || askedWidth <= 0 || askedHeight <= 0) return
+        val adapted = policy?.adaptedPixelScale?.takeIf { it < askedScale }
+        val (widthPx, heightPx) = drawnSize(askedWidth, askedHeight, askedScale, adapted)
+        val pixelsPerDp = adapted ?: askedScale
         if (widthPx == width && heightPx == height) return
         width = widthPx
         height = heightPx
@@ -208,6 +263,7 @@ public class TrideKitOffscreen(private val scene: TrideKitScene) : AutoCloseable
         closed = true
         onFrame = null
         onWake = null
+        policy?.let { if (it.view === adaptationHost) it.view = null }
         scene.detach(bridge)
         bridge.dispose()
     }

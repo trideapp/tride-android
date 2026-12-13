@@ -1,4 +1,4 @@
-# TrideKit for Android — Tride 0.24.0
+# TrideKit for Android — Tride 0.25.0
 
 Plays Tride scenes (`.trd`) in an Android app: the Tride runtime, Filament rendering (Vulkan on a phone,
 OpenGL ES on the emulator) and a Compose view over them. A scene is built in Tride Editor ([tride-editor](https://github.com/trideapp/tride-editor)) and exported
@@ -14,7 +14,7 @@ what is new — `CHANGELOG.md`.
 
 | | |
 |---|---|
-| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.24.0 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
+| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.25.0 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
 | `maven/` | the same packages as a Maven repository in a folder, to build offline |
 | GitHub Packages | the same packages as this repository's Maven packages — Gradle fetches them with a GitHub token |
 | Releases | `TridePlayer.apk` — the example player, ready to install |
@@ -80,7 +80,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 android { defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "x86_64") } } }   // required, see the requirements
-dependencies { implementation("ws.tride:tridekit-compose:0.24.0") }
+dependencies { implementation("ws.tride:tridekit-compose:0.25.0") }
 ```
 
 3. Put a `.trd` exported from Tride Editor into `src/main/assets/` and show it:
@@ -143,8 +143,11 @@ if (mainBehind > 3) { /* your own work on the main thread is too long */ }
 | `vsyncsMissed` | Display periods by which frames that were due came late: **the main thread is behind**. A render rate that does not divide the screen's (50 or 45 on 60 Hz) or a low one (30 on 120 Hz) is on time; an on-demand view with nothing to draw counts nothing. Periods of the display's current rate: a screen that changes its rate (120 to 60 Hz) is followed |
 | `stepsLate` | Wakes that found the scene's background step unfinished (its own thread is behind) |
 | `gpuMillis` | GPU time of the last frame Filament timed (median of its recent ones), ms; `null` before three frames were timed or where the backend times none (OpenGL ES without timer queries measures until the GPU is done) |
+| `gpuFramesTimed`, `gpuMillisTotal` | Frames Filament timed on the GPU, each once, and their GPU time added up, ms (`null` until one was timed, always where the backend times none). A window's mean GPU time of a frame: the difference of `gpuMillisTotal` over that of `gpuFramesTimed` |
+| `ticks`, `tickMillis` | The scene's ticks that reached the view and the time the runtime spent in them, ms, on whichever thread ticks (`tickOnce`, `advance`, `reset` not counted) |
 | `targetFrameMillis` | The frame time the view aims at: `1000 × interval / refreshRate` for its `preferredFps` on its display (the desktop assumes 60 Hz unless the app sets `displayRefreshRate`) |
 | `resolutionScaleX`, `resolutionScaleY` | The scale dynamic resolution drew the last frame at; 1 when it is off |
+| `adaptationLevel`, `adaptationReason`, `bottleneck` | Where the adaptive-load policy stands (below): its level (0 = nothing lowered), why (`HEAT`, `CPU`, `GPU`, `LOSSES`, `MANUAL`), the side the losses of the last 2 s show. 0, `NONE`, `UNSEEN` while it is off |
 
 **Lower quality on `framesDroppedByGpu` and `vsyncsMissed`, not on `gpuMillis`.** `gpuMillis` is the GPU time at
 the clock the GPU ran at, not spare capacity: a phone's GPU clock follows the load, so the same scene measured
@@ -152,7 +155,13 @@ the clock the GPU ran at, not spare capacity: a phone's GPU clock follows the lo
 appeared while its frame rate fell from 57 to 47. With several views on one screen the view drawn second carries
 its neighbour's GPU work inside its `gpuMillis` (+55–60 % on the iPhone): do not add the views' numbers.
 
-Device heat is not in these numbers: read `PowerManager.getThermalHeadroom` (at most once a second) yourself.
+**Measuring a scene.** For a frame-time table read `gpuFramesTimed` / `gpuMillisTotal` and `ticks` / `tickMillis`
+twice and take the differences: every frame Filament timed counts once, so the mean is the frames' own, not a
+sample of `gpuMillis`. A frame's GPU time arrives a few frames late: the last frames of a window count in the
+next one. The same caveats hold: the GPU's clock, and the neighbour's work on a shared screen.
+
+Device heat is not in these numbers: read `PowerManager.getThermalHeadroom` (at most once a second) yourself, or
+let the scene do it (below).
 
 ### Dynamic resolution
 
@@ -175,6 +184,35 @@ scene.setRenderOverrides(TrideRenderOverrides(
 - Measured on a Galaxy S21 (busy scene, 60 fps): 56.5–57 fps with it against 54.5 without, frames dropped halved;
   at 30 fps that scene kept its rate without it and dynamic resolution never engaged. It does not replace a lower
   `preferredFps` or `pixelScale` on a hot phone.
+
+## Adaptive load: the scene lowers its load when the phone heats up
+
+Instead of a quality table of your own, turn on the ready policy — one line, off by default:
+
+```kotlin
+scene.adaptation = TrideKitAdaptation.BALANCED   // SHARP, SMOOTH; OFF (the default) changes nothing
+scene.onAdaptationChange { change -> Log.i("app", "level ${change.level}: ${change.reason}") }   // optional
+```
+
+TrideKit reads the device's heat and the view's frame losses about once a second; the level it picks lowers, in
+this order for `BALANCED`: the frame rate to 30, the sharpness (the view's pixel scale), how often the scene's
+costliest cloners are recomputed, then the effects. `SHARP` keeps sharpness for last (text, fine detail), `SMOOTH`
+keeps the frame rate for last (scenes under a finger). Heat Fair is level 1, Serious level 2 and one more every 2
+minutes, Critical all; 2 seconds of lost frames step down one more. It steps up again one level at a time, after
+a calm minute. The scene's logic always runs 60 steps a second and the number of clones never changes.
+
+- **The heat signal**: Android 11+ — `PowerManager.getThermalHeadroom(10)` at most every 10 s (the thresholds of
+  Android 15, else 0.85 / 0.95 / 1.0), the thermal status as confirmation; Android 10 — the thermal status;
+  Android 7–9 and the desktop JVM — none: the policy sees frame losses only (the log says so once).
+- The view's `preferredFps` and `pixelScale` are the ceilings (60 and the screen's density when unset);
+  `scene.minFps` and `scene.minPixelScale` the floors (default: no rate floor; half the density, never below 1).
+- `scene.adaptationLevel = 2` sets the level yourself; `null` gives it back to the policy.
+- `scene.frameStats()` carries `adaptationLevel`, `adaptationReason` and `bottleneck`; the same in Kotlin
+  Multiplatform (`TrideKitScene.adaptation`).
+- Simpler effects: noise and Curl fields drop their finest octaves where those change the result by at most 5 %
+  of its range, so the motion turns a little smoother; a Curl cloud rebuilds its paths once when the step comes and
+  once when it goes. The cheaper bloom of this step is not built yet: the bloom stays as designed (the log says so
+  once).
 
 ## Sound the scene hears
 
@@ -260,7 +298,7 @@ dependency in `commonMain`, the targets `android` and `jvm` (desktop).
 // shared/build.gradle.kts
 kotlin {
     sourceSets {
-        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.24.0") }
+        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.25.0") }
     }
 }
 ```
@@ -287,7 +325,7 @@ comes in a runtime jar per platform, which the desktop app adds itself:
 ```kotlin
 // desktopApp/build.gradle.kts
 dependencies {
-    implementation("ws.tride:tridekit-jvm-runtime-macos-arm64:0.24.0")   // or tridekit-jvm-runtime-windows-x64
+    implementation("ws.tride:tridekit-jvm-runtime-macos-arm64:0.25.0")   // or tridekit-jvm-runtime-windows-x64
 }
 ```
 

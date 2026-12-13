@@ -939,6 +939,20 @@ internal open class UniffiVTableCallbackInterfaceTrideStateChangeListener(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -968,6 +982,10 @@ internal interface UniffiLib : Library {
     fun uniffi_tride_ffi_fn_constructor_tridescene_load(`trdBytes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
     fun uniffi_tride_ffi_fn_method_tridescene_active_camera(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_tride_ffi_fn_method_tridescene_adapt(`ptr`: Pointer,`heat`: RustBuffer.ByValue,`counts`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_tride_ffi_fn_method_tridescene_adaptation_decision(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_advance(`ptr`: Pointer,`scriptJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1079,11 +1097,17 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_seal_inputs(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_tride_ffi_fn_method_tridescene_set_adaptation(`ptr`: Pointer,`adaptation`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_tride_ffi_fn_method_tridescene_set_adaptation_limits(`ptr`: Pointer,`limits`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_set_audio_time(`ptr`: Pointer,`input`: RustBuffer.ByValue,`audibleTimeS`: Double,`gain`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_set_binding(`ptr`: Pointer,`name`: RustBuffer.ByValue,`value`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_set_changed_only(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_tride_ffi_fn_method_tridescene_set_core_levers(`ptr`: Pointer,`levers`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_set_draw_visibility(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -1115,6 +1139,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_tride_ffi_fn_init_callback_vtable_tridestatechangelistener(`vtable`: UniffiVTableCallbackInterfaceTrideStateChangeListener,
     ): Unit
+    fun uniffi_tride_ffi_fn_func_adaptation_pixel_scale_floor(`screenScale`: Float,uniffi_out_err: UniffiRustCallStatus, 
+    ): Float
     fun uniffi_tride_ffi_fn_func_build_info(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_euler_to_quat(`euler`: RustBuffer.ByValue,`order`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1126,6 +1152,8 @@ internal interface UniffiLib : Library {
     fun uniffi_tride_ffi_fn_func_pixelation_grid(`width`: Int,`height`: Int,`size`: Float,`pixelsPerPoint`: Float,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_quat_to_euler(`q`: RustBuffer.ByValue,`order`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_tride_ffi_fn_func_screen_place(`last`: RustBuffer.ByValue,`view`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_take_core_notices(uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1243,6 +1271,8 @@ internal interface UniffiLib : Library {
     ): Unit
     fun ffi_tride_ffi_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_tride_ffi_checksum_func_adaptation_pixel_scale_floor(
+    ): Short
     fun uniffi_tride_ffi_checksum_func_build_info(
     ): Short
     fun uniffi_tride_ffi_checksum_func_euler_to_quat(
@@ -1255,11 +1285,17 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_tride_ffi_checksum_func_quat_to_euler(
     ): Short
+    fun uniffi_tride_ffi_checksum_func_screen_place(
+    ): Short
     fun uniffi_tride_ffi_checksum_func_take_core_notices(
     ): Short
     fun uniffi_tride_ffi_checksum_func_tone_curve(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_active_camera(
+    ): Short
+    fun uniffi_tride_ffi_checksum_method_tridescene_adapt(
+    ): Short
+    fun uniffi_tride_ffi_checksum_method_tridescene_adaptation_decision(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_advance(
     ): Short
@@ -1371,11 +1407,17 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_seal_inputs(
     ): Short
+    fun uniffi_tride_ffi_checksum_method_tridescene_set_adaptation(
+    ): Short
+    fun uniffi_tride_ffi_checksum_method_tridescene_set_adaptation_limits(
+    ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_set_audio_time(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_set_binding(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_set_changed_only(
+    ): Short
+    fun uniffi_tride_ffi_checksum_method_tridescene_set_core_levers(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_set_draw_visibility(
     ): Short
@@ -1426,6 +1468,9 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
+    if (lib.uniffi_tride_ffi_checksum_func_adaptation_pixel_scale_floor() != 3444.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_tride_ffi_checksum_func_build_info() != 23486.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1444,6 +1489,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_func_quat_to_euler() != 49064.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_tride_ffi_checksum_func_screen_place() != 25970.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_tride_ffi_checksum_func_take_core_notices() != 50196.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1451,6 +1499,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_active_camera() != 58061.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_adapt() != 24906.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_adaptation_decision() != 19235.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_advance() != 39443.toShort()) {
@@ -1618,6 +1672,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_seal_inputs() != 23511.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_adaptation() != 16430.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_adaptation_limits() != 13017.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_audio_time() != 47024.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1625,6 +1685,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_changed_only() != 20563.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_core_levers() != 29463.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_draw_visibility() != 12155.toShort()) {
@@ -1636,7 +1699,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_inputs_json() != 64079.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_viewport() != 28948.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_viewport() != 49384.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_subscribe_events() != 31122.toShort()) {
@@ -2146,6 +2209,24 @@ public interface TrideSceneInterface {
     fun `activeCamera`(): kotlin.String?
     
     /**
+     * Feed the policy: the device's `heat` and the view's frame `counts` as they grow. A tick's
+     * input: the next tick runs the policy on the heat and the losses of the last 2 s, the core
+     * takes its levers, and [`Self::adaptation_decision`] reads the result after that tick. About
+     * once a second, and at once when the heat changes; not at all while adaptation is off.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    fun `adapt`(`heat`: TrideHeat, `counts`: TrideFrameCounts)
+    
+    /**
+     * The policy's last decision as the last finished tick (or `set_adaptation`) left it, without
+     * the scene's lock; `None` before the first. The bridge applies its `fps` and `pixel_scale` to
+     * the view while adaptation is on, and leaves the view's own while it is off.
+     */
+    fun `adaptationDecision`(): TrideAdaptationDecision?
+    
+    /**
      * Replay a host script from this scene's clock: the steps as
      * JSON (`[{deltaMs, inputs?}, {until, maxMs}, …]`), the final state back — plant geometry
      * evaluated once at the end. Scene events reach `subscribe_events` as the ticks run. A script
@@ -2558,6 +2639,27 @@ public interface TrideSceneInterface {
     fun `sealInputs`()
     
     /**
+     * Whether and how the scene lowers its load: `Off` (the default, today's
+     * behaviour), a profile the policy runs on what [`Self::adapt`] feeds, or a level the host
+     * picks. Lands at once — it waits for a sealed tick, never moving an input into an earlier
+     * one: off and a manual level decide at once ([`Self::adaptation_decision`]), a profile at its
+     * first `adapt`.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    fun `setAdaptation`(`adaptation`: TrideAdaptation)
+    
+    /**
+     * The view's ceilings and floors ([`TrideAdaptationLimits`]): a tick's input, read by the
+     * policy from that tick on. Send them again when the host's rate or pixel scale changes.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    fun `setAdaptationLimits`(`limits`: TrideAdaptationLimits)
+    
+    /**
      * What sounds now — call it every frame before `tick`: `input` is heard at
      * `audible_time_s` of its audio time (a track: position minus the output latency), its
      * probes times `gain`.
@@ -2583,6 +2685,16 @@ public interface TrideSceneInterface {
      * them out — the host keeps every value until it is written again. Off by default.
      */
     fun `setChangedOnly`(`enabled`: kotlin.Boolean)
+    
+    /**
+     * The core's levers as a replay sets them from its record, never running the policy: a
+     * tick's input. A stride above 4 is held at 4; with a profile on, its next decision
+     * replaces them.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    fun `setCoreLevers`(`levers`: TrideCoreLevers)
     
     /**
      * Hand out `/node/{uid}/drawVisible` — each node's visibility to the renderer, its own flag
@@ -2615,7 +2727,13 @@ public interface TrideSceneInterface {
     
     /**
      * The host's view: its size in points and — only when it does not draw through
-     * the scene's active camera — its own camera. Applies to every pointer event from now on.
+     * the scene's active camera — its own camera. Send the size the view is drawn at, with the
+     * shape of the picture drawn (its width to its height) in the space the pointer's points are
+     * in, and an own camera every frame it moves, before the next [`Self::tick`]. It applies to
+     * every pointer event from now on and tells the core what is on screen: from the next tick a
+     * cloner whose clones, and the shadows they cast, cannot reach this view is not computed
+     * until they can (its clones keep their last placement out of sight). Without a viewport
+     * everything is computed.
      *
      * # Errors
      * [`TrideError::Internal`] only on mutex poisoning.
@@ -2803,6 +2921,44 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_active_camera(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Feed the policy: the device's `heat` and the view's frame `counts` as they grow. A tick's
+     * input: the next tick runs the policy on the heat and the losses of the last 2 s, the core
+     * takes its levers, and [`Self::adaptation_decision`] reads the result after that tick. About
+     * once a second, and at once when the heat changes; not at all while adaptation is off.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    @Throws(TrideException::class)override fun `adapt`(`heat`: TrideHeat, `counts`: TrideFrameCounts)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(TrideException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_adapt(
+        it, FfiConverterTypeTrideHeat.lower(`heat`),FfiConverterTypeTrideFrameCounts.lower(`counts`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * The policy's last decision as the last finished tick (or `set_adaptation`) left it, without
+     * the scene's lock; `None` before the first. The bridge applies its `fps` and `pixel_scale` to
+     * the view while adaptation is on, and leaves the view's own while it is off.
+     */override fun `adaptationDecision`(): TrideAdaptationDecision? {
+            return FfiConverterOptionalTypeTrideAdaptationDecision.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_adaptation_decision(
         it, _status)
 }
     }
@@ -3778,6 +3934,47 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
+     * Whether and how the scene lowers its load: `Off` (the default, today's
+     * behaviour), a profile the policy runs on what [`Self::adapt`] feeds, or a level the host
+     * picks. Lands at once — it waits for a sealed tick, never moving an input into an earlier
+     * one: off and a manual level decide at once ([`Self::adaptation_decision`]), a profile at its
+     * first `adapt`.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    @Throws(TrideException::class)override fun `setAdaptation`(`adaptation`: TrideAdaptation)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(TrideException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_set_adaptation(
+        it, FfiConverterTypeTrideAdaptation.lower(`adaptation`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * The view's ceilings and floors ([`TrideAdaptationLimits`]): a tick's input, read by the
+     * policy from that tick on. Send them again when the host's rate or pixel scale changes.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    @Throws(TrideException::class)override fun `setAdaptationLimits`(`limits`: TrideAdaptationLimits)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(TrideException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_set_adaptation_limits(
+        it, FfiConverterTypeTrideAdaptationLimits.lower(`limits`),_status)
+}
+    }
+    
+    
+
+    
+    /**
      * What sounds now — call it every frame before `tick`: `input` is heard at
      * `audible_time_s` of its audio time (a track: position minus the output latency), its
      * probes times `gain`.
@@ -3828,6 +4025,26 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
     uniffiRustCallWithError(TrideException) { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_set_changed_only(
         it, FfiConverterBoolean.lower(`enabled`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * The core's levers as a replay sets them from its record, never running the policy: a
+     * tick's input. A stride above 4 is held at 4; with a profile on, its next decision
+     * replaces them.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    @Throws(TrideException::class)override fun `setCoreLevers`(`levers`: TrideCoreLevers)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(TrideException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_set_core_levers(
+        it, FfiConverterTypeTrideCoreLevers.lower(`levers`),_status)
 }
     }
     
@@ -3897,7 +4114,13 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
     
     /**
      * The host's view: its size in points and — only when it does not draw through
-     * the scene's active camera — its own camera. Applies to every pointer event from now on.
+     * the scene's active camera — its own camera. Send the size the view is drawn at, with the
+     * shape of the picture drawn (its width to its height) in the space the pointer's points are
+     * in, and an own camera every frame it moves, before the next [`Self::tick`]. It applies to
+     * every pointer event from now on and tells the core what is on screen: from the next tick a
+     * cloner whose clones, and the shadows they cast, cannot reach this view is not computed
+     * until they can (its clones keep their last placement out of sight). Without a viewport
+     * everything is computed.
      *
      * # Errors
      * [`TrideError::Internal`] only on mutex poisoning.
@@ -4288,6 +4511,113 @@ public object FfiConverterTypeTickResult: FfiConverterRustBuffer<TickResult> {
 
 
 /**
+ * What a level turns on: the view's rate and pixel scale are the bridge's to apply.
+ */
+data class TrideAdaptationDecision (
+    var `level`: kotlin.UByte, 
+    var `reason`: TrideAdaptationReason, 
+    var `bottleneck`: TrideBottleneck, 
+    /**
+     * Frames a second the view draws and the scene is woken at: a divisor of 60 under the ceiling.
+     */
+    var `fps`: kotlin.UInt, 
+    var `pixelScale`: kotlin.Float, 
+    /**
+     * The host's share of simpler effects: a cheaper bloom. No bridge draws it yet: the bloom
+     * stays as designed and the bridge says so once.
+     */
+    var `lighterBloom`: kotlin.Boolean, 
+    var `core`: TrideCoreLevers
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideAdaptationDecision: FfiConverterRustBuffer<TrideAdaptationDecision> {
+    override fun read(buf: ByteBuffer): TrideAdaptationDecision {
+        return TrideAdaptationDecision(
+            FfiConverterUByte.read(buf),
+            FfiConverterTypeTrideAdaptationReason.read(buf),
+            FfiConverterTypeTrideBottleneck.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterTypeTrideCoreLevers.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrideAdaptationDecision) = (
+            FfiConverterUByte.allocationSize(value.`level`) +
+            FfiConverterTypeTrideAdaptationReason.allocationSize(value.`reason`) +
+            FfiConverterTypeTrideBottleneck.allocationSize(value.`bottleneck`) +
+            FfiConverterUInt.allocationSize(value.`fps`) +
+            FfiConverterFloat.allocationSize(value.`pixelScale`) +
+            FfiConverterBoolean.allocationSize(value.`lighterBloom`) +
+            FfiConverterTypeTrideCoreLevers.allocationSize(value.`core`)
+    )
+
+    override fun write(value: TrideAdaptationDecision, buf: ByteBuffer) {
+            FfiConverterUByte.write(value.`level`, buf)
+            FfiConverterTypeTrideAdaptationReason.write(value.`reason`, buf)
+            FfiConverterTypeTrideBottleneck.write(value.`bottleneck`, buf)
+            FfiConverterUInt.write(value.`fps`, buf)
+            FfiConverterFloat.write(value.`pixelScale`, buf)
+            FfiConverterBoolean.write(value.`lighterBloom`, buf)
+            FfiConverterTypeTrideCoreLevers.write(value.`core`, buf)
+    }
+}
+
+
+
+/**
+ * The view's ceilings — the host's own rate (`preferredFPS`, 60 when it set none) and pixel scale
+ * (the screen's when it set none), never exceeded — and the floors (a floor above its ceiling is
+ * the ceiling). `min_fps` 0 = no floor of the rate.
+ */
+data class TrideAdaptationLimits (
+    var `maxFps`: kotlin.UInt, 
+    var `minFps`: kotlin.UInt, 
+    var `maxPixelScale`: kotlin.Float, 
+    var `minPixelScale`: kotlin.Float
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideAdaptationLimits: FfiConverterRustBuffer<TrideAdaptationLimits> {
+    override fun read(buf: ByteBuffer): TrideAdaptationLimits {
+        return TrideAdaptationLimits(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrideAdaptationLimits) = (
+            FfiConverterUInt.allocationSize(value.`maxFps`) +
+            FfiConverterUInt.allocationSize(value.`minFps`) +
+            FfiConverterFloat.allocationSize(value.`maxPixelScale`) +
+            FfiConverterFloat.allocationSize(value.`minPixelScale`)
+    )
+
+    override fun write(value: TrideAdaptationLimits, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`maxFps`, buf)
+            FfiConverterUInt.write(value.`minFps`, buf)
+            FfiConverterFloat.write(value.`maxPixelScale`, buf)
+            FfiConverterFloat.write(value.`minPixelScale`, buf)
+    }
+}
+
+
+
+/**
  * Descriptor returned by [`TrideScene::list_bindings`].
  */
 data class TrideBindingDescriptor (
@@ -4583,6 +4913,49 @@ public object FfiConverterTypeTrideBuildInfo: FfiConverterRustBuffer<TrideBuildI
             FfiConverterString.write(value.`version`, buf)
             FfiConverterString.write(value.`commit`, buf)
             FfiConverterString.write(value.`formatVersion`, buf)
+    }
+}
+
+
+
+/**
+ * The core's share of a level (`TrideScene::set_core_levers`, the host script's `coreLevers`).
+ */
+data class TrideCoreLevers (
+    /**
+     * 60 Hz steps between evaluations of the scene's costliest cloners: 1 = every step, at most 4.
+     */
+    var `clonerStride`: kotlin.UByte, 
+    /**
+     * Simpler effects: noise and Curl fields drop their finest octaves where those change the
+     * result by at most 5 % of its range, so the motion is a little smoother. A Curl cloud
+     * rebuilds its paths once when this turns on and once when it turns off.
+     */
+    var `simplerEffects`: kotlin.Boolean
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideCoreLevers: FfiConverterRustBuffer<TrideCoreLevers> {
+    override fun read(buf: ByteBuffer): TrideCoreLevers {
+        return TrideCoreLevers(
+            FfiConverterUByte.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrideCoreLevers) = (
+            FfiConverterUByte.allocationSize(value.`clonerStride`) +
+            FfiConverterBoolean.allocationSize(value.`simplerEffects`)
+    )
+
+    override fun write(value: TrideCoreLevers, buf: ByteBuffer) {
+            FfiConverterUByte.write(value.`clonerStride`, buf)
+            FfiConverterBoolean.write(value.`simplerEffects`, buf)
     }
 }
 
@@ -5490,6 +5863,47 @@ public object FfiConverterTypeTrideFogOptions: FfiConverterRustBuffer<TrideFogOp
             FfiConverterFloat.write(value.`colorR`, buf)
             FfiConverterFloat.write(value.`colorG`, buf)
             FfiConverterFloat.write(value.`colorB`, buf)
+    }
+}
+
+
+
+/**
+ * The view's frame counters since it took the scene, as the frame statistics give them (they only
+ * grow): wakes the background step was late for, vsyncs the main thread missed, frames the GPU
+ * dropped.
+ */
+data class TrideFrameCounts (
+    var `stepsLate`: kotlin.ULong, 
+    var `vsyncsMissed`: kotlin.ULong, 
+    var `framesDroppedByGpu`: kotlin.ULong
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideFrameCounts: FfiConverterRustBuffer<TrideFrameCounts> {
+    override fun read(buf: ByteBuffer): TrideFrameCounts {
+        return TrideFrameCounts(
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrideFrameCounts) = (
+            FfiConverterULong.allocationSize(value.`stepsLate`) +
+            FfiConverterULong.allocationSize(value.`vsyncsMissed`) +
+            FfiConverterULong.allocationSize(value.`framesDroppedByGpu`)
+    )
+
+    override fun write(value: TrideFrameCounts, buf: ByteBuffer) {
+            FfiConverterULong.write(value.`stepsLate`, buf)
+            FfiConverterULong.write(value.`vsyncsMissed`, buf)
+            FfiConverterULong.write(value.`framesDroppedByGpu`, buf)
     }
 }
 
@@ -6901,7 +7315,7 @@ data class TrideMutation (
      */
     var `pointer`: kotlin.String, 
     /**
-     * Typed payload — avoids JSON serialization overhead (OPT-4).
+     * Typed payload: the value as it is, with no JSON to parse.
      */
     var `typedValue`: TrideTypedValue
 ) {
@@ -8038,6 +8452,42 @@ public object FfiConverterTypeTrideSceneRecord: FfiConverterRustBuffer<TrideScen
 
 
 /**
+ * The rule's answer: what to act on and what the band remembers (`memory` differs from
+ * `distance` only before layout).
+ */
+data class TrideScreenPlace (
+    var `distance`: TrideScreenDistance, 
+    var `memory`: TrideScreenDistance?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideScreenPlace: FfiConverterRustBuffer<TrideScreenPlace> {
+    override fun read(buf: ByteBuffer): TrideScreenPlace {
+        return TrideScreenPlace(
+            FfiConverterTypeTrideScreenDistance.read(buf),
+            FfiConverterOptionalTypeTrideScreenDistance.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrideScreenPlace) = (
+            FfiConverterTypeTrideScreenDistance.allocationSize(value.`distance`) +
+            FfiConverterOptionalTypeTrideScreenDistance.allocationSize(value.`memory`)
+    )
+
+    override fun write(value: TrideScreenPlace, buf: ByteBuffer) {
+            FfiConverterTypeTrideScreenDistance.write(value.`distance`, buf)
+            FfiConverterOptionalTypeTrideScreenDistance.write(value.`memory`, buf)
+    }
+}
+
+
+
+/**
  * One part of a skin cut over 256 joints: an index range with its palette.
  */
 data class TrideSkinPart (
@@ -8739,6 +9189,65 @@ public object FfiConverterTypeTrideVertexAttributes: FfiConverterRustBuffer<Trid
 
 
 /**
+ * A view's place: its rectangle in its window's coordinates and the window's size, in one unit.
+ */
+data class TrideViewPlace (
+    var `x`: kotlin.Double, 
+    var `y`: kotlin.Double, 
+    var `width`: kotlin.Double, 
+    var `height`: kotlin.Double, 
+    var `windowWidth`: kotlin.Double, 
+    var `windowHeight`: kotlin.Double, 
+    /**
+     * Whether a pixel of the view shows after its parents' clips; `None` = the platform cannot
+     * tell, the rectangles decide.
+     */
+    var `shown`: kotlin.Boolean?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideViewPlace: FfiConverterRustBuffer<TrideViewPlace> {
+    override fun read(buf: ByteBuffer): TrideViewPlace {
+        return TrideViewPlace(
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterOptionalBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrideViewPlace) = (
+            FfiConverterDouble.allocationSize(value.`x`) +
+            FfiConverterDouble.allocationSize(value.`y`) +
+            FfiConverterDouble.allocationSize(value.`width`) +
+            FfiConverterDouble.allocationSize(value.`height`) +
+            FfiConverterDouble.allocationSize(value.`windowWidth`) +
+            FfiConverterDouble.allocationSize(value.`windowHeight`) +
+            FfiConverterOptionalBoolean.allocationSize(value.`shown`)
+    )
+
+    override fun write(value: TrideViewPlace, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`x`, buf)
+            FfiConverterDouble.write(value.`y`, buf)
+            FfiConverterDouble.write(value.`width`, buf)
+            FfiConverterDouble.write(value.`height`, buf)
+            FfiConverterDouble.write(value.`windowWidth`, buf)
+            FfiConverterDouble.write(value.`windowHeight`, buf)
+            FfiConverterOptionalBoolean.write(value.`shown`, buf)
+    }
+}
+
+
+
+/**
  * Vignette options.
  */
 data class TrideVignetteOptions (
@@ -8884,6 +9393,192 @@ public object FfiConverterTypeEvalDiagnosticKind: FfiConverterRustBuffer<EvalDia
 
 
 /**
+ * Whether and how the scene lowers its load.
+ */
+sealed class TrideAdaptation {
+    
+    /**
+     * Today's behaviour: nothing is lowered (the default).
+     */
+    object Off : TrideAdaptation()
+    
+    
+    /**
+     * The policy picks the level from the signals `adapt` feeds.
+     */
+    data class Profile(
+        val `profile`: TrideAdaptationProfile) : TrideAdaptation() {
+        companion object
+    }
+    
+    /**
+     * The host picks the level (debugging, an app that decides itself); `profile` orders the rungs.
+     */
+    data class Manual(
+        val `profile`: TrideAdaptationProfile, 
+        val `level`: kotlin.UByte) : TrideAdaptation() {
+        companion object
+    }
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideAdaptation : FfiConverterRustBuffer<TrideAdaptation>{
+    override fun read(buf: ByteBuffer): TrideAdaptation {
+        return when(buf.getInt()) {
+            1 -> TrideAdaptation.Off
+            2 -> TrideAdaptation.Profile(
+                FfiConverterTypeTrideAdaptationProfile.read(buf),
+                )
+            3 -> TrideAdaptation.Manual(
+                FfiConverterTypeTrideAdaptationProfile.read(buf),
+                FfiConverterUByte.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: TrideAdaptation) = when(value) {
+        is TrideAdaptation.Off -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is TrideAdaptation.Profile -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeTrideAdaptationProfile.allocationSize(value.`profile`)
+            )
+        }
+        is TrideAdaptation.Manual -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeTrideAdaptationProfile.allocationSize(value.`profile`)
+                + FfiConverterUByte.allocationSize(value.`level`)
+            )
+        }
+    }
+
+    override fun write(value: TrideAdaptation, buf: ByteBuffer) {
+        when(value) {
+            is TrideAdaptation.Off -> {
+                buf.putInt(1)
+                Unit
+            }
+            is TrideAdaptation.Profile -> {
+                buf.putInt(2)
+                FfiConverterTypeTrideAdaptationProfile.write(value.`profile`, buf)
+                Unit
+            }
+            is TrideAdaptation.Manual -> {
+                buf.putInt(3)
+                FfiConverterTypeTrideAdaptationProfile.write(value.`profile`, buf)
+                FfiConverterUByte.write(value.`level`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * The order the rungs come on in: which cost the eye least first.
+ */
+
+enum class TrideAdaptationProfile {
+    
+    /**
+     * The owner's order: rate, sharpness, cloners, effects.
+     */
+    BALANCED,
+    /**
+     * Sharpness last (text and fine detail): rate, cloners, effects, sharpness.
+     */
+    SHARP,
+    /**
+     * Rate last (scenes under a finger): sharpness, cloners, effects, rate.
+     */
+    SMOOTH;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideAdaptationProfile: FfiConverterRustBuffer<TrideAdaptationProfile> {
+    override fun read(buf: ByteBuffer) = try {
+        TrideAdaptationProfile.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: TrideAdaptationProfile) = 4UL
+
+    override fun write(value: TrideAdaptationProfile, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Why the level is what it is.
+ */
+
+enum class TrideAdaptationReason {
+    
+    /**
+     * Level 0.
+     */
+    NONE,
+    HEAT,
+    /**
+     * Frame losses on the CPU side (late steps, missed vsyncs), on the GPU side, or on both.
+     */
+    CPU,
+    GPU,
+    LOSSES,
+    MANUAL;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideAdaptationReason: FfiConverterRustBuffer<TrideAdaptationReason> {
+    override fun read(buf: ByteBuffer) = try {
+        TrideAdaptationReason.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: TrideAdaptationReason) = 4UL
+
+    override fun write(value: TrideAdaptationReason, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * Anti-aliasing method applied in post-processing.
  */
 
@@ -8947,6 +9642,40 @@ public object FfiConverterTypeTrideAudioKind: FfiConverterRustBuffer<TrideAudioK
     override fun allocationSize(value: TrideAudioKind) = 4UL
 
     override fun write(value: TrideAudioKind, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Where the frame is lost, as the losses of the last 2 s show it.
+ */
+
+enum class TrideBottleneck {
+    
+    UNSEEN,
+    CPU,
+    GPU;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideBottleneck: FfiConverterRustBuffer<TrideBottleneck> {
+    override fun read(buf: ByteBuffer) = try {
+        TrideBottleneck.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: TrideBottleneck) = 4UL
+
+    override fun write(value: TrideBottleneck, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -9165,6 +9894,43 @@ public object FfiConverterTypeTrideError : FfiConverterRustBuffer<TrideException
 
 
 /**
+ * The device's heat as its thermal API says it: iOS `thermalState`; Android's headroom (status as
+ * confirmation) mapped by the bridge; `Unknown` where the platform has none (frame losses only).
+ */
+
+enum class TrideHeat {
+    
+    UNKNOWN,
+    NOMINAL,
+    FAIR,
+    SERIOUS,
+    CRITICAL;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideHeat: FfiConverterRustBuffer<TrideHeat> {
+    override fun read(buf: ByteBuffer) = try {
+        TrideHeat.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: TrideHeat) = 4UL
+
+    override fun write(value: TrideHeat, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * What a host measures and binds to a scene input.
  */
 
@@ -9304,6 +10070,49 @@ public object FfiConverterTypeTrideQualityPreset: FfiConverterRustBuffer<TrideQu
     override fun allocationSize(value: TrideQualityPreset) = 4UL
 
     override fun write(value: TrideQualityPreset, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Where a view stands from the screen.
+ */
+
+enum class TrideScreenDistance {
+    
+    /**
+     * A pixel of the view shows (or it has no place yet and the platform cannot say it hides).
+     */
+    ON_SCREEN,
+    /**
+     * Within a screen of the window's edge.
+     */
+    NEAR,
+    /**
+     * Further, or out of any window.
+     */
+    FAR;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideScreenDistance: FfiConverterRustBuffer<TrideScreenDistance> {
+    override fun read(buf: ByteBuffer) = try {
+        TrideScreenDistance.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: TrideScreenDistance) = 4UL
+
+    override fun write(value: TrideScreenDistance, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
     }
 }
@@ -10321,6 +11130,38 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeTrideAdaptationDecision: FfiConverterRustBuffer<TrideAdaptationDecision?> {
+    override fun read(buf: ByteBuffer): TrideAdaptationDecision? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeTrideAdaptationDecision.read(buf)
+    }
+
+    override fun allocationSize(value: TrideAdaptationDecision?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeTrideAdaptationDecision.allocationSize(value)
+        }
+    }
+
+    override fun write(value: TrideAdaptationDecision?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeTrideAdaptationDecision.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeTrideBounds: FfiConverterRustBuffer<TrideBounds?> {
     override fun read(buf: ByteBuffer): TrideBounds? {
         if (buf.get().toInt() == 0) {
@@ -10993,6 +11834,38 @@ public object FfiConverterOptionalTypeTrideSceneRecord: FfiConverterRustBuffer<T
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeTrideScreenPlace: FfiConverterRustBuffer<TrideScreenPlace?> {
+    override fun read(buf: ByteBuffer): TrideScreenPlace? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeTrideScreenPlace.read(buf)
+    }
+
+    override fun allocationSize(value: TrideScreenPlace?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeTrideScreenPlace.allocationSize(value)
+        }
+    }
+
+    override fun write(value: TrideScreenPlace?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeTrideScreenPlace.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeTrideSkyMap: FfiConverterRustBuffer<TrideSkyMap?> {
     override fun read(buf: ByteBuffer): TrideSkyMap? {
         if (buf.get().toInt() == 0) {
@@ -11143,6 +12016,70 @@ public object FfiConverterOptionalTypeTrideVertexAttributes: FfiConverterRustBuf
         } else {
             buf.put(1)
             FfiConverterTypeTrideVertexAttributes.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeTrideViewPlace: FfiConverterRustBuffer<TrideViewPlace?> {
+    override fun read(buf: ByteBuffer): TrideViewPlace? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeTrideViewPlace.read(buf)
+    }
+
+    override fun allocationSize(value: TrideViewPlace?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeTrideViewPlace.allocationSize(value)
+        }
+    }
+
+    override fun write(value: TrideViewPlace?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeTrideViewPlace.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypeTrideScreenDistance: FfiConverterRustBuffer<TrideScreenDistance?> {
+    override fun read(buf: ByteBuffer): TrideScreenDistance? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeTrideScreenDistance.read(buf)
+    }
+
+    override fun allocationSize(value: TrideScreenDistance?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeTrideScreenDistance.allocationSize(value)
+        }
+    }
+
+    override fun write(value: TrideScreenDistance?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeTrideScreenDistance.write(value, buf)
         }
     }
 }
@@ -12142,6 +13079,19 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
     }
 }
         /**
+         * The pixel scale the sharpness rung brings a view to when the app sets no floor:
+         * half the screen's scale, never below 1 — 1.5 on a 3x screen, 1 on a 2x one, none on a 1x one.
+         */ fun `adaptationPixelScaleFloor`(`screenScale`: kotlin.Float): kotlin.Float {
+            return FfiConverterFloat.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_adaptation_pixel_scale_floor(
+        FfiConverterFloat.lower(`screenScale`),_status)
+}
+    )
+    }
+    
+
+        /**
          * This runtime's build — `TrideKitScene.buildInfo` shows it on Apple platforms and Android.
          */ fun `buildInfo`(): TrideBuildInfo {
             return FfiConverterTypeTrideBuildInfo.lift(
@@ -12220,6 +13170,19 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_quat_to_euler(
         FfiConverterSequenceDouble.lower(`q`),FfiConverterString.lower(`order`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The distance of the view at `view` (`None` = out of any window) after `last`, the answer of
+         * this view's previous call (`None` = the first call) — the core's rule for every host.
+         */ fun `screenPlace`(`last`: TrideScreenPlace?, `view`: TrideViewPlace?): TrideScreenPlace {
+            return FfiConverterTypeTrideScreenPlace.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_screen_place(
+        FfiConverterOptionalTypeTrideScreenPlace.lower(`last`),FfiConverterOptionalTypeTrideViewPlace.lower(`view`),_status)
 }
     )
     }

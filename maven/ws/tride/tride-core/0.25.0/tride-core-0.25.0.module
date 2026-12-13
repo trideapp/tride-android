@@ -1,0 +1,123 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "ws.tride",
+    "module": "tride-core",
+    "version": "0.25.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "tride-core-0.25.0.aar",
+          "url": "tride-core-0.25.0.aar",
+          "size": 11339724,
+          "sha512": "fdb4576440c12c64d06116d06e803ffd9ed776b52b0359205b70ef6d01482b26de5a9e676137d4ae65f2b7b19b688fb7610582d7213278ea357d6d60439db324",
+          "sha256": "c54c8b8ea96711e0451d5a07dff48d226f4f6d5b735a5ad36a1f9772cc64c8b1",
+          "sha1": "f7b3e78c6c96da6e0734694db26c43d2ff17de18",
+          "md5": "d449db1c73fc85090da900c093d56618"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "net.java.dev.jna",
+          "module": "jna",
+          "version": {
+            "requires": "5.17.0"
+          },
+          "excludes": [
+            {
+              "group": "*",
+              "module": "*"
+            }
+          ],
+          "thirdPartyCompatibility": {
+            "artifactSelector": {
+              "name": "jna",
+              "type": "aar",
+              "extension": "aar"
+            }
+          }
+        },
+        {
+          "group": "androidx.annotation",
+          "module": "annotation",
+          "version": {
+            "requires": "1.9.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "tride-core-0.25.0.aar",
+          "url": "tride-core-0.25.0.aar",
+          "size": 11339724,
+          "sha512": "fdb4576440c12c64d06116d06e803ffd9ed776b52b0359205b70ef6d01482b26de5a9e676137d4ae65f2b7b19b688fb7610582d7213278ea357d6d60439db324",
+          "sha256": "c54c8b8ea96711e0451d5a07dff48d226f4f6d5b735a5ad36a1f9772cc64c8b1",
+          "sha1": "f7b3e78c6c96da6e0734694db26c43d2ff17de18",
+          "md5": "d449db1c73fc85090da900c093d56618"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "tride-core-0.25.0-sources.jar",
+          "url": "tride-core-0.25.0-sources.jar",
+          "size": 70539,
+          "sha512": "e8651bf8eac385e0e226bcf0f8450d3a8f2f38c292b8d9d3cc1bf600580b9bf4a6d704162cbc2d1cd6e14c2337aa0f946ee23d6d20e65117a471d247f51ca789",
+          "sha256": "8c1be6c068a70554e936460fd7595185e3f4434f01b418e9ee1be92ac6c5054f",
+          "sha1": "5ff53bd3961de404995300451a33c02e6ca452a6",
+          "md5": "ecbc8281dbc7adbd2c6daf082bd0d6e9"
+        }
+      ]
+    }
+  ]
+}

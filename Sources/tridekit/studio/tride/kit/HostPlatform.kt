@@ -96,6 +96,7 @@ internal val fallbackBackend: Engine.Backend? = Engine.Backend.OPENGL
  */
 internal fun rememberHostContext(context: Context) {
     if (pipelineCacheFile == null) pipelineCacheFile = pipelineCachePath(context)
+    rememberPowerManager(context)
 }
 
 /** `cacheDir/tride/vk-pipeline-cache.bin` of the app, without a disk access. */

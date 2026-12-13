@@ -12,7 +12,8 @@
  *     `hostEngineOptions(builder, backend)` and `hostKeepsPipelines(backend)` (what the platform adds to an engine it
  *     makes: Android's Vulkan pipeline cache file), `hostPipelinesUnsaved()` (pipelines wait for that file's write),
  *     `hostDestroySwapChain(engine, swapChain)` (the window reference
- *     the destroyed swap chain held, or 0) and `hostReleaseWindow(window)`; and its own `HostImageDecoder`.
+ *     the destroyed swap chain held, or 0) and `hostReleaseWindow(window)`; and its own `HostImageDecoder` and
+ *     `hostHeat()` (`HostHeat.kt`: the device's heat for the adaptive-load policy, `UNKNOWN` where there is none).
  *
  * Non-obvious constraints:
  *   - The seams carry no logic of the bridge: a decision taken on one platform only is a seam's answer (the

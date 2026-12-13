@@ -362,8 +362,9 @@ internal class FilamentSceneBridge(
     internal fun gpuFrameMillis(): Map<Int, Double> = if (disposed) emptyMap() else target?.gpuFrameMillis().orEmpty()
 
     /**
-     * The scene's frame statistics in this view: the counters, the GPU time of the last frame Filament timed and
-     * the dynamic resolution scale it drew at (1 while dynamic resolution is off); `null` once disposed.
+     * The scene's frame statistics in this view: the counters (the GPU time of each frame timed and the ticks added
+     * up among them), the GPU time of the last frame Filament timed and the dynamic resolution scale it drew at (1
+     * while dynamic resolution is off); `null` once disposed.
      */
     internal fun frameStats(): TrideFrameStats? {
         if (disposed) return null
@@ -379,6 +380,10 @@ internal class FilamentSceneBridge(
             targetFrameMillis = 1000.0 * t.frameInterval / t.displayRefreshRate,
             resolutionScaleX = scale?.get(0) ?: 1f,
             resolutionScaleY = scale?.get(1) ?: 1f,
+            gpuFramesTimed = frameCounters.gpuFramesTimed,
+            gpuMillisTotal = if (frameCounters.gpuFramesTimed > 0) frameCounters.gpuNanosTotal / 1e6 else null,
+            ticks = frameCounters.ticks,
+            tickMillis = frameCounters.tickNanos / 1e6,
         )
     }
 
@@ -442,6 +447,7 @@ internal class FilamentSceneBridge(
         pixelation?.render(renderer)
         readBack?.invoke(renderer)
         renderer.endFrame()
+        target?.countGpuFrames(frameCounters)
         shared.drewFrame()
         needsRender = false
         return true

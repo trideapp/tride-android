@@ -2,8 +2,9 @@
  * The values and records `TrideKitScene` speaks in common code. `TrideValue` mirrors the runtime's value
  * (`Bool`, `Number`, `String`, `Vec3`): the runtime's own type belongs to each platform, so common code has
  * its own and the platform side converts at the edge (the platform SDKs keep the runtime's own type). The same
- * holds for the render knobs (`TrideKitRenderOverrides`, `TrideKitDynamicResolution`) and the frame statistics
- * (`TrideFrameStats`): fields of the platform's types, converted at the edge.
+ * holds for the render knobs (`TrideKitRenderOverrides`, `TrideKitDynamicResolution`), the frame statistics
+ * (`TrideFrameStats`) and the adaptive-load policy (`TrideKitAdaptation`, its reason, bottleneck and change): fields
+ * and entries of the platform's types, converted at the edge.
  */
 package studio.tride.kit.multiplatform
 
@@ -92,6 +93,16 @@ public data class TrideKitDynamicResolution(
  * @property targetFrameMillis the frame time the view aims at (its render rate on its display).
  * @property resolutionScaleX the share of the view's width dynamic resolution drew the last frame at; 1 when off.
  * @property resolutionScaleY the same for the height.
+ * @property adaptationLevel the adaptive-load level the scene draws at: 0 = nothing lowered (always while off).
+ * @property adaptationReason why the level is what it is: `NONE` at level 0.
+ * @property bottleneck the side the frame losses of the last 2 s show, as the policy last saw them; `UNSEEN` while
+ *   adaptation is off or no side loses alone.
+ * @property gpuFramesTimed frames of this view Filament timed on the GPU, each once.
+ * @property gpuMillisTotal the GPU time of those frames added up, in ms; `null` until one was timed (always where the
+ *   backend times none). A window's mean GPU time of a frame: the difference of two reads over that of
+ *   [gpuFramesTimed]. The caveats of [gpuMillis] hold.
+ * @property ticks ticks of the scene's loop that reached this view (`tickOnce`, `advance`, `reset` not counted).
+ * @property tickMillis the time the runtime spent in those ticks, in ms, on the thread that ran them.
  */
 public data class TrideFrameStats(
     val framesDrawn: Long,
@@ -102,6 +113,36 @@ public data class TrideFrameStats(
     val targetFrameMillis: Double,
     val resolutionScaleX: Float,
     val resolutionScaleY: Float,
+    val adaptationLevel: Int = 0,
+    val adaptationReason: TrideKitAdaptationReason = TrideKitAdaptationReason.NONE,
+    val bottleneck: TrideKitBottleneck = TrideKitBottleneck.UNSEEN,
+    val gpuFramesTimed: Long = 0L,
+    val gpuMillisTotal: Double? = null,
+    val ticks: Long = 0L,
+    val tickMillis: Double = 0.0,
+)
+
+/**
+ * Whether and how a scene lowers its load when the device heats up or loses frames (`TrideKitScene.adaptation`):
+ * `OFF` (the default), `BALANCED` (frame rate first, then sharpness, cloners, effects), `SHARP` (sharpness last),
+ * `SMOOTH` (frame rate last).
+ */
+public enum class TrideKitAdaptation { OFF, BALANCED, SHARP, SMOOTH }
+
+/** Why the adaptive-load level is what it is: the heat, frame losses (CPU, GPU or both), the app's own level. */
+public enum class TrideKitAdaptationReason { NONE, HEAT, CPU, GPU, LOSSES, MANUAL }
+
+/** The side the frame losses show: none alone, the CPU (late ticks, missed vsyncs), the GPU (dropped frames). */
+public enum class TrideKitBottleneck { UNSEEN, CPU, GPU }
+
+/** A change of the adaptive-load level, for the app's analytics: the rate and pixel scale the view draws at now. */
+public data class TrideKitAdaptationChange(
+    val level: Int,
+    val previousLevel: Int,
+    val reason: TrideKitAdaptationReason,
+    val bottleneck: TrideKitBottleneck,
+    val fps: Int,
+    val pixelScale: Float,
 )
 
 /** A subscription; `cancel()` stops it. */

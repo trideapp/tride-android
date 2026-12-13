@@ -311,6 +311,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     private val heldSignals = ArrayList<SceneSignal>()
     /** The runtime's listener calls, on whichever thread ticks; moved to [inbox] with their frame. */
     private val coreSignals = SceneSignals()
+    /** The adaptive-load policy's side of the scene (`Adaptation.kt`); its view applies the decision. */
+    internal val policy = SceneAdaptation(core) { message -> report(TrideKitDiagnosticKind.RUNTIME, "adaptation", message) }
     private val eventHandlers = LinkedHashMap<Long, (TrideKitEvent) -> Unit>()
     private val stateHandlers = LinkedHashMap<Long, (TrideKitStateChange) -> Unit>()
     private val diagnosticHandlers = LinkedHashMap<Long, (TrideKitDiagnostic) -> Unit>()
@@ -622,6 +624,29 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         val id = nextSubscription++
         stateHandlers[id] = handler
         return Subscription { checkMain(); stateHandlers.remove(id) }
+    }
+
+    public var adaptation: TrideKitAdaptation
+        get() = policy.mode
+        set(value) { checkOpenOnMain(); policy.mode = value; deliverSignals() }
+
+    public var adaptationLevel: Int?
+        get() = policy.manualLevel
+        set(value) { checkOpenOnMain(); policy.manualLevel = value; deliverSignals() }
+
+    public var minFps: Int?
+        get() = policy.minFps
+        set(value) { checkOpenOnMain(); policy.minFps = value }
+
+    public var minPixelScale: Float?
+        get() = policy.minPixelScale
+        set(value) { checkOpenOnMain(); policy.minPixelScale = value }
+
+    public fun onAdaptationChange(handler: (TrideKitAdaptationChange) -> Unit): Subscription {
+        checkOpenOnMain()
+        val id = nextSubscription++
+        policy.addHandler(id, handler)
+        return Subscription { checkMain(); policy.removeHandler(id) }
     }
 
     public fun onDiagnostic(handler: (TrideKitDiagnostic) -> Unit): Subscription {
@@ -2003,18 +2028,22 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     /**
      * One tick shown as a frame; [complete] = the runtime hands out the whole frame (after its reset); [holdSignals] =
-     * the tick's events and state changes wait for the next step ([heldSignals]).
+     * the tick's events and state changes wait for the next step ([heldSignals]); [countsTick] = a tick of the loop on
+     * the main thread, counted in the view's frame statistics.
      */
-    private fun tickAndDispatch(dtMs: Float, complete: Boolean = false, holdSignals: Boolean = false) {
+    private fun tickAndDispatch(dtMs: Float, complete: Boolean = false, holdSignals: Boolean = false, countsTick: Boolean = false) {
         tickCount++
         // What each input sounds now — the tick reads it.
         audio.hear()
         // The camera the view draws through, before the tick: tagged objects turn toward it this frame.
         pushViewport(onlyIfMoved = true)
+        val start = System.nanoTime()
         val result = try { core.tick(dtMs) } catch (e: Exception) {
+            if (countsTick) bridge?.frameCounters?.ticked(System.nanoTime() - start)
             if (holdSignals) heldSignals += coreSignals.drain() else takeStepSignals(coreSignals.drain())
             reportNow(TrideKitDiagnosticKind.RUNTIME, "tick", e.message ?: e.toString()); return
         }
+        if (countsTick) bridge?.frameCounters?.ticked(System.nanoTime() - start)
         // The listeners fired during the tick: this frame's signals, ahead of its problems.
         if (holdSignals) heldSignals += coreSignals.drain() else takeStepSignals(coreSignals.drain())
         trace("tick", result.mutations); trace("palettes", result.bonePalettes)
@@ -2027,6 +2056,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         // The skins' palettes this tick moved, after the poses they were made from.
         if (b != null) applyBonePalettes(result.bonePalettes, b)
         prunePictures()
+        policy.frameApplied()
         deliverSignals()
     }
 
@@ -2041,7 +2071,11 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
      * [TrideKitTickMode.MAIN_THREAD]: the step on this thread, as before.
      */
     private fun wake(dtMs: Float, maxStepMs: Float, whilePlaying: Boolean = true) {
-        if (tickMode == TrideKitTickMode.MAIN_THREAD) { tickAndDispatch(dtMs); return }
+        if (tickMode == TrideKitTickMode.MAIN_THREAD) {
+            policy.beforeTick(dtMs, bridge?.frameCounters)
+            tickAndDispatch(dtMs, countsTick = true)
+            return
+        }
         preparation.wakes++
         inFlight?.let { frame ->
             if (!frame.isDone) {
@@ -2057,6 +2091,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         if (closed || (whilePlaying && !isPlaying)) return
         val step = min(dtMs + carriedMs, 2 * maxStepMs)
         carriedMs = 0f
+        // The adaptive-load feed is this tick's input: before the seal.
+        policy.beforeTick(step, bridge?.frameCounters)
         submit(step)
     }
 
@@ -2091,6 +2127,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         preparation.applied++
         preparation.tickNs += frame.tickNs
         preparation.pullNs += frame.pullNs
+        bridge?.frameCounters?.ticked(frame.tickNs)
         takeStepSignals(frame.signals)
         val result = frame.result ?: run {
             reportNow(TrideKitDiagnosticKind.RUNTIME, "tick", frame.failure?.let { it.message ?: it.toString() } ?: "no tick result")
@@ -2113,6 +2150,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         preparation.misses += frame.pulls.misses
         prunePictures()
         preparation.applyNs += System.nanoTime() - start
+        policy.frameApplied()
         deliverSignals()
     }
 
@@ -2141,7 +2179,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     public fun frameStats(): TrideFrameStats? {
         checkMain()
-        return bridge?.frameStats()
+        val (level, reason, bottleneck) = policy.stats()
+        return bridge?.frameStats()?.copy(adaptationLevel = level, adaptationReason = reason, bottleneck = bottleneck)
     }
 
     public fun preparationReport(): Map<String, Double> {

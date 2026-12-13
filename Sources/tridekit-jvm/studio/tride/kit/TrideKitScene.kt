@@ -8,6 +8,7 @@
  * `tickOnce` / `reset` / `advance` / `close`; inputs and bindings (`setInputs`, `setBinding`, `trigger`, …),
  * layers, `onEvent` / `onStateChange` / `onDiagnostic`, `setViewport` / `pointer` / `pick`, `bindInput` /
  * `scroll`, render knobs, pictures (`setImage`, `imageLoading`, `clearImage`), `detachAudio` / `audioInputs`,
+ * the adaptive-load policy (`adaptation`, `adaptationLevel`, `minFps`, `minPixelScale`, `onAdaptationChange`),
  * checks (opt-in `TrideKitChecks`). The words of each call are on it.
  *
  * Non-obvious constraints:
@@ -145,16 +146,54 @@ public class TrideKitScene(trdBytes: ByteArray) : AutoCloseable {
     /**
      * The frames of the view the scene is shown in, counted since that view took the scene: drawn, skipped by
      * Filament because the GPU was behind, display periods the main thread came late by, wakes the background
-     * tick was not ready for, the GPU time of the last frame Filament timed and the dynamic resolution scale.
-     * `null` while no view shows the scene (and after [close]). The counters only grow: take the difference of
-     * two reads over the window you want — lower quality (`pixelScale`, `preferredFps`, render knobs) when
-     * `framesDroppedByGpu` (the GPU is behind) or `vsyncsMissed` (the main thread is) grow, or turn on dynamic
-     * resolution and let Filament do it. Not on `gpuMillis`: a phone's GPU clock follows the load, so the time
+     * tick was not ready for, the GPU time of the last frame Filament timed, the frames it timed with their GPU time
+     * added up, the scene's ticks with the runtime's time in them, and the dynamic resolution scale. `null` while no
+     * view shows the scene (and after [close]). The counters only grow: take the difference of two reads over the
+     * window you want (the mean GPU time of a frame is that of `gpuMillisTotal` over that of `gpuFramesTimed`) —
+     * lower quality (`pixelScale`, `preferredFps`, render knobs) when `framesDroppedByGpu` (the GPU is behind) or
+     * `vsyncsMissed` (the main thread is) grow, or turn on dynamic resolution and let Filament do it. Not on `gpuMillis`: a phone's GPU clock follows the load, so the time
      * falls when the GPU speeds up, and with several views on the screen the one drawn second counts its
      * neighbour's work too (do not add the views' numbers). Dynamic resolution reads the same time: use it on a
      * screen with one playing scene, the others paused. Main thread.
      */
     public fun frameStats(): TrideFrameStats? = impl.frameStats()
+
+    /**
+     * Whether and how the scene lowers its load when the device heats up or loses frames: [TrideKitAdaptation.OFF]
+     * (the default, today's behaviour), `BALANCED`, `SHARP` or `SMOOTH` — the order the steps come in. TrideKit
+     * feeds the device's heat (Android 11+: the thermal headroom, the status as confirmation; Android 10: the status;
+     * Android 7–9 and the desktop: none, frame losses only) and the view's frame losses to the runtime's policy and
+     * applies its level: the view's frame rate (never above its `preferredFps`), its pixel scale (never above its
+     * `pixelScale`), the scene's costliest cloners and its noise and Curl detail. [frameStats] carries the level, its
+     * reason and the bottleneck. Main thread.
+     */
+    public var adaptation: TrideKitAdaptation
+        get() = impl.adaptation
+        set(value) { impl.adaptation = value }
+
+    /**
+     * The app's own level (0 … 4) on the order [adaptation] names (`BALANCED`'s while it is off): for debugging and
+     * apps that decide themselves. `null` (the default) leaves the level to the policy. Main thread.
+     */
+    public var adaptationLevel: Int?
+        get() = impl.adaptationLevel
+        set(value) { impl.adaptationLevel = value }
+
+    /** The lowest frame rate the policy goes to; `null` = no floor (it stops at 30). Above `preferredFps` = that rate. */
+    public var minFps: Int?
+        get() = impl.minFps
+        set(value) { impl.minFps = value }
+
+    /**
+     * The lowest pixel scale the policy goes to; `null` = half the screen's density, never below 1 (1.5 on a 3×
+     * screen). Above the view's `pixelScale` = that scale.
+     */
+    public var minPixelScale: Float?
+        get() = impl.minPixelScale
+        set(value) { impl.minPixelScale = value }
+
+    /** Every change of the adaptive-load level, on the main thread with the frame that applies it (off from a level above 0 is a change to 0). */
+    public fun onAdaptationChange(handler: (TrideKitAdaptationChange) -> Unit): Subscription = impl.onAdaptationChange(handler)
 
     /** How many state-machine layers the scene has. */
     public val layerCount: Int get() = impl.layerCount

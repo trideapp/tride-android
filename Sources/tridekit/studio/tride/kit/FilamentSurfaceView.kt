@@ -97,6 +97,9 @@ import com.google.android.filament.Fence
 import com.google.android.filament.android.UiHelper
 import studio.tride.core.TridePointerPhase
 import studio.tride.core.TrideRenderOverrides
+import studio.tride.core.TrideScreenPlace
+import studio.tride.core.TrideViewPlace
+import studio.tride.core.screenPlace as coreScreenPlace
 import kotlin.math.max
 
 private const val TAG = TrideLog.VIEW
@@ -142,9 +145,12 @@ public class FilamentSurfaceView @JvmOverloads constructor(
     private var looping = false
     /** The loop ran and stood since: the scene hears it resume ([TrideKitScene.loopResumed]). */
     private var loopStood = false
+    /** The core's answer for the view's last place ([measureDistance]), handed back with the next one. */
+    private var lastPlace: TrideScreenPlace? = null
+    /** The place [lastPlace] answers: the same place gives the same answer, so it is not asked again (JNA). */
+    private var lastViewPlace: TrideViewPlace? = null
     /** Where the view stood from the screen when last asked; `null` before the first time. */
-    internal var screenDistance: ScreenDistance? = null
-        private set
+    internal val screenDistance: ScreenDistance? get() = lastPlace?.distance
     /** A frame was drawn on the current swap chain: a near view stands after it. */
     private var drewOnSwapChain = false
     /** A background trim unloaded the scene while the view was out of its window: built again on its return. */
@@ -159,6 +165,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         set(value) {
             if (field == value) return
             field = value
+            tellPolicyCeilings()
             applyPixelScale()
         }
 
@@ -171,11 +178,35 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         set(value) {
             if (field == value) return
             field = value
-            preferredRate.set(value, scene)
-            handPace()
+            tellPolicyCeilings()
+            applyRate()
         }
     private val pacer = FramePacer()
     private val preferredRate = PreferredRate(pacer, TAG)
+
+    /** The shown scene's adaptive-load policy, while it is open. */
+    private val policy: SceneAdaptation? get() = scene?.takeUnless { it.isClosed }?.impl?.policy
+
+    /** The policy decided anew: the frame loop's rate and the buffer's scale follow (held here: the policy's is weak). */
+    private val adaptationHost = AdaptationViewHost { applyRate(); applyPixelScale() }
+
+    /** The view's own rate and pixel scale are the policy's ceilings: 60 and the density when unset. */
+    private fun tellPolicyCeilings() {
+        val p = policy ?: return
+        p.view = adaptationHost
+        p.setRateCeiling(RenderRate.resolve(preferredFps).fps ?: 60)
+        p.setScaleCeiling(pixelScale ?: density, density)
+    }
+
+    /** The frame loop's rate: the policy's while it decides (never above [preferredFps]), else [preferredFps]. */
+    private fun applyRate() {
+        val adapted = policy?.adaptedFps
+        if (adapted != null) pacer.setRate(adapted) else preferredRate.set(preferredFps, scene)
+        handPace()
+    }
+
+    /** The buffer's pixels per dp: the policy's while it decides, else [pixelScale] (`null` = the density). */
+    private val drawnPixelScale: Float? get() = policy?.adaptedPixelScale ?: pixelScale
 
     /**
      * The host's render knobs (MSAA, bloom, shadows, depth of field) over the scene's render settings; a field
@@ -278,6 +309,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
                 if (finger.isDown && !old.isClosed) old.pointer(TridePointerPhase.CANCEL, lastX, lastY)
                 finger.reset()
                 old.detach(bridge)
+                if (old.impl.policy.view === adaptationHost) old.impl.policy.view = null
             }
             sceneUnloaded = false
             freeOrbit = null
@@ -288,6 +320,8 @@ public class FilamentSurfaceView @JvmOverloads constructor(
             // The view's knobs before the build: the first frame is drawn with them.
             renderOverrides?.let { value.setRenderOverrides(it) }
             shownScene = value
+            tellPolicyCeilings()
+            applyRate()
             buildScene(value, again = false)
             reportSize()
         }
@@ -541,23 +575,23 @@ public class FilamentSurfaceView @JvmOverloads constructor(
     }
 
     /**
-     * The view's distance from the screen now ([ScreenDistance]): shown with a pixel left after its parents' clips,
-     * else the gaps between its rectangle and its window's; kept for the next time (the far boundary's hysteresis).
+     * The view's distance from the screen now, the core's rule (`screenPlace`): its rectangle in its window, the window's
+     * size and the platform's verdict whether a pixel shows after its parents' clips (`isShown`,
+     * `getGlobalVisibleRect`; before the first layout the platform cannot tell). The answer is handed back next time
+     * (the far boundary's band).
      */
     private fun measureDistance(): ScreenDistance {
         val root = rootView
-        // Not laid out yet: on screen, as before, but not kept — the first real decision takes the near rule alone.
-        if (width <= 0 || height <= 0 || root.width <= 0 || root.height <= 0) return ScreenDistance.ON_SCREEN
-        val visible = isShown && getGlobalVisibleRect(visibleRect)
         getLocationInWindow(windowLocation)
-        val (x, y) = windowLocation[0] to windowLocation[1]
-        val distance = ScreenDistance.next(
-            screenDistance, visible,
-            ScreenDistance.gap(x, x + width, root.width), ScreenDistance.gap(y, y + height, root.height),
-            root.width, root.height,
+        val shown = if (isLaidOut) isShown && getGlobalVisibleRect(visibleRect) else null
+        val place = TrideViewPlace(
+            windowLocation[0].toDouble(), windowLocation[1].toDouble(), width.toDouble(), height.toDouble(),
+            root.width.toDouble(), root.height.toDouble(), shown,
         )
-        screenDistance = distance
-        return distance
+        val answer = lastPlace?.takeIf { place == lastViewPlace } ?: coreScreenPlace(lastPlace, place)
+        lastPlace = answer
+        lastViewPlace = place
+        return answer.distance
     }
 
     /**
@@ -729,7 +763,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
     /** The buffer for an inner size of [w] × [h] px at [pixelScale]. */
     private fun bufferFor(w: Int, h: Int): Pair<Int, Int> {
         val density = resources.displayMetrics.density
-        val scale = pixelScale?.takeIf { it < density } ?: return w to h
+        val scale = drawnPixelScale?.takeIf { it < density } ?: return w to h
         return max(1, (w * scale / density).toInt()) to max(1, (h * scale / density).toInt())
     }
 
@@ -823,13 +857,23 @@ public class FilamentSurfaceView @JvmOverloads constructor(
 
     /**
      * Buffer pixels a dp spans on screen for a buffer [bufferWidth] wide: the density at the layout's
-     * size, the pixel scale when the buffer is smaller — what a point of pixelation is in this frame.
+     * size, the pixel scale when the buffer is smaller — what a point of pixelation is in this frame. The buffer
+     * fills the inner size (the view's less its padding).
      */
-    private fun pixelsPerDp(bufferWidth: Int): Float = if (width > 0) bufferWidth * density / width else density
+    private fun pixelsPerDp(bufferWidth: Int): Float {
+        val inner = innerWidth(width)
+        return if (inner > 0) bufferWidth * density / inner else density
+    }
 
+    /**
+     * The scene's view is the picture drawn: the inner size (less the padding), in dp — its shape is the frame's,
+     * whose camera the scene's off-frame rule and its picking follow (the core takes the projection's aspect from it).
+     */
     private fun reportSize() {
         val s = scene?.takeUnless { it.isClosed } ?: return
-        if (width > 0 && height > 0) s.setViewport(width / density, height / density)
+        val w = innerWidth(width)
+        val h = innerHeight(height)
+        if (w > 0 && h > 0) s.setViewport(w / density, h / density)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -838,7 +882,8 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         if (steps.isEmpty()) return super.onTouchEvent(event)
         val d = density
         for (step in steps) {
-            lastX = step.x / d; lastY = step.y / d
+            // From the picture's corner: the scene's view is the inner size (`reportSize`).
+            lastX = (step.x - paddingLeft) / d; lastY = (step.y - paddingTop) / d
             s.pointer(step.phase, lastX, lastY)
         }
         return true

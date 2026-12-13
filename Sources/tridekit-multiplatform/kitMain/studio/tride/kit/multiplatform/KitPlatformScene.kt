@@ -10,6 +10,7 @@ import studio.tride.core.TrideDynamicResolutionOverride as CoreDynamicResolution
 import studio.tride.core.TridePointerPhase as CorePointerPhase
 import studio.tride.core.TrideRenderOverrides as CoreRenderOverrides
 import studio.tride.core.TrideValue as CoreValue
+import studio.tride.kit.TrideKitAdaptation as KitAdaptation
 import studio.tride.kit.TrideKitScene as KitScene
 
 internal class KitPlatformScene(val kit: KitScene) : PlatformScene {
@@ -55,8 +56,36 @@ internal class KitPlatformScene(val kit: KitScene) : PlatformScene {
     override fun frameStats(): TrideFrameStats? = kit.frameStats()?.let { s ->
         TrideFrameStats(
             s.framesDrawn, s.framesDroppedByGpu, s.vsyncsMissed, s.stepsLate, s.gpuMillis, s.targetFrameMillis,
-            s.resolutionScaleX, s.resolutionScaleY,
+            s.resolutionScaleX, s.resolutionScaleY, s.adaptationLevel,
+            TrideKitAdaptationReason.valueOf(s.adaptationReason.name), TrideKitBottleneck.valueOf(s.bottleneck.name),
+            s.gpuFramesTimed, s.gpuMillisTotal, s.ticks, s.tickMillis,
         )
+    }
+
+    override var adaptation: TrideKitAdaptation
+        get() = TrideKitAdaptation.valueOf(kit.adaptation.name)
+        set(value) { kit.adaptation = KitAdaptation.valueOf(value.name) }
+
+    override var adaptationLevel: Int?
+        get() = kit.adaptationLevel
+        set(value) { kit.adaptationLevel = value }
+
+    override var minFps: Int?
+        get() = kit.minFps
+        set(value) { kit.minFps = value }
+
+    override var minPixelScale: Float?
+        get() = kit.minPixelScale
+        set(value) { kit.minPixelScale = value }
+
+    override fun onAdaptationChange(handler: (TrideKitAdaptationChange) -> Unit): TrideKitSubscription {
+        val subscription = kit.onAdaptationChange { c ->
+            handler(TrideKitAdaptationChange(
+                c.level, c.previousLevel, TrideKitAdaptationReason.valueOf(c.reason.name),
+                TrideKitBottleneck.valueOf(c.bottleneck.name), c.fps, c.pixelScale,
+            ))
+        }
+        return TrideKitSubscription { subscription.cancel() }
     }
 
     override fun close() = kit.close()
