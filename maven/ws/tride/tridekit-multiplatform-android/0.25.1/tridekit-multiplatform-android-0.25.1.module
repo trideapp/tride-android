@@ -1,0 +1,144 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "url": "../../tridekit-multiplatform/0.25.1/tridekit-multiplatform-0.25.1.module",
+    "group": "ws.tride",
+    "module": "tridekit-multiplatform",
+    "version": "0.25.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "androidApiElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "ws.tride",
+          "module": "tridekit-compose",
+          "version": {
+            "requires": "0.25.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.runtime",
+          "module": "runtime",
+          "version": {
+            "requires": "1.11.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.ui",
+          "module": "ui",
+          "version": {
+            "requires": "1.11.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "tridekit-multiplatform.aar",
+          "url": "tridekit-multiplatform-android-0.25.1.aar",
+          "size": 45924,
+          "sha512": "3d2a60959b6e18e26548206f5917d7a99e35416257e07a5ec3882bcb33782472eabbce313e3125c5f7bc96d4368acc9250d53f3c95307fbe3b3f411dd38db0a4",
+          "sha256": "b56ee16dbe1d169de8e408f5f743f835853dbef02d97cb7311241a981d1832c7",
+          "sha1": "aef51193cb79fa5d1da9bca2dcdc7dbbedc0ef61",
+          "md5": "b54729eb2f9241c487797456d0280b61"
+        }
+      ]
+    },
+    {
+      "name": "androidRuntimeElements-published",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "dependencies": [
+        {
+          "group": "ws.tride",
+          "module": "tridekit-compose",
+          "version": {
+            "requires": "0.25.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.runtime",
+          "module": "runtime",
+          "version": {
+            "requires": "1.11.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.compose.ui",
+          "module": "ui",
+          "version": {
+            "requires": "1.11.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.0"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "tridekit-multiplatform.aar",
+          "url": "tridekit-multiplatform-android-0.25.1.aar",
+          "size": 45924,
+          "sha512": "3d2a60959b6e18e26548206f5917d7a99e35416257e07a5ec3882bcb33782472eabbce313e3125c5f7bc96d4368acc9250d53f3c95307fbe3b3f411dd38db0a4",
+          "sha256": "b56ee16dbe1d169de8e408f5f743f835853dbef02d97cb7311241a981d1832c7",
+          "sha1": "aef51193cb79fa5d1da9bca2dcdc7dbbedc0ef61",
+          "md5": "b54729eb2f9241c487797456d0280b61"
+        }
+      ]
+    },
+    {
+      "name": "androidSourcesElements-published",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.jvm.environment": "android",
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime",
+        "org.jetbrains.kotlin.platform.type": "androidJvm"
+      },
+      "files": [
+        {
+          "name": "tridekit-multiplatform-android-0.25.1-sources.jar",
+          "url": "tridekit-multiplatform-android-0.25.1-sources.jar",
+          "size": 10734,
+          "sha512": "bbed448f994169c82e0f835c22d6a52c40e245580a1b4b7c2d77598f6f9e5cf044a3326fc57eb2b53178f92c2f91d0f27c5175bc30905ee4d44bbcb24a2474c0",
+          "sha256": "4081614098a934583b25bb6579365d9f75cc234ad1b1a68b71ada0162841eb6d",
+          "sha1": "2f3d52218f92489e9ced777658caf7c2d51a26b4",
+          "md5": "bc07a56a4777322e81346bafad841c0f"
+        }
+      ]
+    }
+  ]
+}

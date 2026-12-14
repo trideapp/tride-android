@@ -1,0 +1,60 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "ws.tride",
+    "module": "tridekit-jvm-runtime-macos-arm64",
+    "version": "0.25.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.0"
+    }
+  },
+  "variants": [
+    {
+      "name": "apiElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "tridekit-jvm-runtime-macos-arm64-0.25.1.jar",
+          "url": "tridekit-jvm-runtime-macos-arm64-0.25.1.jar",
+          "size": 5607298,
+          "sha512": "91664c9e41e8543aa8f73ca6eaee26782b82c1ffadd9153642440b86b7c71c807076b438d43430dff525791c739938206cf080696adee5865adfb93339670241",
+          "sha256": "1b35b3c65f08f599303f5e26ad2020e5f1eb7a187a6c7da2b7cae81f1ae6cdb7",
+          "sha1": "156aac7073093e213b92d0a2bc9cd562e7e27450",
+          "md5": "0b59a9dee23fb6695559d7a0c9381bd0"
+        }
+      ]
+    },
+    {
+      "name": "runtimeElements",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.jvm.version": 17,
+        "org.gradle.libraryelements": "jar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "tridekit-jvm-runtime-macos-arm64-0.25.1.jar",
+          "url": "tridekit-jvm-runtime-macos-arm64-0.25.1.jar",
+          "size": 5607298,
+          "sha512": "91664c9e41e8543aa8f73ca6eaee26782b82c1ffadd9153642440b86b7c71c807076b438d43430dff525791c739938206cf080696adee5865adfb93339670241",
+          "sha256": "1b35b3c65f08f599303f5e26ad2020e5f1eb7a187a6c7da2b7cae81f1ae6cdb7",
+          "sha1": "156aac7073093e213b92d0a2bc9cd562e7e27450",
+          "md5": "0b59a9dee23fb6695559d7a0c9381bd0"
+        }
+      ]
+    }
+  ]
+}
