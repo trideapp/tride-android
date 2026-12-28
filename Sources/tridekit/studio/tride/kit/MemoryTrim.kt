@@ -47,6 +47,7 @@ internal object MemoryTrim : ComponentCallbacks2 {
         val background = level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
         val live = views.mapNotNull { it.get() }
         for (view in live) view.trimMemory(background)
+        SharedEngine.trimFrameExecutors()
         val engines = if (background) SharedEngine.destroyUnused() else 0
         TrideLog.info(TAG) { "memory trim $level: ${live.size} views gave back their swap chains, ${live.count { it.sceneUnloaded }} scenes unloaded, $engines engines destroyed" }
     }

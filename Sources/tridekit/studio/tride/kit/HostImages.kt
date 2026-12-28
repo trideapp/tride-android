@@ -64,11 +64,11 @@ internal class HostPictureStore {
     companion object {
         /**
          * The revisions of one input the store keeps: the input's last picture while it shows one (`loaded`, or
-         * `loading` a replacement — [shownWidth] > 0) and every revision a slot texture still binds ([bound]).
+         * `loading` a replacement — [shownWidth] > 0).
          */
-        fun keptRevisions(status: String?, revision: Long, shownWidth: Int, bound: Set<Long>): Set<Long> {
+        fun keptRevisions(status: String?, revision: Long, shownWidth: Int): Set<Long> {
             val shows = (status == "loaded" || status == "loading") && shownWidth > 0 && revision > 0
-            return if (shows) bound + revision else bound
+            return if (shows) setOf(revision) else emptySet()
         }
     }
 }

@@ -10,7 +10,7 @@
  *   - `TrideKitLog.handler` — `(TrideKitLogEntry) -> Unit` gets every line that passes the level instead of the
  *     platform's log; `null` = the platform's log: Logcat on Android, `java.util.logging` on the desktop (one
  *     logger per tag; every line that passes the level is written at `INFO` or above, so the default console
- *     handler shows it). The entry's category is the tag: `tride.kit`, `tride.bridge`, `tride.gen`, `tride.view`,
+ *     handler shows it). The entry's category is the tag: `tride.kit`, `tride.bridge`, `tride.view`,
  *     `tride.eval`; the core's notices are category `core`, tag `tride`.
  *
  * Non-obvious constraints:
@@ -76,7 +76,6 @@ public object TrideKitLog {
 internal object TrideLog {
     const val KIT = "tride.kit"
     const val BRIDGE = "tride.bridge"
-    const val GEN = "tride.gen"
     const val VIEW = "tride.view"
     const val EVAL = "tride.eval"
     const val CORE = "core"

@@ -1,28 +1,23 @@
 /**
- * The host's render rate on the frame loop: which vsyncs wake the scene and the view.
+ * The host's render rate on the frame loop: which vsyncs wake the scene and the view, and how late a wake came.
  *
  * Internal API:
- *   - `RenderRate.resolve(requested)` — `null` keeps the default; 0 or less is refused (the default stays,
- *     the view reports it once); a rate above the screen's is the screen's (a vsync wakes at most once).
- *   - `RenderRate.filamentPace(drawRate, displayHz)` — what Filament hears of the pace, so its dynamic resolution
- *     aims at `1000 × interval / refreshRate` ms, the frame time the view really has: the display's refresh rate
- *     (whole Hz; 0 or less = 60) and `interval = round(refreshRate / drawRate)`, 1…255; `drawRate` = the render
- *     rate, else 60 — no rate keeps Filament's 16.7 ms on 60 and 120 Hz screens. The rule of TrideKit iOS.
+ *   - `RenderRate.resolve(requested)` — `null` keeps the default; 0 or less is refused (the view reports it once); a
+ *     rate above the screen's is the screen's. `RenderRate.filamentPace(drawRate, displayHz)` — what Filament hears of
+ *     the pace, so its dynamic resolution aims at the frame time the view really has.
  *   - `PreferredRate(pacer, tag)` — a view's `preferredFps`: `set(value, scene)` gives the pacer its rate and
  *     reports a refused value once (to the scene shown, else the log). Android's view and the desktop's share it.
  *   - `FramePacer(fps)` — `admit(frameTimeNanos)`: a wake is due once the time since the last one reaches the
- *     rate's interval less half a display frame, so 30 on a 60 Hz or a 120 Hz screen wakes every second or
- *     fourth vsync, steadily, through jitter; the leftover is kept within half an interval (a rate that does
- *     not divide the screen's averages out, a stall is not caught up with a burst). `maxStepMs` — the step
- *     cap: two frames of the rate, two 60 Hz frames without one.
- *   - `setDisplayRate(hz)` and `lateVsyncs` — after a wake, the display periods it came after the vsync the rate
- *     would have woken on (vsyncs the loop never heard: the main thread was busy); 0 on time, after a reset, and
- *     where every vsync of a rate that does not divide the screen's comes in (50 or 45 on 60 Hz).
+ *     rate's interval less half a display frame, steadily through jitter; the leftover is kept within half an interval
+ *     (a stall is not caught up with a burst). `maxStepMs` — the step cap: two frames of the rate, or of 60 Hz.
+ *   - `setDisplayRate(hz, frameNs)` and `lateVsyncs` — after a wake, the display's frames it came after the vsync the
+ *     rate would have woken on (the main thread was busy); 0 on time, after a reset, and where every vsync of a rate
+ *     that does not divide the screen's comes in (50 or 45 on 60 Hz).
  *
  * Non-obvious constraints:
- *   - No rate = every vsync, exactly the loop before the render rate existed.
- *   - The scene's logic stays 60 Hz: the core steps over the time a wake hands it (the scene's fixed step). Touches
- *     are queued in the core (`pointer`) and resolve on the next wake.
+ *   - No rate = every vsync. The scene's logic stays 60 Hz: the core steps over the time a wake hands it.
+ *   - A display may say more than it gives (an S21 says 120 Hz at 60 frames a second):
+ *     Android's view hands the length it measures (`FramePeriod`), so a frame on time is not late.
  *   - The same rule as TrideKit iOS (`FramePacer` in `TickDriver.swift`) and the web player.
  */
 package studio.tride.kit
@@ -81,9 +76,12 @@ internal class FramePacer(fps: Int? = null) {
     var lateVsyncs: Int = 0
         private set
 
-    /** The display's refresh rate (0 or less = 60), the period [lateVsyncs] counts in. */
-    fun setDisplayRate(hz: Float) {
-        periodNanos = 1_000_000_000.0 / (if (hz > 0f) hz.toDouble() else 60.0)
+    /**
+     * The display's refresh rate (0 or less = 60), the period [lateVsyncs] counts in; [frameNanos]: one frame of it as
+     * its vsyncs come, where that is measured ([FramePeriod.lateNs]).
+     */
+    fun setDisplayRate(hz: Float, frameNanos: Long? = null) {
+        periodNanos = frameNanos?.toDouble() ?: (1_000_000_000.0 / (if (hz > 0f) hz.toDouble() else 60.0))
     }
 
     /** The longest step a wake hands the core, in ms. */

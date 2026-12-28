@@ -1,79 +1,24 @@
 /**
- * `FilamentSurfaceView` — the view a scene is drawn in: a `FrameLayout` holding a `TextureView` (the default) or
- * a `SurfaceView` (`SurfaceKind`), that owns a `FilamentSceneBridge`, hands the surface to Filament through
- * `UiHelper`, drives the scene's tick and the frame from one `Choreographer` callback, and forwards one finger
- * to the scene (`OneFinger`: down / move, and on the lift up then cancel — the scene hears the finger leave).
+ * `FilamentSurfaceView` — the view a scene is drawn in: a `FrameLayout` with a `TextureView` (the default) or a
+ * `SurfaceView` (`SurfaceKind`) that owns a `FilamentSceneBridge`, drives the scene's tick and the frame from one
+ * `Choreographer` callback and forwards one finger to the scene (`OneFinger`).
  *
- * Public API:
- *   - `FilamentSurfaceView(context, backend, surface)`; `surfaceKind`; `scene` — the `TrideKitScene` to show
- *     (built when set; another scene later — or the same one again — gets a new Filament view and scene on
- *     the process's shared engine, drawn on the same swap chain). By default the setter builds the scene whole on
- *     the main thread and throws a failure. `synchronousBuild = false` (or `defaultSynchronousBuild = false`)
- *     opts in to the build off the main thread: the setter returns before it, the scene is prepared on TrideKit's
- *     build thread and applied on the view's frames, half a display frame of the main thread at most each; the view
- *     keeps what it showed until the scene is whole (a view without frames: out of any window, its loop standing,
- *     gets the same shares by main-thread messages). `onLoadError` — such a build failed (posted to the main
- *     thread; the scene's `onDiagnostic` hears it too).
- *   - `renderPolicy` — `ON_DEMAND` (frames only when the bridge `needsRender`, the default) or `CONTINUOUS`
- *     (every frame while the scene plays or temporal anti-aliasing is on; a paused scene draws what changes).
- *   - `backend` — the one in use (`VULKAN` / `OPENGL`); `frameCount` / `onFrameDrawn`; `dispose` (a View host
- *     calls it; `TrideSceneView` does it itself).
- *   - `pixelCopy(bitmap, listener, handler)` — the scene's last frame (`PixelCopy` of either surface).
- *   - `pixelScale` — drawable pixels per dp (`null` = the screen's): a soft scene at 2 on a 3× phone draws
- *     44 % of the pixels. A SurfaceView's buffer is scaled up by the compositor; a TextureView is laid out at the
- *     buffer's size and scaled up to the view, since it sets its buffer to its own size (`onMeasure`).
- *   - `orbitFreeCamera` / `useSceneCamera` — look around with the view's own camera, and back.
- *   - `preferredFps` — frames drawn a second, and the most the scene's logic is woken (it still steps 60 Hz);
- *     `null` = every vsync, as before; changes live (`FramePacer`); Filament's dynamic resolution aims at the
- *     rate's frame time on this display (`RenderRate.filamentPace`; no rate = 16.7 ms, as before).
- *   - `renderOverrides` — the host's render knobs over the scene's render settings, handed to every scene the
- *     view shows (`TrideKitScene.setRenderOverrides`); changes live, on the same view and scene.
- *   - Every scene is built from the core's scene record; one the core hands no record of is not shown
- *     (`onLoadError` hears `IllegalStateException("scene not built: …")`, `scene` is `null` again, the scene shown
- *     before is gone). The setter throws only for a scene it cannot take at all (closed, or a disposed view).
+ * Public API, each documented where it is declared: `scene`, `synchronousBuild`, `onLoadError`, `renderPolicy`,
+ * `preferredFps`, `pixelScale`, `renderOverrides`, `orbitFreeCamera` / `useSceneCamera`, `pixelCopy`, `onFrameDrawn`,
+ * `dispose` (a View host calls it; `TrideSceneView` does it itself).
  *
  * Non-obvious constraints:
- *   - Surface: a `TextureView` composes with the views around it — a scene with a transparent
- *     background shows the app under it, and the app's views over it; a `SurfaceView` is its own layer, a
- *     transparent one is put on top of the window (`setZOrderOnTop`, Filament's `UiHelper`): what is under it
- *     shows, nothing of the app lies over it. The surface is opaque unless the scene's frame is transparent
- *     (`UiHelper.setOpaque` before `attachTo`, the swap chain `CONFIG_TRANSPARENT`); a scene with the other
- *     flag gets a new surface (a new `UiHelper` and child view) before it is attached.
- *   - Backend: `Backend.AUTO` = Vulkan on a device that declares Vulkan 1.1 hardware on Android 10+,
- *     OpenGL ES otherwise and on the emulator. A Vulkan driver that fails inside Filament aborts the
- *     process (a native check, not an exception), so the choice is made before the engine exists;
- *     `Backend.VULKAN` asks for Vulkan without that check.
- *   - The scene hears its size and the finger in dp (view px ÷ `displayMetrics.density`): the core's
- *     tap tolerance is in points, the unit iOS and the browser send — in px a finger's jitter on a 3×
- *     screen turned a tap into a drag. Pixelation's block side is in dp too: the bridge hears the
- *     buffer's pixels per dp with every resize (the density, or the pixel scale).
- *   - One engine per process and backend (`SharedEngine`): every view draws with it, through its own
- *     Renderer and swap chain (`SurfaceTarget`). One scene per bridge: setting a scene on a view whose bridge
- *     already took one disposes that bridge and builds the next on the same target (`replaceBridge`) — the
- *     swap chain stays, nothing waits for the GPU.
- *   - The window going: a TextureView's waits for nothing — its SurfaceTexture is released once
- *     the driver has destroyed the swap chain on it (`onSurfaceTextureDestroyed` returns false); a SurfaceView's
- *     waits for the engine's queue, as Android asks of `surfaceDestroyed` (a neighbour's compile too).
- *   - A resize to another size makes the swap chain again on the same surface (`SwapChainSize`): Vulkan on
- *     Android reads the window's size from what the surface cached before the resize, so the frame after a
- *     turn was drawn at the size of the orientation before. Both backends take the one path.
- *   - Choreographer, touch and every Filament call run on the main thread; the scene's tick runs on TrideKit's
- *     preparation thread and lands one frame later (`TrideKitScene.tickMode`); its build on TrideKit's build thread,
- *     applied in steps on the vsyncs while it lasts (the scene neither ticks nor draws meanwhile, whatever the rate
- *     and the distance from the screen). The surface's opacity is taken when the build starts to apply.
- *   - A render rate skips vsyncs by elapsed time: a skipped vsync neither ticks nor draws (it only polls the
- *     drawn-frame fence). Above the screen's rate = every vsync; 0 or less = the default and one diagnostic.
- *   - The scene's frame statistics count here: a due frame's wake late by display periods the loop never heard
- *     (the period of the display's refresh rate, followed while the view is attached: an adaptive-rate screen
- *     going from 120 to 60 Hz changes it, and Filament's pace with it), Filament's answer to each frame (the bridge).
- *   - The frame loop (the scene's tick and the frame) runs while the view is attached to a window that is
- *     shown: a stopped activity — the app in the background — takes no steps and draws nothing (iOS's display
- *     link stops with the app the same way); back on screen the scene goes on from where it stood.
- *   - By the view's distance from the screen (`ScreenDistance`), taken at every wake of the loop, whatever the
- *     policy: only a view showing on screen draws; one within a screen of it draws its first frame and stands; one
- *     further gives back its swap chain, Renderer and pixelation targets, and its surface keeps the last frame.
- *     The scene ticks on. Memory trims (`MemoryTrim`): the app hidden, every view gives them back; in the
- *     background, a view out of its window also unloads its scene, built again from the core's when it is back.
+ *   - A transparent `SurfaceView` goes on top of the window; a scene with the other opacity gets a new surface.
+ *   - `Backend.AUTO`: Vulkan with 1.1 hardware on Android 10+, else OpenGL ES (the emulator too). A Vulkan driver that
+ *     fails inside Filament aborts the process, so the choice is made before the engine exists.
+ *   - The scene hears sizes and the finger in dp: the core's tap tolerance is in points.
+ *   - One engine per process and backend (`SharedEngine`), one scene per bridge: another scene gets a new bridge on the
+ *     same swap chain (`replaceBridge`).
+ *   - A `SurfaceView`'s window waits for the engine's queue in `surfaceDestroyed`; a `TextureView`'s for nothing. A
+ *     resize makes the swap chain again (`SwapChainSize`): Vulkan reads the window's size from a stale cache.
+ *   - Everything here runs on the main thread; the tick and the build have threads of their own.
+ *   - The loop runs while the view's window is shown. By its distance from the screen (`ScreenDistance`) a view draws,
+ *     stands after its first frame, or gives back its swap chain, Renderer and targets; memory trims: `MemoryTrim`.
  */
 package studio.tride.kit
 
@@ -112,6 +57,10 @@ public class FilamentSurfaceView @JvmOverloads constructor(
 ) : FrameLayout(context) {
 
     public enum class Backend { AUTO, VULKAN, OPENGL }
+    /**
+     * `ON_DEMAND` draws what changed; `CONTINUOUS` also every frame while the scene plays. A still scene stands under
+     * both: with screen-space reflections or temporal anti-aliasing a few frames after a change, when its picture settled.
+     */
     public enum class RenderPolicy { ON_DEMAND, CONTINUOUS }
     /** `TEXTURE_VIEW` composes with the app's views; `SURFACE_VIEW` is its own layer (a transparent one on top). */
     public enum class SurfaceKind { TEXTURE_VIEW, SURFACE_VIEW }
@@ -153,6 +102,8 @@ public class FilamentSurfaceView @JvmOverloads constructor(
     internal val screenDistance: ScreenDistance? get() = lastPlace?.distance
     /** A frame was drawn on the current swap chain: a near view stands after it. */
     private var drewOnSwapChain = false
+    /** The surface there is now shows a picture, its swap chain given back or not; a new surface is empty. */
+    private var surfaceHasPicture = false
     /** A background trim unloaded the scene while the view was out of its window: built again on its return. */
     internal var sceneUnloaded = false
         private set
@@ -279,7 +230,10 @@ public class FilamentSurfaceView @JvmOverloads constructor(
     public var onLoadError: ((Exception) -> Unit)? = null
 
     /**
-     * `true`: the scene is built whole on the main thread inside the `scene` setter (its failure thrown from it).
+     * `true`: the scene is built on the main thread inside the `scene` setter (its failure thrown from it). The setter
+     * does the whole work but never waits long for what does not come — a part of the first frame that is late more than
+     * 0.1 s, pictures being read for more than 0.5 s (all scenes and calls of five seconds together): the view then finishes the scene with its next frames and shows it
+     * once whole, as with `false`.
      * `false`: built off the main thread and applied on the view's frames — an option for now, off until it keeps
      * half a frame on every scene. Default [defaultSynchronousBuild].
      */
@@ -367,13 +321,14 @@ public class FilamentSurfaceView @JvmOverloads constructor(
             }
         }
         val assets = AndroidKitAssets(context.assets)
+        // An empty opaque `SurfaceView` is a black hole in the window, so an empty surface takes the scene's opacity
+        // here; one with a picture keeps it while the next scene is built in the background (`applying`).
+        if ((synchronousBuild || !surfaceHasPicture) && shown.drawsTransparent() == opaque) makeSurface(opaque = !opaque)
         if (!synchronousBuild) { shown.build(target, assets, listener); return }
-        if (shown.drawsTransparent() == opaque) makeSurface(opaque = !opaque)
         try {
-            shown.attach(target, assets)
-            listener.built()
+            shown.attach(target, assets, listener)
         } catch (e: Exception) {
-            // The way back is the old path whole: the setter throws (and the scene is not the view's).
+            // A synchronous build that fails is thrown by the setter, and the scene is not the view's.
             if (shownScene === shown && !again) {
                 shown.detach(target)
                 shownScene = null
@@ -393,10 +348,10 @@ public class FilamentSurfaceView @JvmOverloads constructor(
      */
     private fun replaceBridge() {
         reportFloor = frameCount
-        sceneCamera = null
         val target = bridge.takeTarget()
         bridge.dispose()
         bridge = FilamentSceneBridge(requestedBackend, target)
+        bridge.loopStanding = loopStood
         handPace()
         bridgeUsed = false
         if (bufferWidth > 0 && bufferHeight > 0) bridge.resize(bufferWidth, bufferHeight, pixelsPerDp(bufferWidth))
@@ -422,6 +377,8 @@ public class FilamentSurfaceView @JvmOverloads constructor(
 
     private val surfaceCallback = object : UiHelper.RendererCallback {
         override fun onNativeWindowChanged(surface: Surface) {
+            // A `TextureView` that changes its size tells of the surface it had: its picture still stands.
+            if (surface !== currentSurface) surfaceHasPicture = false
             currentSurface = surface
             // Far from the screen, the window waits for the view to come near.
             if (measureDistance() == ScreenDistance.FAR) giveBackSurface() else makeSwapChain(surface)
@@ -429,6 +386,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         override fun onDetachedFromSurface() {
             swapChainSize.gone()
             currentSurface = null
+            surfaceHasPicture = false
             bridge.detachSurface(waitForDriver = surfaceKind == SurfaceKind.SURFACE_VIEW)
         }
         override fun onResized(width: Int, height: Int) {
@@ -475,6 +433,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         this.opaque = opaque
         uiHelper = UiHelper(UiHelper.ContextErrorPolicy.DONT_CHECK)
         target = newTarget()
+        surfaceHasPicture = false
         attachSurface(target)
         applyPixelScale()
         TrideLog.debug(TAG) { "FilamentSurfaceView: ${if (opaque) "opaque" else "transparent"} $surfaceKind for the scene" }
@@ -526,9 +485,15 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         override fun doFrame(frameTimeNanos: Long) {
             if (disposed || !looping) return
             vsyncCount++
+            // The display's clock for the scene's share of a frame and for late wakes: its frames as their vsyncs come,
+            // one measure for every view on the display; a check's rate is taken at its word.
+            val measure = if (displayRateForChecks == null && scene != null) displayFrames() else null
+            val measured = measure?.heard(frameTimeNanos, pacedDisplayHz)
+            scene?.takeUnless { it.isClosed }?.displayFrame(frameTimeNanos, measured ?: FramePeriod.said(pacedDisplayHz))
+            pacer.setDisplayRate(pacedDisplayHz, measure?.lateNs)
             val building = scene?.isBuildingInto(bridge) == true
             // A scene being built here: this vsync's share of its build, nothing ticked or drawn until it is whole.
-            if (building) scene?.stepBuild(bridge, buildBudgetNs())
+            if (building) scene?.stepBuild(bridge)
             if (!building && pacer.admit(frameTimeNanos)) {
                 wakeCount++
                 val distance = measureDistance()
@@ -537,12 +502,12 @@ public class FilamentSurfaceView @JvmOverloads constructor(
                 shown?.onFrame(frameTimeNanos, pacer.maxStepMs)
                 // Nothing is drawn before a scene is: an empty frame reported "on screen" let a host drop its
                 // placeholder seconds before the scene's first frame (its shaders still compiling).
-                // A paused scene draws the same picture again: CONTINUOUS draws every frame only while the scene plays
-                // or TAA is on (its jitter and history make still frames differ). A near view draws one frame on its
-                // swap chain (its compile off the swipe), then stands.
+                // CONTINUOUS draws every frame only while the scene plays: a paused one draws what changes and the frames
+                // its picture settles in, as ON_DEMAND does. A near view draws one frame on its swap chain (its compile
+                // off the swipe), then stands: the rest of them on screen.
                 val due = when (distance) {
-                    ScreenDistance.ON_SCREEN -> bridge.needsRender || renderPolicy == RenderPolicy.CONTINUOUS &&
-                        (shown?.isPlaying == true || bridge.temporalAntiAliasing)
+                    ScreenDistance.ON_SCREEN ->
+                        bridge.needsRender || renderPolicy == RenderPolicy.CONTINUOUS && shown?.isPlaying == true
                     ScreenDistance.NEAR -> !drewOnSwapChain
                     ScreenDistance.FAR -> false
                 }
@@ -552,6 +517,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
                 if (shown != null && shown.attachedBridge === bridge && uiHelper.isReadyToRender && due && bridge.render(frameTimeNanos)) {
                     frameCount++
                     drewOnSwapChain = true
+                    surfaceHasPicture = true
                 }
             }
             frameFence?.let { fence ->
@@ -570,7 +536,10 @@ public class FilamentSurfaceView @JvmOverloads constructor(
                 bridge.engine.flush()
                 fencedFrame = frameCount
             }
-            if (looping) choreographer.postFrameCallback(this)
+            if (looping) {
+                choreographer.postFrameCallback(this)
+                measure?.asked()
+            }
         }
     }
 
@@ -645,9 +614,6 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         reportSize()
     }
 
-    /** The main thread a build may take in one vsync: half a display frame. */
-    private fun buildBudgetNs(): Long = (500_000_000.0 / displayRate().coerceAtLeast(1f)).toLong()
-
     /**
      * Tick and draw from the next vsync — while attached to a shown window only. Choreographer keeps
      * delivering vsyncs to a stopped activity: without this a playing scene stepped at 60 Hz in the background.
@@ -658,6 +624,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         pacer.reset()
         if (loopStood) {
             loopStood = false
+            bridge.loopStanding = false
             scene?.takeUnless { it.isClosed }?.loopResumed()
             // Back on screen, one frame at least: a SurfaceView's new surface asked for it by itself, a TextureView
             // keeps its surface across a stop and would show the old frame until the scene next moves.
@@ -670,6 +637,7 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         if (!looping) return
         looping = false
         loopStood = true
+        bridge.loopStanding = true
         choreographer.removeFrameCallback(frameCallback)
     }
 
@@ -677,10 +645,15 @@ public class FilamentSurfaceView @JvmOverloads constructor(
     private fun handPace() {
         val displayHz = displayRate()
         pacedDisplayHz = displayHz
+        // A view in no window yet knows no display: the 60 Hz it assumes for itself is no word on a screen others are on.
+        if (displayRateForChecks == null) displayFrames()?.displayChanged(displayHz)
         pacer.setDisplayRate(displayHz)
         val (hz, interval) = RenderRate.filamentPace(pacer.fps, displayHz)
         bridge.setFrameRate(hz, interval)
     }
+
+    /** The frames of this view's display as they come; `null` outside a window. */
+    private fun displayFrames(): FramePeriod? = FramePeriod.of(display?.displayId, vsyncQueue)
 
     /** The display's refresh rate now (checks may stand in for it). */
     private fun displayRate(): Float = displayRateForChecks ?: display?.refreshRate ?: 60f
@@ -804,35 +777,36 @@ public class FilamentSurfaceView @JvmOverloads constructor(
         super.onDetachedFromWindow()
     }
 
-    /** The scene camera [orbitFreeCamera] stepped aside from — [useSceneCamera] brings it back. */
-    private var sceneCamera: String? = null
-    /** The view's own camera's last orbit (yaw, pitch, distance scale): a scene built again takes it. */
+    /**
+     * The view's own camera's last orbit (yaw, pitch, distance scale) — set while the view looks through it (its
+     * free camera); a scene built again takes it.
+     */
     private var freeOrbit: Triple<Float, Float, Float>? = null
 
     /**
      * Look through the view's own camera, orbited around what it framed: [yaw] / [pitch] radians from the
      * framed pose (0, 0, 1 = as framed, eye above the centre included), [distanceScale] × its eye → centre
-     * distance. A scene camera that drew steps aside until [useSceneCamera], and the view's camera takes its
-     * pose and lens over first — (0, 0, 1) is then where that camera stood, as iOS `useFreeCamera`. The
-     * scene's next tick sees this camera (Look at Camera tags turn toward it).
+     * distance. Turning it on, the view's camera takes the pose and lens of the camera the view shows first —
+     * (0, 0, 1) is then where that camera stood, as iOS `useFreeCamera`. The scene's next tick sees this camera
+     * (Look at Camera tags turn toward it) and moves the view onto it; a switch of the
+     * scene's camera meanwhile waits until [useSceneCamera].
      */
     public fun orbitFreeCamera(yaw: Float, pitch: Float, distanceScale: Float = 1f) {
         if (disposed) return
         freeOrbit = Triple(yaw, pitch, distanceScale)
-        bridge.activeCameraId?.let { id ->
-            sceneCamera = id
-            bridge.useFreeCamera()
-        }
+        if (!bridge.hostCameraLooks) bridge.useFreeCamera()
         bridge.setViewCameraOrbit(yaw.toDouble(), pitch.toDouble(), distanceScale.toDouble())
     }
 
-    /** Back to the scene camera [orbitFreeCamera] stepped aside from; nothing when none did. */
+    /**
+     * Stop looking through the view's own camera: from the scene's next tick the view shows the scene's camera
+     * active then — one a state machine or a binding switched to meanwhile included; a scene
+     * without a camera keeps the view's.
+     */
     public fun useSceneCamera() {
         if (disposed) return
         freeOrbit = null
-        val id = sceneCamera ?: return
-        sceneCamera = null
-        bridge.setActiveCamera(id)
+        bridge.hostCameraLooks = false
     }
 
     /** Release Filament; the view is dead afterwards. A scene it showed stays usable and draws nothing. */

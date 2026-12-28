@@ -25,7 +25,7 @@ val scene = TrideKitScene(bytes)   // throws on a broken or newer file (see "Err
 | `scroll(offset, extent, sceneTop, sceneHeight)`, `dragAxes()` | report the scrolling container as it moves; ask which swipes the scene's own drags claim — same section |
 | `onEvent { … }` | the scene's events (`TrideKitEvent`: `name`, `payload`); returns a `Subscription` (`cancel()`) |
 | `onStateChange { … }` | state transitions per layer (`TrideKitStateChange`: `layerIndex`, `layerId`, `from`, `to`, `transition`) |
-| `onDiagnostic { … }` | problems the scene meets (see "Errors") |
+| `onDiagnostic { … }` | problems the scene meets (see "Errors" and "Problem codes") |
 | `currentState()` | the current state of the last layer (the runtime's main one) |
 | `layerCount`, `layerId(i)`, `layerName(i)`, `currentState(layerId)` | every layer and its current state |
 | `reset()` | back to the scene's start: every layer to its initial state (entered again), every binding to its declared default (what `setBinding` and `setInputs` wrote included), every node to its authored pose — then one step `0` |
@@ -122,7 +122,7 @@ A composable over `FilamentSurfaceView` (a `SurfaceView`) that draws the scene w
 | | |
 |---|---|
 | `scene` | the scene; a new scene = a new view and a new Filament engine |
-| `renderPolicy` | `ON_DEMAND` (default) — a frame is drawn only when a step changed something; `CONTINUOUS` — every display frame |
+| `renderPolicy` | `ON_DEMAND` (default) — a frame is drawn only when a step changed something; `CONTINUOUS` — every display frame while the scene plays |
 | `pixelScale` | drawable pixels per dp; below the screen's (e.g. `2f` on a 3× phone) is cheaper for the GPU; `null` — the screen's (also after another value) |
 | `preferredFps` | frames drawn a second, e.g. `30` on a slow or hot phone; the scene's logic is woken no more often but still runs 60 steps a second (animations and timings stay the same while the phone keeps that rate, see "Order of calls and the first frame"). `null` (default) — every display frame; above the screen's rate — the screen's; 0 or less — the default and one diagnostic. Change it at any time: the scene is not reloaded (also `FilamentSurfaceView.preferredFps`) |
 | `renderOverrides` | render switches over the scene's own settings, see "Render knobs"; `null` (default) — the scene's settings. Change it at any time: the scene is not reloaded (also `FilamentSurfaceView.renderOverrides`) |
@@ -149,8 +149,8 @@ power.addThermalStatusListener(context.mainExecutor) { status ->
 }
 ```
 
-Pause and the GPU: a paused scene takes no steps; with `ON_DEMAND` the view then draws no new frames and
-the GPU rests, with `CONTINUOUS` it redraws the same frame every display frame.
+Pause and the GPU: a paused scene takes no steps, and the view draws only what changes, with `CONTINUOUS` as
+with `ON_DEMAND`: once its picture stands, the GPU rests.
 
 `FilamentSurfaceView.onFrameDrawn` reports a frame of the scene once the GPU driver has executed it — the
 moment the scene is actually on screen. The view draws nothing before it has a scene, so the first report
@@ -164,6 +164,21 @@ releases Filament — call it yourself when the view goes away. Another scene ma
 later (or `null`, then a scene): the old Filament engine is released and the new scene is drawn by a fresh
 one on the same surface; the old scene is not closed. Frame counts go on across scenes. A closed scene or a
 disposed view is refused with `IllegalStateException`, and the scene shown stays.
+
+`view.scene = scene` does the whole work of showing the scene before it returns, but does not wait long for what does
+not come: a part of the first frame late by more than 0.1 s, or pictures still being read after 0.5 s (one half-second
+for all scenes, views and calls in any five seconds), are left to the view's next frames.
+
+| While a late first frame is on its way | |
+|---|---|
+| the view | keeps its last picture, or is empty after a change of size or transparency; never a part of the scene |
+| `onFrameDrawn` | comes later, with the scene's first frame; take a snapshot or hide a placeholder there |
+| `play()`, `pause()` | remembered |
+| `tickOnce`, `advance`, `reset` | run at once; their result is on screen with the first frame |
+| touches | reach the scene; `pick` answers an empty list |
+| `setImage`, `imageLoading`, `clearImage` | wait for the scene, the main thread is free |
+| a failure | comes to `onLoadError`, not from the setter |
+| the app in the background, the view closed | the scene is finished once the app is back; let go |
 
 ## Lifecycle
 
@@ -403,20 +418,50 @@ These throw:
 | any after `close()` (except `pause` / `close`) | `IllegalStateException` | the scene is closed |
 | a main-thread call (see "Threads") from another thread | `IllegalStateException` | the message names the thread |
 | `view.scene = scene` | `IllegalStateException` | the scene is closed or the view is disposed; the scene shown stays |
-| | `IllegalStateException` | `scene not built: …` — the runtime could not describe the scene to draw; nothing is shown, the scene itself stays usable |
+| | `IllegalStateException` | `scene not built: …` — the scene cannot be drawn in this build of TrideKit, or its first frame failed; nothing is shown, the scene itself stays usable |
 
 `TrideException.Internal` is an internal runtime failure; it does not occur in normal work.
 
-Everything else the scene meets is a `TrideKitDiagnostic(kind, subject, message)` in `onDiagnostic` (and
-a line in logcat, tags `tride.kit`, `tride.eval`), each one once, while the scene carries on:
+Everything else the scene meets is a `TrideKitDiagnostic(kind, subject, message, code)` in `onDiagnostic` (and
+a line in logcat, tags `tride.kit`, `tride.eval`), each one once, while the scene carries on. `code` names the problem
+where it has a name (see "Problem codes"), `null` otherwise:
 
 | `kind` | What | `subject` |
 |---|---|---|
 | `EVALUATION` | an expression or binding the scene could not evaluate | its address |
-| `LOAD` | an environment, material package, mesh or texture that could not be loaded — the built-in look is used instead | the asset |
-| `POINTER` | a change the scene made that this TrideKit cannot show (a light, camera, morph target or material it does not support) | its address |
+| `LOAD` | a node material's compiled package or a picture of it that could not be loaded: the material is drawn plainly | the material |
+| `LOAD` | the app's picture that could not be read: the placeholder shows; a track that cannot be decoded | `image.<input>`, `audio.<input>` |
 | `RUNTIME` | a step, touch or view-size call that failed | the call |
-| `RUNTIME` | the scene is drawn only in part (a kind of content or a material value this TrideKit does not draw yet); the same text is in `scene.partialDrawNotice` | `partialDraw` |
+| `RUNTIME` | a change the scene made that this TrideKit cannot show; its address is in the message | `core` |
+| `RUNTIME` | the scene is drawn only in part (a kind of content or a material value this TrideKit does not draw yet); the same text is in `scene.partialDrawNotice`. It comes after the first frame, later than the `scene` setter returns | `partialDraw` |
+| `RUNTIME` | the scene did not come whole in 10 s, or is not drawn any more: see the codes below | `frameExecutor` |
+
+`POINTER` stays in the enum and is not raised any more.
+
+### Problem codes
+
+`TrideKitDiagnostic.code` names a problem where it has a name, the same on iOS and the web, so an app tells
+problems apart without reading the message (its words may change between releases); `null` for the rest:
+
+```kotlin
+scene.onDiagnostic { problem ->
+    if (problem.code == "material.glass-simplified") report(problem.subject)
+}
+```
+
+| `code` | What | `subject` |
+|---|---|---|
+| `material.package-missing`, `material.package-stale`, `material.package-version`, `material.package-refused` | a node material the scene cannot draw as saved is drawn plainly: open the scene in the Tride editor of this version and export it again | the material |
+| `material.picture-refused` | a picture a node material samples is larger than 4096 px on a side, missing from the scene or not a PNG or JPEG: the material is drawn plainly; open the scene in the Tride editor of this version, which makes a large one smaller, and export it again | the material |
+| `material.package-renderer-refused` | this device's renderer could not load the scene's compiled material, or it did not come within 10 s, or a picture of it is larger than the device's textures: the material is drawn plainly. One that comes late takes its own look by itself | `/materialOverrides/<material>` |
+| `material.glass-simplified` | a material is glass (transmission, volume, index of refraction) on an object whose look draws no glass: it is drawn without it | `/materialOverrides/<material>` |
+| `host` | the scene is drawn only in part, without a picture or an environment map, say; the same text is in `partialDrawNotice` | `partialDraw` |
+| `scene.first-frame-stalled` | the scene did not come whole in 10 s: it shows what came of it and draws the rest when it comes | `frameExecutor` |
+| `runtime` | the scene is not drawn any more: the renderer refused a part of its data twice, the second time after a new start; the view keeps its last picture. The scene shown again in a view starts anew | `frameExecutor` |
+| `environment.map-without-diffuse` | an environment map without its own diffuse light: the light is taken from the map approximately | `/environments` |
+| `environment.light-not-built`, `environment.sky-not-drawn` | the environment's light or the sky could not be built: the light before it stays, the sky is not drawn | `/environments` |
+| `view.grading-not-built`, `view.pixelation-not-built` | the colour grading or the pixelation could not be built: the frame is drawn without it | `/render_settings` |
+| `core.notice` | a notice of the runtime (a file from a newer format, a setting not drawn yet, a change that cannot be shown) | `core` |
 
 `readProperty` answers `null` and `pick` an empty list when there is nothing to report. TrideKit's debug
 lines are off by default; turn them on with `adb shell setprop log.tag.tride.kit DEBUG`.

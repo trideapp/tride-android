@@ -2,7 +2,7 @@
  * The Android side of the shared bridge's seams (`HostSeams.kt`): the main `Looper`, a display-priority
  * `HandlerThread` for the scene's preparation, a default-priority one for its build, Logcat, the app's `AssetManager`, the ABIs the device runs.
  *
- * Public API (internal): `mainQueue`, `isMainThread()`, `preparationQueue(name)`, `buildQueue(name)`, `hostLogLine`,
+ * Public API (internal): `mainQueue`, `vsyncQueue`, `isMainThread()`, `preparationQueue(name)`, `buildQueue(name)`, `answersThread(name, job)`, `hostLogLine`,
  * `hostDebugPinned`, `runtimeUnavailable`, `loadHostNatives`, `fallbackBackend`, `hostEngineOptions`, `hostKeepsPipelines`,
  * `hostPipelinesUnsaved`, `hostDestroySwapChain`, `hostReleaseWindow`, `filamentVersion`, `AndroidKitAssets`; `rememberHostContext` (the first view); `isEmulator()` lives with the view
  * (`FilamentSurfaceView.kt`).
@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.Message
 import android.os.Process
 import android.util.Log
 import com.google.android.filament.Engine
@@ -37,6 +38,22 @@ private class HandlerQueue(private val handler: Handler) : HostQueue {
 /** The main thread's queue. */
 internal val mainQueue: HostQueue by lazy { HandlerQueue(Handler(Looper.getMainLooper())) }
 
+/**
+ * The main thread's queue whose jobs run in the order they are due with the vsyncs `Choreographer` hands over: a pending
+ * layout holds a plain message back until the next frame (its sync barrier), an asynchronous one it does not.
+ */
+internal val vsyncQueue: HostQueue by lazy {
+    val handler = Handler(Looper.getMainLooper())
+    object : HostQueue {
+        override fun post(job: Runnable): Boolean = postDelayed(job, 0L)
+
+        override fun postDelayed(job: Runnable, delayMs: Long): Boolean =
+            handler.sendMessageDelayed(Message.obtain(handler, job).apply { isAsynchronous = true }, delayMs)
+
+        override fun removeCallbacks(job: Runnable) = handler.removeCallbacks(job)
+    }
+}
+
 internal fun isMainThread(): Boolean = Looper.myLooper() === Looper.getMainLooper()
 
 /** A new thread [name] at display priority, and its queue. */
@@ -50,6 +67,15 @@ internal fun buildQueue(name: String): HostQueue {
     val thread = HandlerThread(name, Process.THREAD_PRIORITY_DEFAULT).apply { start() }
     return HandlerQueue(Handler(thread.looper))
 }
+
+/**
+ * A new daemon thread [name] for [job], the lowest priority of the app's own CPU share: waking, it does not take the main
+ * thread's core. At `THREAD_PRIORITY_BACKGROUND` itself Android moves a thread to the small cores and a decode takes longer.
+ */
+internal fun answersThread(name: String, job: Runnable): Thread = Thread({
+    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND + Process.THREAD_PRIORITY_MORE_FAVORABLE)
+    job.run()
+}, name).apply { isDaemon = true }
 
 /** One line to Logcat. */
 internal fun hostLogLine(level: TrideKitLogLevel, tag: String, message: String) {
@@ -131,4 +157,6 @@ internal val filamentVersion: String get() = BuildConfig.FILAMENT_VERSION
 /** The AAR's assets (`assets/tride/…`). */
 internal class AndroidKitAssets(private val assets: AssetManager) : KitAssets {
     override fun read(path: String): ByteArray? = try { assets.open(path).use { it.readBytes() } } catch (e: Exception) { null }
+
+    override fun names(folder: String): Set<String>? = try { assets.list(folder)?.toSet() } catch (e: Exception) { null }
 }

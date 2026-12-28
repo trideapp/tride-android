@@ -947,12 +947,6 @@ internal open class UniffiVTableCallbackInterfaceTrideStateChangeListener(
 
 
 
-
-
-
-
-
-
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -1003,33 +997,31 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_current_state(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_method_tridescene_datablock_mesh(`ptr`: Pointer,`uid`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_default_framing(`ptr`: Pointer,`aspect`: Double,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_default_render_settings(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_method_tridescene_deformed_mesh(`ptr`: Pointer,`nodeUid`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_drag_axes(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_tride_ffi_fn_method_tridescene_draws_transparent(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
     fun uniffi_tride_ffi_fn_method_tridescene_emit_event(`ptr`: Pointer,`name`: RustBuffer.ByValue,`payload`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_end_audio(`ptr`: Pointer,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_environment(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_method_tridescene_environment_frame(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_fire_trigger(`ptr`: Pointer,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
-    fun uniffi_tride_ffi_fn_method_tridescene_generated_geometry(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_tride_ffi_fn_method_tridescene_frame_handles(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_method_tridescene_generator_flow(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_method_tridescene_generator_frames(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_method_tridescene_generator_module_colors(`ptr`: Pointer,`id`: RustBuffer.ByValue,`symbol`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    fun uniffi_tride_ffi_fn_method_tridescene_frame_pack_resources(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_tride_ffi_fn_method_tridescene_frame_pack_still(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Byte
+    fun uniffi_tride_ffi_fn_method_tridescene_frame_port(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
+    fun uniffi_tride_ffi_fn_method_tridescene_frame_problems(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_generator_module_transforms(`ptr`: Pointer,`id`: RustBuffer.ByValue,`symbol`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1053,8 +1045,6 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_list_bindings(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_method_tridescene_list_deformed_nodes(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_list_generators(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_list_parametric_nodes(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1064,10 +1054,6 @@ internal interface UniffiLib : Library {
     fun uniffi_tride_ffi_fn_method_tridescene_material_graph_problems(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_material_graph_slugs(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_method_tridescene_material_graph_values(`ptr`: Pointer,`slug`: RustBuffer.ByValue,`family`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_method_tridescene_material_params(`ptr`: Pointer,`slug`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_node_worlds(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -1083,12 +1069,12 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_render_settings_with(`ptr`: Pointer,`overrides`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
-    fun uniffi_tride_ffi_fn_method_tridescene_request_full_frame(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_reset(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_reset_audio(`ptr`: Pointer,`input`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_tride_ffi_fn_method_tridescene_resource_bytes(`ptr`: Pointer,`kind`: Int,`id`: Int,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_method_tridescene_resume(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_scene_record(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
@@ -1105,16 +1091,14 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_set_binding(`ptr`: Pointer,`name`: RustBuffer.ByValue,`value`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
-    fun uniffi_tride_ffi_fn_method_tridescene_set_changed_only(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_set_core_levers(`ptr`: Pointer,`levers`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-    ): Unit
-    fun uniffi_tride_ffi_fn_method_tridescene_set_draw_visibility(`ptr`: Pointer,`enabled`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_set_image(`ptr`: Pointer,`name`: RustBuffer.ByValue,`width`: Int,`height`: Int,uniffi_out_err: UniffiRustCallStatus, 
     ): Long
     fun uniffi_tride_ffi_fn_method_tridescene_set_inputs_json(`ptr`: Pointer,`valuesJson`: RustBuffer.ByValue,`strict`: Byte,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_tride_ffi_fn_method_tridescene_set_render_overrides(`ptr`: Pointer,`overrides`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_set_viewport(`ptr`: Pointer,`width`: Float,`height`: Float,`camera`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tride_ffi_fn_method_tridescene_subscribe_events(`ptr`: Pointer,`listener`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -1145,6 +1129,10 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_tride_ffi_fn_func_euler_to_quat(`euler`: RustBuffer.ByValue,`order`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_tride_ffi_fn_func_frame_built_ins(uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_tride_ffi_fn_func_frame_functions(uniffi_out_err: UniffiRustCallStatus, 
+    ): Long
     fun uniffi_tride_ffi_fn_func_material_object_seed(`uid`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Double
     fun uniffi_tride_ffi_fn_func_material_package_info(`bytes`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1277,6 +1265,10 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_tride_ffi_checksum_func_euler_to_quat(
     ): Short
+    fun uniffi_tride_ffi_checksum_func_frame_built_ins(
+    ): Short
+    fun uniffi_tride_ffi_checksum_func_frame_functions(
+    ): Short
     fun uniffi_tride_ffi_checksum_func_material_object_seed(
     ): Short
     fun uniffi_tride_ffi_checksum_func_material_package_info(
@@ -1313,15 +1305,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_current_state(
     ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_datablock_mesh(
-    ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_default_framing(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_default_render_settings(
     ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_deformed_mesh(
-    ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_drag_axes(
+    ): Short
+    fun uniffi_tride_ffi_checksum_method_tridescene_draws_transparent(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_emit_event(
     ): Short
@@ -1329,17 +1319,17 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_environment(
     ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_environment_frame(
-    ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_fire_trigger(
     ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_generated_geometry(
+    fun uniffi_tride_ffi_checksum_method_tridescene_frame_handles(
     ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_generator_flow(
+    fun uniffi_tride_ffi_checksum_method_tridescene_frame_pack_resources(
     ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_generator_frames(
+    fun uniffi_tride_ffi_checksum_method_tridescene_frame_pack_still(
     ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_generator_module_colors(
+    fun uniffi_tride_ffi_checksum_method_tridescene_frame_port(
+    ): Short
+    fun uniffi_tride_ffi_checksum_method_tridescene_frame_problems(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_generator_module_transforms(
     ): Short
@@ -1363,8 +1353,6 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_list_bindings(
     ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_list_deformed_nodes(
-    ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_list_generators(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_list_parametric_nodes(
@@ -1374,10 +1362,6 @@ internal interface UniffiLib : Library {
     fun uniffi_tride_ffi_checksum_method_tridescene_material_graph_problems(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_material_graph_slugs(
-    ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_material_graph_values(
-    ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_material_params(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_node_worlds(
     ): Short
@@ -1393,11 +1377,11 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_render_settings_with(
     ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_request_full_frame(
-    ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_reset(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_reset_audio(
+    ): Short
+    fun uniffi_tride_ffi_checksum_method_tridescene_resource_bytes(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_resume(
     ): Short
@@ -1415,15 +1399,13 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_set_binding(
     ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_set_changed_only(
-    ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_set_core_levers(
-    ): Short
-    fun uniffi_tride_ffi_checksum_method_tridescene_set_draw_visibility(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_set_image(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_set_inputs_json(
+    ): Short
+    fun uniffi_tride_ffi_checksum_method_tridescene_set_render_overrides(
     ): Short
     fun uniffi_tride_ffi_checksum_method_tridescene_set_viewport(
     ): Short
@@ -1477,6 +1459,12 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_func_euler_to_quat() != 25503.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_tride_ffi_checksum_func_frame_built_ins() != 13979.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_tride_ffi_checksum_func_frame_functions() != 56007.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_tride_ffi_checksum_func_material_object_seed() != 29860.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1498,7 +1486,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_func_tone_curve() != 5998.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_active_camera() != 58061.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_active_camera() != 9300.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_adapt() != 24906.toShort()) {
@@ -1531,19 +1519,16 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_current_state() != 7297.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_datablock_mesh() != 35639.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_default_framing() != 47294.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_default_render_settings() != 47723.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_deformed_mesh() != 41307.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_drag_axes() != 33109.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_drag_axes() != 33109.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_draws_transparent() != 26081.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_emit_event() != 15225.toShort()) {
@@ -1552,25 +1537,25 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_end_audio() != 19419.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_environment() != 39062.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_environment_frame() != 21429.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_environment() != 43579.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_fire_trigger() != 21272.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_generated_geometry() != 63076.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_frame_handles() != 58771.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_generator_flow() != 19517.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_frame_pack_resources() != 26199.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_generator_frames() != 56273.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_frame_pack_still() != 47712.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_generator_module_colors() != 21482.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_frame_port() != 29533.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_frame_problems() != 31786.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_generator_module_transforms() != 36317.toShort()) {
@@ -1606,13 +1591,10 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_list_bindings() != 19929.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_list_deformed_nodes() != 18167.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_list_generators() != 55859.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_list_parametric_nodes() != 53329.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_list_parametric_nodes() != 31628.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_material_graph() != 12346.toShort()) {
@@ -1622,12 +1604,6 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_material_graph_slugs() != 3647.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_material_graph_values() != 62484.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_material_params() != 45436.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_node_worlds() != 40062.toShort()) {
@@ -1651,13 +1627,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_render_settings_with() != 1624.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_request_full_frame() != 18476.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_reset() != 50110.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_reset_audio() != 61102.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_resource_bytes() != 37780.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_resume() != 10048.toShort()) {
@@ -1684,13 +1660,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_binding() != 53321.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_changed_only() != 20563.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_core_levers() != 29463.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_draw_visibility() != 12155.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_image() != 61389.toShort()) {
@@ -1699,7 +1669,10 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_inputs_json() != 64079.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_viewport() != 49384.toShort()) {
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_render_overrides() != 1526.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_tride_ffi_checksum_method_tridescene_set_viewport() != 19186.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tride_ffi_checksum_method_tridescene_subscribe_events() != 31122.toShort()) {
@@ -2201,10 +2174,8 @@ private class AndroidSystemCleanable(
 public interface TrideSceneInterface {
     
     /**
-     * Authored active camera slug (`manifest.scene.active_camera`).
-     * `None` = the host keeps its default viewport camera. Runtime
-     * switches arrive as `/scene/active_camera` mutations in [`Self::tick`];
-     * this is the load-time seed.
+     * The scene's active camera now: the authored one at load, then the one a state or a binding
+     * switched to by the last tick. `None` = the host keeps its default viewport camera.
      */
     fun `activeCamera`(): kotlin.String?
     
@@ -2296,17 +2267,6 @@ public interface TrideSceneInterface {
     fun `currentState`(): kotlin.String
     
     /**
-     * Datablock `uid` decoded into flat triangle streams + the palette entry of its
-     * material — the mesh the host instances at every module frame (data-texture
-     * instancing); a parametric datablock at its effective recipe
-     * (pull again after `/datablocks/{uid}/geometry`). `None` when the uid is
-     * unknown / malformed or the decode fails (the host logs it). A view built again reads every
-     * mesh. The one core path the WASM `RuntimeHandle.datablockMesh` takes too
-     * (`tride_runtime_api::SourceData::datablock_mesh`).
-     */
-    fun `datablockMesh`(`uid`: kotlin.String): TrideDatablockMesh?
-    
-    /**
      * The camera to draw through while the scene has no active camera, for a view `aspect`
      * wide (width / height). Ask at load and when the aspect changes; keep no own framing rule.
      *
@@ -2323,17 +2283,16 @@ public interface TrideSceneInterface {
     fun `defaultRenderSettings`(): TrideRenderSettings
     
     /**
-     * The bent mesh of node `node_uid` — pull it after a
-     * `/deformed/{node_uid}/geometry` announcement with `active: true`; the streams and look as
-     * [`Self::datablock_mesh`] gives them (the node's datablock bent by its deformers). `None` =
-     * no deformer reaches the node: the host draws its own mesh.
-     */
-    fun `deformedMesh`(`nodeUid`: kotlin.String): TrideDatablockMesh?
-    
-    /**
      * The view axes the scene's drag interactions claim (none when the runtime is unreachable).
      */
     fun `dragAxes`(): TrideDragAxes
+    
+    /**
+     * Whether the scene's frame has alpha (its background is transparent): one answer for the
+     * scene's life, read without the scene's lock. A view makes its surface translucent by it
+     * before the first frame, whatever the scene is busy with.
+     */
+    fun `drawsTransparent`(): kotlin.Boolean
     
     /**
      * Emit a declared outgoing event (same contract as
@@ -2351,19 +2310,11 @@ public interface TrideSceneInterface {
     fun `endAudio`(`input`: kotlin.String)
     
     /**
-     * The map that lights the scene, as the native hosts read it until they draw
-     * [`Self::environment_frame`]: the frame's light when it is a map, with the
-     * Euler rotation of the environment it comes from; `None` when no map lights the scene. The
-     * hosts enumerate it at load to build the Filament `IndirectLight` + skybox (preset →
-     * bundled KTX, custom → `.trd` `assets/ibl/<uid>_*.ktx`).
+     * The map that lights the scene now: a preset or the scene's own (`assets/ibl/<uid>_*.ktx`),
+     * with the Euler rotation of the environment it comes from; `None` when no map lights the
+     * scene. The executor draws it; this is for an app that says what the scene is lit by.
      */
     fun `environment`(): TrideEnvironmentDescriptor?
-    
-    /**
-     * What the scene's environments light and show now — read at load and after a
-     * mutation under the environment's pointers. `None` only when the scene's lock is poisoned.
-     */
-    fun `environmentFrame`(): TrideEnvironmentFrame?
     
     /**
      * Alias for [`Self::trigger`] — editor naming; `trigger` kept for existing Swift.
@@ -2371,30 +2322,57 @@ public interface TrideSceneInterface {
     fun `fireTrigger`(`name`: kotlin.String)
     
     /**
-     * Trunk geometry of generator `id` at its current epoch, or `None`
-     * when the id is unknown / the recipe failed to evaluate (see tick diagnostics).
+     * Each handle of the scene's packets with its address (`node/{uid}`, `light/{id}`, …): what
+     * a host's check names the executor's objects by (`tride_exec_entity_of`). Empty
+     * before an executor's first packet, and in a build without the frame channel.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
      */
-    fun `generatedGeometry`(`id`: kotlin.String): TrideGeneratedGeometry?
+    fun `frameHandles`(): List<TrideFrameHandle>
     
     /**
-     * Pulse table of generator `id`; `None` = nothing to draw.
+     * The first portion of the full frame of the executor that just asked for its channel: its
+     * resource records alone, packed under the scene lock with no time moving, before the first
+     * tick, which packs the rest; the host applies it at once. `false`: nothing packed (no channel
+     * yet, its packer has packed already, a build without the channel).
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
      */
-    fun `generatorFlow`(`id`: kotlin.String): TridePulseTable?
+    fun `framePackResources`(): kotlin.Boolean
     
     /**
-     * Module frames (datablock-bound symbols) of generator `id`; empty when unknown.
+     * A frame without time: the scene as it stands packed under its lock, no tick, no stage, no
+     * write of the scene — what a host asks for when a render knob moved on a standing scene
+     * (`set_render_overrides`), or when its executor answered that it needs a packet. The knobs
+     * given since the last packing are in it; inputs that wait for a tick stay waiting. `false`,
+     * nothing packed: no channel yet, a build without the channel, or the scene never ticked or
+     * was reset and has not ticked since — its first frame is a tick's, the knob waits for it.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
      */
-    fun `generatorFrames`(`id`: kotlin.String): List<TrideModuleFrame>
+    fun `framePackStill`(): kotlin.Boolean
     
     /**
-     * The instance row of every instance drawn under `symbol`: little-endian IEEE
-     * binary16, `R G B value` per instance (8 bytes), in the order of
-     * [`Self::generator_module_transforms`] — the colour and value the cloner's effectors with
-     * Color Mode «Fields Color» left on each clone; white / 1 per instance where none colours.
-     * Pull it with the transforms; a host whose material reads it ([`TrideMaterialGraph`]
-     * `instance_colors`) uploads it verbatim as the RGBA16F `instanceColors` texture.
+     * The scene's frame port for `tride_exec_create`, made at the first call; 0 in a build
+     * without the frame channel.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
      */
-    fun `generatorModuleColors`(`id`: kotlin.String, `symbol`: kotlin.String): kotlin.ByteArray
+    fun `framePort`(): kotlin.ULong
+    
+    /**
+     * The scene problems of the executor's failures since the last call, each with its pointer,
+     * its code and the core's words, for the host's problem channel as they are. Empty in a build
+     * without the frame channel.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    fun `frameProblems`(): List<TrideFrameProblem>
     
     /**
      * Flat column-major `mat4[]` (LE `f32`, 64 bytes per instance) of the instances drawn
@@ -2469,11 +2447,6 @@ public interface TrideSceneInterface {
     fun `listBindings`(): List<TrideBindingDescriptor>
     
     /**
-     * Uids of every node drawn bent now.
-     */
-    fun `listDeformedNodes`(): List<kotlin.String>
-    
-    /**
      * Authored procedural generators — one per
      * `manifest.generators[]`; hosts pair each with its hosting node via `node_uid`.
      */
@@ -2481,7 +2454,7 @@ public interface TrideSceneInterface {
     
     /**
      * Nodes drawn from a parametric datablock, in manifest order — linked
-     * duplicates once per node. Their geometry: [`Self::datablock_mesh`] of the datablock.
+     * duplicates once per node.
      */
     fun `listParametricNodes`(): List<TrideParametricNode>
     
@@ -2505,21 +2478,6 @@ public interface TrideSceneInterface {
      * order — the slugs a host loads packages for with [`Self::material_graph`].
      */
     fun `materialGraphSlugs`(): List<kotlin.String>
-    
-    /**
-     * The uniforms of `slug`'s `family` package at the scene's current values — pull after a
-     * `/materialOverrides/{slug}/…` mutation. `objectSeed` is left to the host; a masked
-     * material carries `maskThreshold`. Empty = the built-in path.
-     */
-    fun `materialGraphValues`(`slug`: kotlin.String, `family`: kotlin.String): List<TrideMaterialGraphValue>
-    
-    /**
-     * Palette material `slug` as the scene draws it now — authored entry + the timeline /
-     * binding writes to `/materialOverrides/{slug}/…`; a host calls it for the
-     * slugs a tick's mutations touched and recolours every instance of that look. `None` when
-     * the slug is unknown.
-     */
-    fun `materialParams`(`slug`: kotlin.String): TrideMaterialParams?
     
     /**
      * The node table's world matrices after the last tick: LE `f32`, 64 bytes per node,
@@ -2578,12 +2536,6 @@ public interface TrideSceneInterface {
     fun `renderSettingsWith`(`overrides`: TrideRenderOverrides): TrideRenderSettings?
     
     /**
-     * The next tick first hands out every value handed out before, and generators
-     * announce again — for a host that lost its renderer state (a new surface).
-     */
-    fun `requestFullFrame`()
-    
-    /**
      * Preview reset: initial SM state, view-model defaults, the node table back to the
      * manifest's poses.
      * Uses the scene timeline position from the last [`Self::tick`] (`0` if never ticked).
@@ -2597,6 +2549,16 @@ public interface TrideSceneInterface {
      * [`TrideError::InvalidAudio`] for an input that was never begun.
      */
     fun `resetAudio`(`input`: kotlin.String)
+    
+    /**
+     * The bytes of a resource the frame executor asked for that the file holds: `kind` of
+     * `resource_kind` — a picture (`id` its `manifest.images` position + 1), a graph package
+     * (`name` its hash). `None` for one the host holds (built-ins, photos, KTX presets), one the
+     * file has not or a picture the core refuses (`TrideRecordImage::refused`): answer «none» then,
+     * the core tells the app ([`Self::frame_problems`]). Read without the scene's lock, on any thread: the files
+     * are fixed at load.
+     */
+    fun `resourceBytes`(`kind`: kotlin.UInt, `id`: kotlin.UInt, `name`: kotlin.String): kotlin.ByteArray?
     
     /**
      * The host's tick loop runs again after standing still (the view off screen, the app in the
@@ -2681,12 +2643,6 @@ public interface TrideSceneInterface {
     fun `setBinding`(`name`: kotlin.String, `value`: TrideValue)
     
     /**
-     * Hand out only the mutations of channels that changed since the last tick handed
-     * them out — the host keeps every value until it is written again. Off by default.
-     */
-    fun `setChangedOnly`(`enabled`: kotlin.Boolean)
-    
-    /**
      * The core's levers as a replay sets them from its record, never running the policy: a
      * tick's input. A stride above 4 is held at 4; with a profile on, its next decision
      * replaces them.
@@ -2695,13 +2651,6 @@ public interface TrideSceneInterface {
      * [`TrideError::Internal`] only on mutex poisoning.
      */
     fun `setCoreLevers`(`levers`: TrideCoreLevers)
-    
-    /**
-     * Hand out `/node/{uid}/drawVisible` — each node's visibility to the renderer, its own flag
-     * and every ancestor's — every node on the next tick, then the ones that changed (all again
-     * after `reset` / `request_full_frame`). Off by default: the stream is what it was.
-     */
-    fun `setDrawVisibility`(`enabled`: kotlin.Boolean)
     
     /**
      * A picture of `width × height` px — decoded, downscaled to 2048 on the long side, EXIF-turned
@@ -2726,8 +2675,21 @@ public interface TrideSceneInterface {
     fun `setInputsJson`(`valuesJson`: kotlin.String, `strict`: kotlin.Boolean): kotlin.String
     
     /**
-     * The host's view: its size in points and — only when it does not draw through
-     * the scene's active camera — its own camera. Send the size the view is drawn at, with the
+     * Give the scene the host's render knobs, replacing the set it held (an empty set: «as in
+     * the scene»). The core holds them and writes the view's look they give into the frame
+     * packets from the nearest packing on — a tick, `advance` or `frame_pack_still`; the call
+     * never waits for a running tick. They are the host's, not the scene's: `reset` keeps them, a
+     * new scene starts with none, and no state, event or value of the scene moves with them. A
+     * value a knob does not take behaves as in `render_settings_with`.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    fun `setRenderOverrides`(`overrides`: TrideRenderOverrides)
+    
+    /**
+     * The host's view: its size in points and its own camera, looking or framing
+     * ([`TrideHostCamera::framing`]). Send the size the view is drawn at, with the
      * shape of the picture drawn (its width to its height) in the space the pointer's points are
      * in, and an own camera every frame it moves, before the next [`Self::tick`]. It applies to
      * every pointer event from now on and tells the core what is on screen: from the next tick a
@@ -2912,10 +2874,8 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * Authored active camera slug (`manifest.scene.active_camera`).
-     * `None` = the host keeps its default viewport camera. Runtime
-     * switches arrive as `/scene/active_camera` mutations in [`Self::tick`];
-     * this is the load-time seed.
+     * The scene's active camera now: the authored one at load, then the one a state or a binding
+     * switched to by the last tick. `None` = the host keeps its default viewport camera.
      */override fun `activeCamera`(): kotlin.String? {
             return FfiConverterOptionalString.lift(
     callWithPointer {
@@ -3118,27 +3078,6 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * Datablock `uid` decoded into flat triangle streams + the palette entry of its
-     * material — the mesh the host instances at every module frame (data-texture
-     * instancing); a parametric datablock at its effective recipe
-     * (pull again after `/datablocks/{uid}/geometry`). `None` when the uid is
-     * unknown / malformed or the decode fails (the host logs it). A view built again reads every
-     * mesh. The one core path the WASM `RuntimeHandle.datablockMesh` takes too
-     * (`tride_runtime_api::SourceData::datablock_mesh`).
-     */override fun `datablockMesh`(`uid`: kotlin.String): TrideDatablockMesh? {
-            return FfiConverterOptionalTypeTrideDatablockMesh.lift(
-    callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_datablock_mesh(
-        it, FfiConverterString.lower(`uid`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
      * The camera to draw through while the scene has no active camera, for a view `aspect`
      * wide (width / height). Ask at load and when the aspect changes; keep no own framing rule.
      *
@@ -3176,16 +3115,13 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * The bent mesh of node `node_uid` — pull it after a
-     * `/deformed/{node_uid}/geometry` announcement with `active: true`; the streams and look as
-     * [`Self::datablock_mesh`] gives them (the node's datablock bent by its deformers). `None` =
-     * no deformer reaches the node: the host draws its own mesh.
-     */override fun `deformedMesh`(`nodeUid`: kotlin.String): TrideDatablockMesh? {
-            return FfiConverterOptionalTypeTrideDatablockMesh.lift(
+     * The view axes the scene's drag interactions claim (none when the runtime is unreachable).
+     */override fun `dragAxes`(): TrideDragAxes {
+            return FfiConverterTypeTrideDragAxes.lift(
     callWithPointer {
     uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_deformed_mesh(
-        it, FfiConverterString.lower(`nodeUid`),_status)
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_drag_axes(
+        it, _status)
 }
     }
     )
@@ -3194,12 +3130,14 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * The view axes the scene's drag interactions claim (none when the runtime is unreachable).
-     */override fun `dragAxes`(): TrideDragAxes {
-            return FfiConverterTypeTrideDragAxes.lift(
+     * Whether the scene's frame has alpha (its background is transparent): one answer for the
+     * scene's life, read without the scene's lock. A view makes its surface translucent by it
+     * before the first frame, whatever the scene is busy with.
+     */override fun `drawsTransparent`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
     callWithPointer {
     uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_drag_axes(
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_draws_transparent(
         it, _status)
 }
     }
@@ -3244,32 +3182,14 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * The map that lights the scene, as the native hosts read it until they draw
-     * [`Self::environment_frame`]: the frame's light when it is a map, with the
-     * Euler rotation of the environment it comes from; `None` when no map lights the scene. The
-     * hosts enumerate it at load to build the Filament `IndirectLight` + skybox (preset →
-     * bundled KTX, custom → `.trd` `assets/ibl/<uid>_*.ktx`).
+     * The map that lights the scene now: a preset or the scene's own (`assets/ibl/<uid>_*.ktx`),
+     * with the Euler rotation of the environment it comes from; `None` when no map lights the
+     * scene. The executor draws it; this is for an app that says what the scene is lit by.
      */override fun `environment`(): TrideEnvironmentDescriptor? {
             return FfiConverterOptionalTypeTrideEnvironmentDescriptor.lift(
     callWithPointer {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_environment(
-        it, _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * What the scene's environments light and show now — read at load and after a
-     * mutation under the environment's pointers. `None` only when the scene's lock is poisoned.
-     */override fun `environmentFrame`(): TrideEnvironmentFrame? {
-            return FfiConverterOptionalTypeTrideEnvironmentFrame.lift(
-    callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_environment_frame(
         it, _status)
 }
     }
@@ -3294,14 +3214,19 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * Trunk geometry of generator `id` at its current epoch, or `None`
-     * when the id is unknown / the recipe failed to evaluate (see tick diagnostics).
-     */override fun `generatedGeometry`(`id`: kotlin.String): TrideGeneratedGeometry? {
-            return FfiConverterOptionalTypeTrideGeneratedGeometry.lift(
+     * Each handle of the scene's packets with its address (`node/{uid}`, `light/{id}`, …): what
+     * a host's check names the executor's objects by (`tride_exec_entity_of`). Empty
+     * before an executor's first packet, and in a build without the frame channel.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    @Throws(TrideException::class)override fun `frameHandles`(): List<TrideFrameHandle> {
+            return FfiConverterSequenceTypeTrideFrameHandle.lift(
     callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_generated_geometry(
-        it, FfiConverterString.lower(`id`),_status)
+    uniffiRustCallWithError(TrideException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_frame_handles(
+        it, _status)
 }
     }
     )
@@ -3310,13 +3235,20 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * Pulse table of generator `id`; `None` = nothing to draw.
-     */override fun `generatorFlow`(`id`: kotlin.String): TridePulseTable? {
-            return FfiConverterOptionalTypeTridePulseTable.lift(
+     * The first portion of the full frame of the executor that just asked for its channel: its
+     * resource records alone, packed under the scene lock with no time moving, before the first
+     * tick, which packs the rest; the host applies it at once. `false`: nothing packed (no channel
+     * yet, its packer has packed already, a build without the channel).
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    @Throws(TrideException::class)override fun `framePackResources`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
     callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_generator_flow(
-        it, FfiConverterString.lower(`id`),_status)
+    uniffiRustCallWithError(TrideException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_frame_pack_resources(
+        it, _status)
 }
     }
     )
@@ -3325,13 +3257,22 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * Module frames (datablock-bound symbols) of generator `id`; empty when unknown.
-     */override fun `generatorFrames`(`id`: kotlin.String): List<TrideModuleFrame> {
-            return FfiConverterSequenceTypeTrideModuleFrame.lift(
+     * A frame without time: the scene as it stands packed under its lock, no tick, no stage, no
+     * write of the scene — what a host asks for when a render knob moved on a standing scene
+     * (`set_render_overrides`), or when its executor answered that it needs a packet. The knobs
+     * given since the last packing are in it; inputs that wait for a tick stay waiting. `false`,
+     * nothing packed: no channel yet, a build without the channel, or the scene never ticked or
+     * was reset and has not ticked since — its first frame is a tick's, the knob waits for it.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    @Throws(TrideException::class)override fun `framePackStill`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
     callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_generator_frames(
-        it, FfiConverterString.lower(`id`),_status)
+    uniffiRustCallWithError(TrideException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_frame_pack_still(
+        it, _status)
 }
     }
     )
@@ -3340,18 +3281,39 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * The instance row of every instance drawn under `symbol`: little-endian IEEE
-     * binary16, `R G B value` per instance (8 bytes), in the order of
-     * [`Self::generator_module_transforms`] — the colour and value the cloner's effectors with
-     * Color Mode «Fields Color» left on each clone; white / 1 per instance where none colours.
-     * Pull it with the transforms; a host whose material reads it ([`TrideMaterialGraph`]
-     * `instance_colors`) uploads it verbatim as the RGBA16F `instanceColors` texture.
-     */override fun `generatorModuleColors`(`id`: kotlin.String, `symbol`: kotlin.String): kotlin.ByteArray {
-            return FfiConverterByteArray.lift(
+     * The scene's frame port for `tride_exec_create`, made at the first call; 0 in a build
+     * without the frame channel.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    @Throws(TrideException::class)override fun `framePort`(): kotlin.ULong {
+            return FfiConverterULong.lift(
     callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_generator_module_colors(
-        it, FfiConverterString.lower(`id`),FfiConverterString.lower(`symbol`),_status)
+    uniffiRustCallWithError(TrideException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_frame_port(
+        it, _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The scene problems of the executor's failures since the last call, each with its pointer,
+     * its code and the core's words, for the host's problem channel as they are. Empty in a build
+     * without the frame channel.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    @Throws(TrideException::class)override fun `frameProblems`(): List<TrideFrameProblem> {
+            return FfiConverterSequenceTypeTrideFrameProblem.lift(
+    callWithPointer {
+    uniffiRustCallWithError(TrideException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_frame_problems(
+        it, _status)
 }
     }
     )
@@ -3544,21 +3506,6 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * Uids of every node drawn bent now.
-     */override fun `listDeformedNodes`(): List<kotlin.String> {
-            return FfiConverterSequenceString.lift(
-    callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_list_deformed_nodes(
-        it, _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
      * Authored procedural generators — one per
      * `manifest.generators[]`; hosts pair each with its hosting node via `node_uid`.
      */override fun `listGenerators`(): List<TrideGeneratorDescriptor> {
@@ -3576,7 +3523,7 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
     
     /**
      * Nodes drawn from a parametric datablock, in manifest order — linked
-     * duplicates once per node. Their geometry: [`Self::datablock_mesh`] of the datablock.
+     * duplicates once per node.
      */override fun `listParametricNodes`(): List<TrideParametricNode> {
             return FfiConverterSequenceTypeTrideParametricNode.lift(
     callWithPointer {
@@ -3634,41 +3581,6 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_material_graph_slugs(
         it, _status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * The uniforms of `slug`'s `family` package at the scene's current values — pull after a
-     * `/materialOverrides/{slug}/…` mutation. `objectSeed` is left to the host; a masked
-     * material carries `maskThreshold`. Empty = the built-in path.
-     */override fun `materialGraphValues`(`slug`: kotlin.String, `family`: kotlin.String): List<TrideMaterialGraphValue> {
-            return FfiConverterSequenceTypeTrideMaterialGraphValue.lift(
-    callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_material_graph_values(
-        it, FfiConverterString.lower(`slug`),FfiConverterString.lower(`family`),_status)
-}
-    }
-    )
-    }
-    
-
-    
-    /**
-     * Palette material `slug` as the scene draws it now — authored entry + the timeline /
-     * binding writes to `/materialOverrides/{slug}/…`; a host calls it for the
-     * slugs a tick's mutations touched and recolours every instance of that look. `None` when
-     * the slug is unknown.
-     */override fun `materialParams`(`slug`: kotlin.String): TrideMaterialParams? {
-            return FfiConverterOptionalTypeTrideMaterialParams.lift(
-    callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_material_params(
-        it, FfiConverterString.lower(`slug`),_status)
 }
     }
     )
@@ -3803,22 +3715,6 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * The next tick first hands out every value handed out before, and generators
-     * announce again — for a host that lost its renderer state (a new surface).
-     */
-    @Throws(TrideException::class)override fun `requestFullFrame`()
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(TrideException) { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_request_full_frame(
-        it, _status)
-}
-    }
-    
-    
-
-    
-    /**
      * Preview reset: initial SM state, view-model defaults, the node table back to the
      * manifest's poses.
      * Uses the scene timeline position from the last [`Self::tick`] (`0` if never ticked).
@@ -3850,6 +3746,26 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 }
     }
     
+    
+
+    
+    /**
+     * The bytes of a resource the frame executor asked for that the file holds: `kind` of
+     * `resource_kind` — a picture (`id` its `manifest.images` position + 1), a graph package
+     * (`name` its hash). `None` for one the host holds (built-ins, photos, KTX presets), one the
+     * file has not or a picture the core refuses (`TrideRecordImage::refused`): answer «none» then,
+     * the core tells the app ([`Self::frame_problems`]). Read without the scene's lock, on any thread: the files
+     * are fixed at load.
+     */override fun `resourceBytes`(`kind`: kotlin.UInt, `id`: kotlin.UInt, `name`: kotlin.String): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_resource_bytes(
+        it, FfiConverterUInt.lower(`kind`),FfiConverterUInt.lower(`id`),FfiConverterString.lower(`name`),_status)
+}
+    }
+    )
+    }
     
 
     
@@ -4016,22 +3932,6 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * Hand out only the mutations of channels that changed since the last tick handed
-     * them out — the host keeps every value until it is written again. Off by default.
-     */
-    @Throws(TrideException::class)override fun `setChangedOnly`(`enabled`: kotlin.Boolean)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(TrideException) { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_set_changed_only(
-        it, FfiConverterBoolean.lower(`enabled`),_status)
-}
-    }
-    
-    
-
-    
-    /**
      * The core's levers as a replay sets them from its record, never running the policy: a
      * tick's input. A stride above 4 is held at 4; with a profile on, its next decision
      * replaces them.
@@ -4045,23 +3945,6 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
     uniffiRustCallWithError(TrideException) { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_set_core_levers(
         it, FfiConverterTypeTrideCoreLevers.lower(`levers`),_status)
-}
-    }
-    
-    
-
-    
-    /**
-     * Hand out `/node/{uid}/drawVisible` — each node's visibility to the renderer, its own flag
-     * and every ancestor's — every node on the next tick, then the ones that changed (all again
-     * after `reset` / `request_full_frame`). Off by default: the stream is what it was.
-     */
-    @Throws(TrideException::class)override fun `setDrawVisibility`(`enabled`: kotlin.Boolean)
-        = 
-    callWithPointer {
-    uniffiRustCallWithError(TrideException) { _status ->
-    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_set_draw_visibility(
-        it, FfiConverterBoolean.lower(`enabled`),_status)
 }
     }
     
@@ -4113,8 +3996,31 @@ open class TrideScene: Disposable, AutoCloseable, TrideSceneInterface {
 
     
     /**
-     * The host's view: its size in points and — only when it does not draw through
-     * the scene's active camera — its own camera. Send the size the view is drawn at, with the
+     * Give the scene the host's render knobs, replacing the set it held (an empty set: «as in
+     * the scene»). The core holds them and writes the view's look they give into the frame
+     * packets from the nearest packing on — a tick, `advance` or `frame_pack_still`; the call
+     * never waits for a running tick. They are the host's, not the scene's: `reset` keeps them, a
+     * new scene starts with none, and no state, event or value of the scene moves with them. A
+     * value a knob does not take behaves as in `render_settings_with`.
+     *
+     * # Errors
+     * [`TrideError::Internal`] only on mutex poisoning.
+     */
+    @Throws(TrideException::class)override fun `setRenderOverrides`(`overrides`: TrideRenderOverrides)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(TrideException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_method_tridescene_set_render_overrides(
+        it, FfiConverterTypeTrideRenderOverrides.lower(`overrides`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * The host's view: its size in points and its own camera, looking or framing
+     * ([`TrideHostCamera::framing`]). Send the size the view is drawn at, with the
      * shape of the picture drawn (its width to its height) in the space the pointer's points are
      * in, and an own camera every frame it moves, before the next [`Self::tick`]. It applies to
      * every pointer event from now on and tells the core what is on screen: from the next tick a
@@ -4355,7 +4261,7 @@ public object FfiConverterTypeTrideScene: FfiConverter<TrideScene, Pointer> {
  */
 data class AdvanceResult (
     /**
-     * Final value of every pointer the script's ticks wrote — apply it like one tick.
+     * What the script's ticks reported.
      */
     var `tick`: TickResult, 
     /**
@@ -4458,26 +4364,15 @@ public object FfiConverterTypeEvalDiagnostic: FfiConverterRustBuffer<EvalDiagnos
 /**
  * Result of [`TrideScene::tick`].
  *
- * `mutations` is the flat list of properties this tick changed: each one's JSON Pointer
- * (RFC 6901) and its value as `typed_value` (numbers, vectors, quaternions and colours without a
- * JSON round trip; other shapes as `Json { raw }`). Hosts read `mutations[i].pointer` and
- * `mutations[i].typed_value`.
+ * What the tick drew goes to the host's executor through the scene's frame port; a node's pose,
+ * visibility and weights and the scene's active camera are asked with
+ * [`TrideScene::read_property`].
  */
 data class TickResult (
     /**
-     * Every property this tick mutated: its JSON Pointer and its typed value.
-     */
-    var `mutations`: List<TrideMutation>, 
-    /**
      * Per-binding eval failures collected during this tick.
      */
-    var `diagnostics`: List<EvalDiagnostic>, 
-    /**
-     * The skins' palettes this tick moved (only changed ones; all after load, `reset` and
-     * `request_full_frame`): `setBones` per mesh part, the part's box beside. After `advance`,
-     * the last of each one its ticks moved. Additive (R-FFIStability).
-     */
-    var `bonePalettes`: List<TrideBonePalette> = listOf()
+    var `diagnostics`: List<EvalDiagnostic>
 ) {
     
     companion object
@@ -4489,22 +4384,16 @@ data class TickResult (
 public object FfiConverterTypeTickResult: FfiConverterRustBuffer<TickResult> {
     override fun read(buf: ByteBuffer): TickResult {
         return TickResult(
-            FfiConverterSequenceTypeTrideMutation.read(buf),
             FfiConverterSequenceTypeEvalDiagnostic.read(buf),
-            FfiConverterSequenceTypeTrideBonePalette.read(buf),
         )
     }
 
     override fun allocationSize(value: TickResult) = (
-            FfiConverterSequenceTypeTrideMutation.allocationSize(value.`mutations`) +
-            FfiConverterSequenceTypeEvalDiagnostic.allocationSize(value.`diagnostics`) +
-            FfiConverterSequenceTypeTrideBonePalette.allocationSize(value.`bonePalettes`)
+            FfiConverterSequenceTypeEvalDiagnostic.allocationSize(value.`diagnostics`)
     )
 
     override fun write(value: TickResult, buf: ByteBuffer) {
-            FfiConverterSequenceTypeTrideMutation.write(value.`mutations`, buf)
             FfiConverterSequenceTypeEvalDiagnostic.write(value.`diagnostics`, buf)
-            FfiConverterSequenceTypeTrideBonePalette.write(value.`bonePalettes`, buf)
     }
 }
 
@@ -4736,69 +4625,6 @@ public object FfiConverterTypeTrideBloomOptions: FfiConverterRustBuffer<TrideBlo
 
 
 /**
- * One skinned mesh part's bones of a tick.
- */
-data class TrideBonePalette (
-    /**
-     * The mesh node's row (`TrideSceneRecord::nodes`).
-     */
-    var `mesh`: kotlin.UInt, 
-    /**
-     * The skin, by position in `TrideSceneRecord::skins`.
-     */
-    var `skin`: kotlin.UInt, 
-    /**
-     * The part ([`TrideSkinPart::part`]); 0 for an unsplit mesh.
-     */
-    var `part`: kotlin.UInt, 
-    /**
-     * `inv(W_mesh) × W_joint × IBM` per joint of the part, its order: little-endian `f32 × 16`
-     * column-major each.
-     */
-    var `bones`: kotlin.ByteArray, 
-    /**
-     * The part's mesh-space box under these bones; `None` = no bone weighs a vertex.
-     */
-    var `bounds`: TrideBounds?
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideBonePalette: FfiConverterRustBuffer<TrideBonePalette> {
-    override fun read(buf: ByteBuffer): TrideBonePalette {
-        return TrideBonePalette(
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterOptionalTypeTrideBounds.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideBonePalette) = (
-            FfiConverterUInt.allocationSize(value.`mesh`) +
-            FfiConverterUInt.allocationSize(value.`skin`) +
-            FfiConverterUInt.allocationSize(value.`part`) +
-            FfiConverterByteArray.allocationSize(value.`bones`) +
-            FfiConverterOptionalTypeTrideBounds.allocationSize(value.`bounds`)
-    )
-
-    override fun write(value: TrideBonePalette, buf: ByteBuffer) {
-            FfiConverterUInt.write(value.`mesh`, buf)
-            FfiConverterUInt.write(value.`skin`, buf)
-            FfiConverterUInt.write(value.`part`, buf)
-            FfiConverterByteArray.write(value.`bones`, buf)
-            FfiConverterOptionalTypeTrideBounds.write(value.`bounds`, buf)
-    }
-}
-
-
-
-/**
  * One host binding of an input.
  */
 data class TrideBoundInput (
@@ -4832,47 +4658,6 @@ public object FfiConverterTypeTrideBoundInput: FfiConverterRustBuffer<TrideBound
             FfiConverterString.write(value.`input`, buf)
             FfiConverterTypeTrideInputSource.write(value.`source`, buf)
             FfiConverterTypeTrideInputMapping.write(value.`mapping`, buf)
-    }
-}
-
-
-
-/**
- * A mesh-space axis-aligned box.
- */
-data class TrideBounds (
-    /**
-     * `xyz`.
-     */
-    var `min`: List<kotlin.Float>, 
-    /**
-     * `xyz`.
-     */
-    var `max`: List<kotlin.Float>
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideBounds: FfiConverterRustBuffer<TrideBounds> {
-    override fun read(buf: ByteBuffer): TrideBounds {
-        return TrideBounds(
-            FfiConverterSequenceFloat.read(buf),
-            FfiConverterSequenceFloat.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideBounds) = (
-            FfiConverterSequenceFloat.allocationSize(value.`min`) +
-            FfiConverterSequenceFloat.allocationSize(value.`max`)
-    )
-
-    override fun write(value: TrideBounds, buf: ByteBuffer) {
-            FfiConverterSequenceFloat.write(value.`min`, buf)
-            FfiConverterSequenceFloat.write(value.`max`, buf)
     }
 }
 
@@ -4956,314 +4741,6 @@ public object FfiConverterTypeTrideCoreLevers: FfiConverterRustBuffer<TrideCoreL
     override fun write(value: TrideCoreLevers, buf: ByteBuffer) {
             FfiConverterUByte.write(value.`clonerStride`, buf)
             FfiConverterBoolean.write(value.`simplerEffects`, buf)
-    }
-}
-
-
-
-/**
- * One datablock decoded for module instancing (`TrideScene::datablock_mesh`).
- * Byte streams as in [`TrideGeneratedGeometry`] (LE `f32` / `u32`, one memcpy each).
- */
-data class TrideDatablockMesh (
-    var `uid`: kotlin.String, 
-    /**
-     * Palette slug of the first primitive (`materialOverrides[].id`), if bound.
-     */
-    var `material`: kotlin.String?, 
-    /**
-     * The mesh's look: the `materialOverrides[]` entry for `material`, else the default look
-     * (white plastic: metallic 0, roughness 0.5) — never the L-system bark, which is a trunk's
-     * default only. Always `Some`; optional for the record's shape.
-     */
-    var `materialParams`: TrideMaterialParams?, 
-    var `positions`: kotlin.ByteArray, 
-    /**
-     * Empty when the datablock carries no normals.
-     */
-    var `normals`: kotlin.ByteArray, 
-    /**
-     * Empty when the datablock carries no `TEXCOORD_0`; a primitive without it beside one with
-     * it reads (1, 1), gltfio's dummy UV.
-     */
-    var `uvs`: kotlin.ByteArray, 
-    /**
-     * RGBA `f32` per vertex from `COLOR_0`, empty when the datablock carries none.
-     * It MULTIPLIES the material's base colour: a primitive without the attribute reads white.
-     */
-    var `colors`: kotlin.ByteArray, 
-    var `indices`: kotlin.ByteArray, 
-    /**
-     * FNV-1a over the streams (16 hex chars) — the bridge re-uploads a mesh registered
-     * under the same uid when this changes.
-     */
-    var `contentHash`: kotlin.String, 
-    /**
-     * Little-endian `f32` glTF `TANGENT` (`xyzw`, w = handedness) per vertex: the datablock's
-     * own stream when it carries one, else `MikkTSpace` while `material` draws a normal map;
-     * empty otherwise — the bridge frames by the normal alone.
-     */
-    var `tangents`: kotlin.ByteArray, 
-    /**
-     * Draw groups in index order, each with its own look (its palette entry, else the glTF
-     * default): an Extrude cloned as a module — face / back / side / fillet. Empty = the whole
-     * mesh is one group wearing `material_params`. Additive (R-FFIStability).
-     */
-    var `groups`: List<TrideGeometryGroup>, 
-    /**
-     * Little-endian `f32` `TEXCOORD_1` per vertex; `None` when the datablock carries none. A
-     * bridge that draws one UV set ignores it. Additive (R-FFIStability).
-     */
-    var `uvs1`: kotlin.ByteArray? = null, 
-    /**
-     * How `indices` assemble — `"triangles"`; every group draws it. Additive.
-     */
-    var `topology`: kotlin.String = "triangles", 
-    /**
-     * gltfio's ubershader key of the first group — the one group of a mesh without `groups`;
-     * each group carries its own. Additive (R-FFIStability).
-     */
-    var `materialKey`: TrideMaterialKey? = null, 
-    /**
-     * The datablock's points / lines / line and triangle strips (glTF modes 0, 1, 3, 5): one
-     * mesh each with its own streams and indices, drawn as more primitives of the same
-     * renderable, as gltfio draws them. Empty for a triangle-list-only datablock. Additive.
-     */
-    var `parts`: List<TrideDatablockPart> = listOf(), 
-    /**
-     * Morph targets (glTF §3.7.2.2), the deltas over this mesh's vertices. Additive.
-     */
-    var `morphTargets`: List<TrideMorphTarget> = listOf(), 
-    /**
-     * Mesh-space box of every position, widened by each vertex's `Σ|δ|` over the morph targets
-     * (weights in [−1, 1]); `None` without vertices. A skinned mesh's is its bind pose:
-     * [`TickResult::bone_palettes`] bring each part's box per tick. Additive.
-     */
-    var `bounds`: TrideBounds? = null, 
-    /**
-     * Little-endian `u16 × 4` `JOINTS_0` per vertex: positions in `skin.joints`, or in the
-     * part's palette once cut (`skin_parts`); `None` without influences. Additive.
-     */
-    var `joints`: kotlin.ByteArray? = null, 
-    /**
-     * Little-endian `f32 × 4` `WEIGHTS_0` per vertex, an `f32` set normalized to sum 1 as
-     * gltfio's `normalizeSkinningWeights`; as long as `joints`. Additive.
-     */
-    var `weights`: kotlin.ByteArray? = null, 
-    /**
-     * A skin over 256 joints cut into parts, each an index range of a group with its own
-     * palette (≤ 256 joints), numbered across the datablock (this mesh, then `parts`). Empty =
-     * one part, the skin's joints in order. Additive.
-     */
-    var `skinParts`: List<TrideSkinPart> = listOf(), 
-    /**
-     * The attributes of the first group — the one group of a mesh without `groups`; each group
-     * carries its own. `None` for a built mesh (its streams are whole). Additive.
-     */
-    var `attributes`: TrideVertexAttributes? = null, 
-    /**
-     * The streams the file stores as integers the GPU widens (`KHR_mesh_quantization`): upload
-     * these to the `VertexBuffer` in place of the `f32` stream of the same name, which stays for
-     * CPU work (`SurfaceOrientation`); `None` = every stream is `f32`. Additive.
-     */
-    var `stored`: TrideStoredStreams? = null
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideDatablockMesh: FfiConverterRustBuffer<TrideDatablockMesh> {
-    override fun read(buf: ByteBuffer): TrideDatablockMesh {
-        return TrideDatablockMesh(
-            FfiConverterString.read(buf),
-            FfiConverterOptionalString.read(buf),
-            FfiConverterOptionalTypeTrideMaterialParams.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterSequenceTypeTrideGeometryGroup.read(buf),
-            FfiConverterOptionalByteArray.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterOptionalTypeTrideMaterialKey.read(buf),
-            FfiConverterSequenceTypeTrideDatablockPart.read(buf),
-            FfiConverterSequenceTypeTrideMorphTarget.read(buf),
-            FfiConverterOptionalTypeTrideBounds.read(buf),
-            FfiConverterOptionalByteArray.read(buf),
-            FfiConverterOptionalByteArray.read(buf),
-            FfiConverterSequenceTypeTrideSkinPart.read(buf),
-            FfiConverterOptionalTypeTrideVertexAttributes.read(buf),
-            FfiConverterOptionalTypeTrideStoredStreams.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideDatablockMesh) = (
-            FfiConverterString.allocationSize(value.`uid`) +
-            FfiConverterOptionalString.allocationSize(value.`material`) +
-            FfiConverterOptionalTypeTrideMaterialParams.allocationSize(value.`materialParams`) +
-            FfiConverterByteArray.allocationSize(value.`positions`) +
-            FfiConverterByteArray.allocationSize(value.`normals`) +
-            FfiConverterByteArray.allocationSize(value.`uvs`) +
-            FfiConverterByteArray.allocationSize(value.`colors`) +
-            FfiConverterByteArray.allocationSize(value.`indices`) +
-            FfiConverterString.allocationSize(value.`contentHash`) +
-            FfiConverterByteArray.allocationSize(value.`tangents`) +
-            FfiConverterSequenceTypeTrideGeometryGroup.allocationSize(value.`groups`) +
-            FfiConverterOptionalByteArray.allocationSize(value.`uvs1`) +
-            FfiConverterString.allocationSize(value.`topology`) +
-            FfiConverterOptionalTypeTrideMaterialKey.allocationSize(value.`materialKey`) +
-            FfiConverterSequenceTypeTrideDatablockPart.allocationSize(value.`parts`) +
-            FfiConverterSequenceTypeTrideMorphTarget.allocationSize(value.`morphTargets`) +
-            FfiConverterOptionalTypeTrideBounds.allocationSize(value.`bounds`) +
-            FfiConverterOptionalByteArray.allocationSize(value.`joints`) +
-            FfiConverterOptionalByteArray.allocationSize(value.`weights`) +
-            FfiConverterSequenceTypeTrideSkinPart.allocationSize(value.`skinParts`) +
-            FfiConverterOptionalTypeTrideVertexAttributes.allocationSize(value.`attributes`) +
-            FfiConverterOptionalTypeTrideStoredStreams.allocationSize(value.`stored`)
-    )
-
-    override fun write(value: TrideDatablockMesh, buf: ByteBuffer) {
-            FfiConverterString.write(value.`uid`, buf)
-            FfiConverterOptionalString.write(value.`material`, buf)
-            FfiConverterOptionalTypeTrideMaterialParams.write(value.`materialParams`, buf)
-            FfiConverterByteArray.write(value.`positions`, buf)
-            FfiConverterByteArray.write(value.`normals`, buf)
-            FfiConverterByteArray.write(value.`uvs`, buf)
-            FfiConverterByteArray.write(value.`colors`, buf)
-            FfiConverterByteArray.write(value.`indices`, buf)
-            FfiConverterString.write(value.`contentHash`, buf)
-            FfiConverterByteArray.write(value.`tangents`, buf)
-            FfiConverterSequenceTypeTrideGeometryGroup.write(value.`groups`, buf)
-            FfiConverterOptionalByteArray.write(value.`uvs1`, buf)
-            FfiConverterString.write(value.`topology`, buf)
-            FfiConverterOptionalTypeTrideMaterialKey.write(value.`materialKey`, buf)
-            FfiConverterSequenceTypeTrideDatablockPart.write(value.`parts`, buf)
-            FfiConverterSequenceTypeTrideMorphTarget.write(value.`morphTargets`, buf)
-            FfiConverterOptionalTypeTrideBounds.write(value.`bounds`, buf)
-            FfiConverterOptionalByteArray.write(value.`joints`, buf)
-            FfiConverterOptionalByteArray.write(value.`weights`, buf)
-            FfiConverterSequenceTypeTrideSkinPart.write(value.`skinParts`, buf)
-            FfiConverterOptionalTypeTrideVertexAttributes.write(value.`attributes`, buf)
-            FfiConverterOptionalTypeTrideStoredStreams.write(value.`stored`, buf)
-    }
-}
-
-
-
-/**
- * One point / line / strip primitive of a datablock ([`TrideDatablockMesh::parts`]): the
- * mesh's fields for its own vertices — byte streams as there, its look, key and topology.
- */
-data class TrideDatablockPart (
-    /**
-     * `"points"`, `"lines"`, `"line_strip"` or `"triangle_strip"`; `"triangles"` / `"lines"`
-     * once a skin over 256 joints cut the strip.
-     */
-    var `topology`: kotlin.String, 
-    var `material`: kotlin.String?, 
-    var `materialParams`: TrideMaterialParams?, 
-    var `materialKey`: TrideMaterialKey, 
-    var `positions`: kotlin.ByteArray, 
-    var `normals`: kotlin.ByteArray, 
-    var `uvs`: kotlin.ByteArray, 
-    var `uvs1`: kotlin.ByteArray?, 
-    var `colors`: kotlin.ByteArray, 
-    var `tangents`: kotlin.ByteArray, 
-    var `indices`: kotlin.ByteArray, 
-    var `morphTargets`: List<TrideMorphTarget>, 
-    var `bounds`: TrideBounds?, 
-    /**
-     * Empty without influences.
-     */
-    var `joints`: kotlin.ByteArray, 
-    var `weights`: kotlin.ByteArray, 
-    var `skinParts`: List<TrideSkinPart>, 
-    /**
-     * As [`TrideDatablockMesh::attributes`]. Additive.
-     */
-    var `attributes`: TrideVertexAttributes? = null, 
-    /**
-     * As [`TrideDatablockMesh::stored`]. Additive.
-     */
-    var `stored`: TrideStoredStreams? = null
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideDatablockPart: FfiConverterRustBuffer<TrideDatablockPart> {
-    override fun read(buf: ByteBuffer): TrideDatablockPart {
-        return TrideDatablockPart(
-            FfiConverterString.read(buf),
-            FfiConverterOptionalString.read(buf),
-            FfiConverterOptionalTypeTrideMaterialParams.read(buf),
-            FfiConverterTypeTrideMaterialKey.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterOptionalByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterSequenceTypeTrideMorphTarget.read(buf),
-            FfiConverterOptionalTypeTrideBounds.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterSequenceTypeTrideSkinPart.read(buf),
-            FfiConverterOptionalTypeTrideVertexAttributes.read(buf),
-            FfiConverterOptionalTypeTrideStoredStreams.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideDatablockPart) = (
-            FfiConverterString.allocationSize(value.`topology`) +
-            FfiConverterOptionalString.allocationSize(value.`material`) +
-            FfiConverterOptionalTypeTrideMaterialParams.allocationSize(value.`materialParams`) +
-            FfiConverterTypeTrideMaterialKey.allocationSize(value.`materialKey`) +
-            FfiConverterByteArray.allocationSize(value.`positions`) +
-            FfiConverterByteArray.allocationSize(value.`normals`) +
-            FfiConverterByteArray.allocationSize(value.`uvs`) +
-            FfiConverterOptionalByteArray.allocationSize(value.`uvs1`) +
-            FfiConverterByteArray.allocationSize(value.`colors`) +
-            FfiConverterByteArray.allocationSize(value.`tangents`) +
-            FfiConverterByteArray.allocationSize(value.`indices`) +
-            FfiConverterSequenceTypeTrideMorphTarget.allocationSize(value.`morphTargets`) +
-            FfiConverterOptionalTypeTrideBounds.allocationSize(value.`bounds`) +
-            FfiConverterByteArray.allocationSize(value.`joints`) +
-            FfiConverterByteArray.allocationSize(value.`weights`) +
-            FfiConverterSequenceTypeTrideSkinPart.allocationSize(value.`skinParts`) +
-            FfiConverterOptionalTypeTrideVertexAttributes.allocationSize(value.`attributes`) +
-            FfiConverterOptionalTypeTrideStoredStreams.allocationSize(value.`stored`)
-    )
-
-    override fun write(value: TrideDatablockPart, buf: ByteBuffer) {
-            FfiConverterString.write(value.`topology`, buf)
-            FfiConverterOptionalString.write(value.`material`, buf)
-            FfiConverterOptionalTypeTrideMaterialParams.write(value.`materialParams`, buf)
-            FfiConverterTypeTrideMaterialKey.write(value.`materialKey`, buf)
-            FfiConverterByteArray.write(value.`positions`, buf)
-            FfiConverterByteArray.write(value.`normals`, buf)
-            FfiConverterByteArray.write(value.`uvs`, buf)
-            FfiConverterOptionalByteArray.write(value.`uvs1`, buf)
-            FfiConverterByteArray.write(value.`colors`, buf)
-            FfiConverterByteArray.write(value.`tangents`, buf)
-            FfiConverterByteArray.write(value.`indices`, buf)
-            FfiConverterSequenceTypeTrideMorphTarget.write(value.`morphTargets`, buf)
-            FfiConverterOptionalTypeTrideBounds.write(value.`bounds`, buf)
-            FfiConverterByteArray.write(value.`joints`, buf)
-            FfiConverterByteArray.write(value.`weights`, buf)
-            FfiConverterSequenceTypeTrideSkinPart.write(value.`skinParts`, buf)
-            FfiConverterOptionalTypeTrideVertexAttributes.write(value.`attributes`, buf)
-            FfiConverterOptionalTypeTrideStoredStreams.write(value.`stored`, buf)
     }
 }
 
@@ -5543,8 +5020,7 @@ public object FfiConverterTypeTrideDynamicResolutionOverride: FfiConverterRustBu
 
 
 /**
- * The lighting map returned by [`TrideScene::environment`] — the form the native hosts read until
- * they draw [`TrideScene::environment_frame`].
+ * The lighting map returned by [`TrideScene::environment`].
  *
  * The scene's light when a map lights it (the top environment with «lights»): `kind`
  * `"preset" | "custom"`; `name` the preset registry name or the custom retained-blob uid — the
@@ -5607,195 +5083,6 @@ public object FfiConverterTypeTrideEnvironmentDescriptor: FfiConverterRustBuffer
             FfiConverterSequenceDouble.write(value.`rotation`, buf)
             FfiConverterDouble.write(value.`intensity`, buf)
             FfiConverterBoolean.write(value.`backgroundVisible`, buf)
-    }
-}
-
-
-
-/**
- * What the scene's environments light and show now — [`TrideScene::environment_frame`].
- */
-data class TrideEnvironmentFrame (
-    var `light`: TrideEnvironmentLight, 
-    var `sky`: TrideSkyStack, 
-    /**
-     * What glass refracts: `sky` with its bottom shown layer opaque.
-     */
-    var `glass`: TrideSkyStack, 
-    /**
-     * The frame has alpha — static for the scene.
-     */
-    var `transparent`: kotlin.Boolean
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideEnvironmentFrame: FfiConverterRustBuffer<TrideEnvironmentFrame> {
-    override fun read(buf: ByteBuffer): TrideEnvironmentFrame {
-        return TrideEnvironmentFrame(
-            FfiConverterTypeTrideEnvironmentLight.read(buf),
-            FfiConverterTypeTrideSkyStack.read(buf),
-            FfiConverterTypeTrideSkyStack.read(buf),
-            FfiConverterBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideEnvironmentFrame) = (
-            FfiConverterTypeTrideEnvironmentLight.allocationSize(value.`light`) +
-            FfiConverterTypeTrideSkyStack.allocationSize(value.`sky`) +
-            FfiConverterTypeTrideSkyStack.allocationSize(value.`glass`) +
-            FfiConverterBoolean.allocationSize(value.`transparent`)
-    )
-
-    override fun write(value: TrideEnvironmentFrame, buf: ByteBuffer) {
-            FfiConverterTypeTrideEnvironmentLight.write(value.`light`, buf)
-            FfiConverterTypeTrideSkyStack.write(value.`sky`, buf)
-            FfiConverterTypeTrideSkyStack.write(value.`glass`, buf)
-            FfiConverterBoolean.write(value.`transparent`, buf)
-    }
-}
-
-
-
-/**
- * The environment light: `kind` `"none" | "color" | "map"`; `rgb` for a colour (its `sh0`, with a
- * 1×1 cube of it), `source` for a map; `lux` the `IndirectLight` intensity; `rotation`
- * column-major 3×3.
- */
-data class TrideEnvironmentLight (
-    var `kind`: kotlin.String, 
-    var `rgb`: List<kotlin.Double>, 
-    var `source`: TrideEnvironmentSourceRef?, 
-    var `lux`: kotlin.Double, 
-    var `rotation`: List<kotlin.Double>, 
-    /**
-     * The environment entry that lights (the top one with «lights»), its slug; `None` when none
-     * does. Additive (R-FFIStability).
-     */
-    var `id`: kotlin.String? = null
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideEnvironmentLight: FfiConverterRustBuffer<TrideEnvironmentLight> {
-    override fun read(buf: ByteBuffer): TrideEnvironmentLight {
-        return TrideEnvironmentLight(
-            FfiConverterString.read(buf),
-            FfiConverterSequenceDouble.read(buf),
-            FfiConverterOptionalTypeTrideEnvironmentSourceRef.read(buf),
-            FfiConverterDouble.read(buf),
-            FfiConverterSequenceDouble.read(buf),
-            FfiConverterOptionalString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideEnvironmentLight) = (
-            FfiConverterString.allocationSize(value.`kind`) +
-            FfiConverterSequenceDouble.allocationSize(value.`rgb`) +
-            FfiConverterOptionalTypeTrideEnvironmentSourceRef.allocationSize(value.`source`) +
-            FfiConverterDouble.allocationSize(value.`lux`) +
-            FfiConverterSequenceDouble.allocationSize(value.`rotation`) +
-            FfiConverterOptionalString.allocationSize(value.`id`)
-    )
-
-    override fun write(value: TrideEnvironmentLight, buf: ByteBuffer) {
-            FfiConverterString.write(value.`kind`, buf)
-            FfiConverterSequenceDouble.write(value.`rgb`, buf)
-            FfiConverterOptionalTypeTrideEnvironmentSourceRef.write(value.`source`, buf)
-            FfiConverterDouble.write(value.`lux`, buf)
-            FfiConverterSequenceDouble.write(value.`rotation`, buf)
-            FfiConverterOptionalString.write(value.`id`, buf)
-    }
-}
-
-
-
-/**
- * What an environment shows and lights with, flat: `kind` `"color" | "preset" |
- * "custom" | "none"`; `name` the preset name or the custom retained-blob uid (empty for a colour);
- * `color` linear RGB for a colour (empty otherwise).
- */
-data class TrideEnvironmentSourceRef (
-    var `kind`: kotlin.String, 
-    var `name`: kotlin.String, 
-    var `color`: List<kotlin.Double>
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideEnvironmentSourceRef: FfiConverterRustBuffer<TrideEnvironmentSourceRef> {
-    override fun read(buf: ByteBuffer): TrideEnvironmentSourceRef {
-        return TrideEnvironmentSourceRef(
-            FfiConverterString.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterSequenceDouble.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideEnvironmentSourceRef) = (
-            FfiConverterString.allocationSize(value.`kind`) +
-            FfiConverterString.allocationSize(value.`name`) +
-            FfiConverterSequenceDouble.allocationSize(value.`color`)
-    )
-
-    override fun write(value: TrideEnvironmentSourceRef, buf: ByteBuffer) {
-            FfiConverterString.write(value.`kind`, buf)
-            FfiConverterString.write(value.`name`, buf)
-            FfiConverterSequenceDouble.write(value.`color`, buf)
-    }
-}
-
-
-
-/**
- * Flow coordinates of a point on a generated plant: a pulse with route `r` lights the points whose
- * `route` interval `[lo, hi)` holds `r`, when its head passes `distance`.
- */
-data class TrideFlowPoint (
-    /**
-     * Metres from the generator origin along the tree.
-     */
-    var `distance`: kotlin.Float, 
-    /**
-     * Route interval `[lo, hi)` within `[0, 1)`, length 2.
-     */
-    var `route`: List<kotlin.Float>
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideFlowPoint: FfiConverterRustBuffer<TrideFlowPoint> {
-    override fun read(buf: ByteBuffer): TrideFlowPoint {
-        return TrideFlowPoint(
-            FfiConverterFloat.read(buf),
-            FfiConverterSequenceFloat.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideFlowPoint) = (
-            FfiConverterFloat.allocationSize(value.`distance`) +
-            FfiConverterSequenceFloat.allocationSize(value.`route`)
-    )
-
-    override fun write(value: TrideFlowPoint, buf: ByteBuffer) {
-            FfiConverterFloat.write(value.`distance`, buf)
-            FfiConverterSequenceFloat.write(value.`route`, buf)
     }
 }
 
@@ -5869,6 +5156,47 @@ public object FfiConverterTypeTrideFogOptions: FfiConverterRustBuffer<TrideFogOp
 
 
 /**
+ * A built-in material package the core's table names.
+ */
+data class TrideFrameBuiltIn (
+    /**
+     * The id the executor asks for (`TRIDE_EXEC_BUILT_IN`).
+     */
+    var `id`: kotlin.UInt, 
+    /**
+     * The resource stem, e.g. `tride-generated`.
+     */
+    var `name`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideFrameBuiltIn: FfiConverterRustBuffer<TrideFrameBuiltIn> {
+    override fun read(buf: ByteBuffer): TrideFrameBuiltIn {
+        return TrideFrameBuiltIn(
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrideFrameBuiltIn) = (
+            FfiConverterUInt.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`name`)
+    )
+
+    override fun write(value: TrideFrameBuiltIn, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`id`, buf)
+            FfiConverterString.write(value.`name`, buf)
+    }
+}
+
+
+
+/**
  * The view's frame counters since it took the scene, as the frame statistics give them (they only
  * grow): wakes the background step was late for, vsyncs the main thread missed, frames the GPU
  * dropped.
@@ -5910,54 +5238,11 @@ public object FfiConverterTypeTrideFrameCounts: FfiConverterRustBuffer<TrideFram
 
 
 /**
- * Trunk geometry of a generator — pulled after a
- * `/generators/{id}/geometry` mutation announces a new `epoch`.
+ * A handle of the scene's packets and the address it names ([`TrideScene::frame_handles`]).
  */
-data class TrideGeneratedGeometry (
-    var `id`: kotlin.String, 
-    var `epoch`: kotlin.ULong, 
-    /**
-     * `"triangles"` | `"lines"`.
-     */
-    var `topology`: kotlin.String, 
-    /**
-     * Little-endian `f32` `xyz` triples as raw bytes (uniffi `bytes` → Swift `Data`, one
-     * memcpy). Element-wise `Vec<f32>` lifting cost ~200 ns/element on iOS — 210 ms per
-     * 80k-vertex re-eval.
-     */
-    var `positions`: kotlin.ByteArray, 
-    /**
-     * Little-endian `f32` `xyz` triples; empty for `lines`.
-     */
-    var `normals`: kotlin.ByteArray, 
-    /**
-     * Little-endian `f32` `uv` pairs; empty for `lines`.
-     */
-    var `uvs`: kotlin.ByteArray, 
-    /**
-     * Little-endian `f32` flow coordinates, 4 per vertex: `distance, routeLo, routeHi, seed`
-     * — the vertex attribute of the flow material.
-     */
-    var `flow`: kotlin.ByteArray, 
-    /**
-     * Little-endian `f32` linear RGBA per vertex: the trunk's `render.color` ramp,
-     * white on pens; empty = no ramp (the bridge keeps its white slot). It multiplies the
-     * material's base colour.
-     */
-    var `colors`: kotlin.ByteArray, 
-    /**
-     * Little-endian `u32` indices.
-     */
-    var `indices`: kotlin.ByteArray, 
-    /**
-     * Draw groups by pen, in index order; empty = one group, the trunk.
-     */
-    var `groups`: List<TrideGeometryGroup>, 
-    /**
-     * Little-endian `f32` glTF `TANGENT` (`xyzw`) per vertex, `MikkTSpace`, while the
-     * trunk or a pen draws a normal map; empty otherwise (and for `lines`).
-     */
-    var `tangents`: kotlin.ByteArray
+data class TrideFrameHandle (
+    var `handle`: kotlin.UInt, 
+    var `address`: kotlin.String
 ) {
     
     companion object
@@ -5966,49 +5251,61 @@ data class TrideGeneratedGeometry (
 /**
  * @suppress
  */
-public object FfiConverterTypeTrideGeneratedGeometry: FfiConverterRustBuffer<TrideGeneratedGeometry> {
-    override fun read(buf: ByteBuffer): TrideGeneratedGeometry {
-        return TrideGeneratedGeometry(
+public object FfiConverterTypeTrideFrameHandle: FfiConverterRustBuffer<TrideFrameHandle> {
+    override fun read(buf: ByteBuffer): TrideFrameHandle {
+        return TrideFrameHandle(
+            FfiConverterUInt.read(buf),
             FfiConverterString.read(buf),
-            FfiConverterULong.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterSequenceTypeTrideGeometryGroup.read(buf),
-            FfiConverterByteArray.read(buf),
         )
     }
 
-    override fun allocationSize(value: TrideGeneratedGeometry) = (
-            FfiConverterString.allocationSize(value.`id`) +
-            FfiConverterULong.allocationSize(value.`epoch`) +
-            FfiConverterString.allocationSize(value.`topology`) +
-            FfiConverterByteArray.allocationSize(value.`positions`) +
-            FfiConverterByteArray.allocationSize(value.`normals`) +
-            FfiConverterByteArray.allocationSize(value.`uvs`) +
-            FfiConverterByteArray.allocationSize(value.`flow`) +
-            FfiConverterByteArray.allocationSize(value.`colors`) +
-            FfiConverterByteArray.allocationSize(value.`indices`) +
-            FfiConverterSequenceTypeTrideGeometryGroup.allocationSize(value.`groups`) +
-            FfiConverterByteArray.allocationSize(value.`tangents`)
+    override fun allocationSize(value: TrideFrameHandle) = (
+            FfiConverterUInt.allocationSize(value.`handle`) +
+            FfiConverterString.allocationSize(value.`address`)
     )
 
-    override fun write(value: TrideGeneratedGeometry, buf: ByteBuffer) {
-            FfiConverterString.write(value.`id`, buf)
-            FfiConverterULong.write(value.`epoch`, buf)
-            FfiConverterString.write(value.`topology`, buf)
-            FfiConverterByteArray.write(value.`positions`, buf)
-            FfiConverterByteArray.write(value.`normals`, buf)
-            FfiConverterByteArray.write(value.`uvs`, buf)
-            FfiConverterByteArray.write(value.`flow`, buf)
-            FfiConverterByteArray.write(value.`colors`, buf)
-            FfiConverterByteArray.write(value.`indices`, buf)
-            FfiConverterSequenceTypeTrideGeometryGroup.write(value.`groups`, buf)
-            FfiConverterByteArray.write(value.`tangents`, buf)
+    override fun write(value: TrideFrameHandle, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`handle`, buf)
+            FfiConverterString.write(value.`address`, buf)
+    }
+}
+
+
+
+/**
+ * A scene problem of the frame executor ([`TrideScene::frame_problems`]).
+ */
+data class TrideFrameProblem (
+    var `pointer`: kotlin.String, 
+    var `code`: kotlin.String, 
+    var `message`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrideFrameProblem: FfiConverterRustBuffer<TrideFrameProblem> {
+    override fun read(buf: ByteBuffer): TrideFrameProblem {
+        return TrideFrameProblem(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrideFrameProblem) = (
+            FfiConverterString.allocationSize(value.`pointer`) +
+            FfiConverterString.allocationSize(value.`code`) +
+            FfiConverterString.allocationSize(value.`message`)
+    )
+
+    override fun write(value: TrideFrameProblem, buf: ByteBuffer) {
+            FfiConverterString.write(value.`pointer`, buf)
+            FfiConverterString.write(value.`code`, buf)
+            FfiConverterString.write(value.`message`, buf)
     }
 }
 
@@ -6104,82 +5401,10 @@ public object FfiConverterTypeTrideGeneratorDescriptor: FfiConverterRustBuffer<T
 
 
 /**
- * One draw group of a [`TrideGeneratedGeometry`]: a range of `indices` drawn with
- * one material — a primitive of the same renderable. Group 0 is the trunk (the generator's own
- * material and pulse look); a pen without a palette slug wears the trunk's PLAIN material.
- */
-data class TrideGeometryGroup (
-    /**
-     * Palette slug of the pen (`materialOverrides[].id`); `None` = the trunk's material.
-     */
-    var `material`: kotlin.String?, 
-    /**
-     * `materialOverrides[]` entry for `material`; `None` when unset or not in the palette.
-     */
-    var `materialParams`: TrideMaterialParams?, 
-    var `indexStart`: kotlin.UInt, 
-    var `indexCount`: kotlin.UInt, 
-    /**
-     * A datablock mesh's group: gltfio's ubershader key of its primitive; `None` on a
-     * generator's trunk. Additive (R-FFIStability).
-     */
-    var `materialKey`: TrideMaterialKey? = null, 
-    /**
-     * A datablock mesh's group: its mesh's `topology`; `None` on a generator's trunk. Additive.
-     */
-    var `topology`: kotlin.String? = null, 
-    /**
-     * A datablock mesh's group: which attributes its primitive carries in the file — the rows
-     * of the others are padding, never framed from. `None` on a generator's trunk. Additive.
-     */
-    var `attributes`: TrideVertexAttributes? = null
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideGeometryGroup: FfiConverterRustBuffer<TrideGeometryGroup> {
-    override fun read(buf: ByteBuffer): TrideGeometryGroup {
-        return TrideGeometryGroup(
-            FfiConverterOptionalString.read(buf),
-            FfiConverterOptionalTypeTrideMaterialParams.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterOptionalTypeTrideMaterialKey.read(buf),
-            FfiConverterOptionalString.read(buf),
-            FfiConverterOptionalTypeTrideVertexAttributes.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideGeometryGroup) = (
-            FfiConverterOptionalString.allocationSize(value.`material`) +
-            FfiConverterOptionalTypeTrideMaterialParams.allocationSize(value.`materialParams`) +
-            FfiConverterUInt.allocationSize(value.`indexStart`) +
-            FfiConverterUInt.allocationSize(value.`indexCount`) +
-            FfiConverterOptionalTypeTrideMaterialKey.allocationSize(value.`materialKey`) +
-            FfiConverterOptionalString.allocationSize(value.`topology`) +
-            FfiConverterOptionalTypeTrideVertexAttributes.allocationSize(value.`attributes`)
-    )
-
-    override fun write(value: TrideGeometryGroup, buf: ByteBuffer) {
-            FfiConverterOptionalString.write(value.`material`, buf)
-            FfiConverterOptionalTypeTrideMaterialParams.write(value.`materialParams`, buf)
-            FfiConverterUInt.write(value.`indexStart`, buf)
-            FfiConverterUInt.write(value.`indexCount`, buf)
-            FfiConverterOptionalTypeTrideMaterialKey.write(value.`materialKey`, buf)
-            FfiConverterOptionalString.write(value.`topology`, buf)
-            FfiConverterOptionalTypeTrideVertexAttributes.write(value.`attributes`, buf)
-    }
-}
-
-
-
-/**
- * The camera a host draws through when it is not the scene's active camera: world
- * position, unit quaternion `(qx, qy, qz, qw)`, vertical field of view in radians.
+ * The host's own camera: world position, unit quaternion `(qx, qy, qz, qw)`, vertical field of
+ * view in radians, and what the host says of it. The core chooses which camera the scene is seen
+ * through — a camera that looks, else the scene's known active camera, else a camera that frames —
+ * and the frame is drawn through it.
  */
 data class TrideHostCamera (
     var `x`: kotlin.Float, 
@@ -6189,7 +5414,12 @@ data class TrideHostCamera (
     var `qy`: kotlin.Float, 
     var `qz`: kotlin.Float, 
     var `qw`: kotlin.Float, 
-    var `yfov`: kotlin.Float
+    var `yfov`: kotlin.Float, 
+    /**
+     * `false` (the default) — the host looks through it (a free camera); `true` — it frames
+     * the scene until the scene shows a known camera of its own.
+     */
+    var `framing`: kotlin.Boolean = false
 ) {
     
     companion object
@@ -6209,6 +5439,7 @@ public object FfiConverterTypeTrideHostCamera: FfiConverterRustBuffer<TrideHostC
             FfiConverterFloat.read(buf),
             FfiConverterFloat.read(buf),
             FfiConverterFloat.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -6220,7 +5451,8 @@ public object FfiConverterTypeTrideHostCamera: FfiConverterRustBuffer<TrideHostC
             FfiConverterFloat.allocationSize(value.`qy`) +
             FfiConverterFloat.allocationSize(value.`qz`) +
             FfiConverterFloat.allocationSize(value.`qw`) +
-            FfiConverterFloat.allocationSize(value.`yfov`)
+            FfiConverterFloat.allocationSize(value.`yfov`) +
+            FfiConverterBoolean.allocationSize(value.`framing`)
     )
 
     override fun write(value: TrideHostCamera, buf: ByteBuffer) {
@@ -6232,6 +5464,7 @@ public object FfiConverterTypeTrideHostCamera: FfiConverterRustBuffer<TrideHostC
             FfiConverterFloat.write(value.`qz`, buf)
             FfiConverterFloat.write(value.`qw`, buf)
             FfiConverterFloat.write(value.`yfov`, buf)
+            FfiConverterBoolean.write(value.`framing`, buf)
     }
 }
 
@@ -6376,9 +5609,8 @@ public object FfiConverterTypeTrideInputMapping: FfiConverterRustBuffer<TrideInp
 
 
 /**
- * A node material's generated material on one family: the host loads its package
- * ([`TrideScene::asset_bytes`] of `package_uri`, checked with [`material_package_info`]) in place
- * of the built-in material and fills its uniforms from [`TrideScene::material_graph_values`].
+ * A node material's generated material on one family: the package drawn in place of the built-in
+ * material ([`TrideScene::asset_bytes`] of `package_uri`, checked with [`material_package_info`]).
  */
 data class TrideMaterialGraph (
     /**
@@ -6417,9 +5649,8 @@ data class TrideMaterialGraph (
      */
     var `requires`: List<kotlin.String>, 
     /**
-     * It samples `instanceColors` (a Clone Field node on instances): every batch binds
-     * [`TrideScene::generator_module_colors`] of its key as an RGBA16F `sampler2d` — width 1, one
-     * row per instance (the transforms texture's rows), filter NEAREST.
+     * It samples `instanceColors` (a Clone Field node on instances): an RGBA16F `sampler2d` of
+     * width 1, one row per instance (the transforms texture's rows), filter NEAREST.
      */
     var `instanceColors`: kotlin.Boolean, 
     /**
@@ -6599,8 +5830,8 @@ public object FfiConverterTypeTrideMaterialGraphParam: FfiConverterRustBuffer<Tr
 
 /**
  * A graph material that draws `family` through the built-in path: `code` is
- * `material.package-stale`, `material.package-version` or `material.package-missing`; `message`
- * is in the author's words — the same on every host — for the app's problem channel.
+ * `material.package-stale`, `material.package-version`, `material.package-missing`,
+ * `material.package-refused` or `material.picture-refused`; `message` is in the author's words — the same on every host — for the app's problem channel.
  */
 data class TrideMaterialGraphProblem (
     var `slug`: kotlin.String, 
@@ -6637,302 +5868,6 @@ public object FfiConverterTypeTrideMaterialGraphProblem: FfiConverterRustBuffer<
             FfiConverterString.write(value.`family`, buf)
             FfiConverterString.write(value.`code`, buf)
             FfiConverterString.write(value.`message`, buf)
-    }
-}
-
-
-
-/**
- * A uniform's value: 1, 3 or 4 lanes. `maskThreshold` goes through `setMaskThreshold`.
- */
-data class TrideMaterialGraphValue (
-    var `name`: kotlin.String, 
-    var `values`: List<kotlin.Double>
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideMaterialGraphValue: FfiConverterRustBuffer<TrideMaterialGraphValue> {
-    override fun read(buf: ByteBuffer): TrideMaterialGraphValue {
-        return TrideMaterialGraphValue(
-            FfiConverterString.read(buf),
-            FfiConverterSequenceDouble.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideMaterialGraphValue) = (
-            FfiConverterString.allocationSize(value.`name`) +
-            FfiConverterSequenceDouble.allocationSize(value.`values`)
-    )
-
-    override fun write(value: TrideMaterialGraphValue, buf: ByteBuffer) {
-            FfiConverterString.write(value.`name`, buf)
-            FfiConverterSequenceDouble.write(value.`values`, buf)
-    }
-}
-
-
-
-/**
- * Filament 1.81.0's `gltfio::MaterialKey` (`MaterialProvider.h:52-126`), field for field: what
- * the host passes to `UbershaderProvider::createMaterialInstance` — the key gltfio's
- * `getMaterialKey` computes for the primitive (`alpha_mode`: `opaque` / `mask` / `blend`).
- */
-data class TrideMaterialKey (
-    var `doubleSided`: kotlin.Boolean, 
-    var `unlit`: kotlin.Boolean, 
-    var `hasVertexColors`: kotlin.Boolean, 
-    var `hasBaseColorTexture`: kotlin.Boolean, 
-    var `hasNormalTexture`: kotlin.Boolean, 
-    var `hasOcclusionTexture`: kotlin.Boolean, 
-    var `hasEmissiveTexture`: kotlin.Boolean, 
-    var `useSpecularGlossiness`: kotlin.Boolean, 
-    var `alphaMode`: kotlin.String, 
-    var `enableDiagnostics`: kotlin.Boolean, 
-    var `hasMetallicRoughnessTexture`: kotlin.Boolean, 
-    var `metallicRoughnessUv`: kotlin.UByte, 
-    var `baseColorUv`: kotlin.UByte, 
-    var `hasClearCoatTexture`: kotlin.Boolean, 
-    var `clearCoatUv`: kotlin.UByte, 
-    var `hasClearCoatRoughnessTexture`: kotlin.Boolean, 
-    var `clearCoatRoughnessUv`: kotlin.UByte, 
-    var `hasClearCoatNormalTexture`: kotlin.Boolean, 
-    var `clearCoatNormalUv`: kotlin.UByte, 
-    var `hasClearCoat`: kotlin.Boolean, 
-    var `hasTransmission`: kotlin.Boolean, 
-    var `hasTextureTransforms`: kotlin.Boolean, 
-    var `emissiveUv`: kotlin.UByte, 
-    var `aoUv`: kotlin.UByte, 
-    var `normalUv`: kotlin.UByte, 
-    var `hasTransmissionTexture`: kotlin.Boolean, 
-    var `transmissionUv`: kotlin.UByte, 
-    var `hasSheenColorTexture`: kotlin.Boolean, 
-    var `sheenColorUv`: kotlin.UByte, 
-    var `hasSheenRoughnessTexture`: kotlin.Boolean, 
-    var `sheenRoughnessUv`: kotlin.UByte, 
-    var `hasVolumeThicknessTexture`: kotlin.Boolean, 
-    var `volumeThicknessUv`: kotlin.UByte, 
-    var `hasSheen`: kotlin.Boolean, 
-    var `hasIor`: kotlin.Boolean, 
-    var `hasVolume`: kotlin.Boolean, 
-    var `hasDispersion`: kotlin.Boolean, 
-    var `hasSpecular`: kotlin.Boolean, 
-    var `hasSpecularTexture`: kotlin.Boolean, 
-    var `hasSpecularColorTexture`: kotlin.Boolean, 
-    var `specularTextureUv`: kotlin.UByte, 
-    var `specularColorTextureUv`: kotlin.UByte, 
-    var `hasRetroreflection`: kotlin.Boolean, 
-    var `hasRetroreflectionTexture`: kotlin.Boolean, 
-    var `retroreflectionUv`: kotlin.UByte, 
-    var `hasIridescenceTexture`: kotlin.Boolean, 
-    var `iridescenceUv`: kotlin.UByte, 
-    var `hasIridescenceThicknessTexture`: kotlin.Boolean, 
-    var `iridescenceThicknessUv`: kotlin.UByte, 
-    var `hasIridescence`: kotlin.Boolean, 
-    var `anisotropyUv`: kotlin.UByte, 
-    var `hasAnisotropyTexture`: kotlin.Boolean, 
-    var `diffuseTransmissionUv`: kotlin.UByte, 
-    var `hasAnisotropy`: kotlin.Boolean, 
-    var `diffuseTransmissionColorUv`: kotlin.UByte, 
-    var `hasDiffuseTransmissionTexture`: kotlin.Boolean, 
-    var `hasDiffuseTransmissionColorTexture`: kotlin.Boolean, 
-    var `hasDiffuseTransmission`: kotlin.Boolean
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideMaterialKey: FfiConverterRustBuffer<TrideMaterialKey> {
-    override fun read(buf: ByteBuffer): TrideMaterialKey {
-        return TrideMaterialKey(
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterString.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideMaterialKey) = (
-            FfiConverterBoolean.allocationSize(value.`doubleSided`) +
-            FfiConverterBoolean.allocationSize(value.`unlit`) +
-            FfiConverterBoolean.allocationSize(value.`hasVertexColors`) +
-            FfiConverterBoolean.allocationSize(value.`hasBaseColorTexture`) +
-            FfiConverterBoolean.allocationSize(value.`hasNormalTexture`) +
-            FfiConverterBoolean.allocationSize(value.`hasOcclusionTexture`) +
-            FfiConverterBoolean.allocationSize(value.`hasEmissiveTexture`) +
-            FfiConverterBoolean.allocationSize(value.`useSpecularGlossiness`) +
-            FfiConverterString.allocationSize(value.`alphaMode`) +
-            FfiConverterBoolean.allocationSize(value.`enableDiagnostics`) +
-            FfiConverterBoolean.allocationSize(value.`hasMetallicRoughnessTexture`) +
-            FfiConverterUByte.allocationSize(value.`metallicRoughnessUv`) +
-            FfiConverterUByte.allocationSize(value.`baseColorUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasClearCoatTexture`) +
-            FfiConverterUByte.allocationSize(value.`clearCoatUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasClearCoatRoughnessTexture`) +
-            FfiConverterUByte.allocationSize(value.`clearCoatRoughnessUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasClearCoatNormalTexture`) +
-            FfiConverterUByte.allocationSize(value.`clearCoatNormalUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasClearCoat`) +
-            FfiConverterBoolean.allocationSize(value.`hasTransmission`) +
-            FfiConverterBoolean.allocationSize(value.`hasTextureTransforms`) +
-            FfiConverterUByte.allocationSize(value.`emissiveUv`) +
-            FfiConverterUByte.allocationSize(value.`aoUv`) +
-            FfiConverterUByte.allocationSize(value.`normalUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasTransmissionTexture`) +
-            FfiConverterUByte.allocationSize(value.`transmissionUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasSheenColorTexture`) +
-            FfiConverterUByte.allocationSize(value.`sheenColorUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasSheenRoughnessTexture`) +
-            FfiConverterUByte.allocationSize(value.`sheenRoughnessUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasVolumeThicknessTexture`) +
-            FfiConverterUByte.allocationSize(value.`volumeThicknessUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasSheen`) +
-            FfiConverterBoolean.allocationSize(value.`hasIor`) +
-            FfiConverterBoolean.allocationSize(value.`hasVolume`) +
-            FfiConverterBoolean.allocationSize(value.`hasDispersion`) +
-            FfiConverterBoolean.allocationSize(value.`hasSpecular`) +
-            FfiConverterBoolean.allocationSize(value.`hasSpecularTexture`) +
-            FfiConverterBoolean.allocationSize(value.`hasSpecularColorTexture`) +
-            FfiConverterUByte.allocationSize(value.`specularTextureUv`) +
-            FfiConverterUByte.allocationSize(value.`specularColorTextureUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasRetroreflection`) +
-            FfiConverterBoolean.allocationSize(value.`hasRetroreflectionTexture`) +
-            FfiConverterUByte.allocationSize(value.`retroreflectionUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasIridescenceTexture`) +
-            FfiConverterUByte.allocationSize(value.`iridescenceUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasIridescenceThicknessTexture`) +
-            FfiConverterUByte.allocationSize(value.`iridescenceThicknessUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasIridescence`) +
-            FfiConverterUByte.allocationSize(value.`anisotropyUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasAnisotropyTexture`) +
-            FfiConverterUByte.allocationSize(value.`diffuseTransmissionUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasAnisotropy`) +
-            FfiConverterUByte.allocationSize(value.`diffuseTransmissionColorUv`) +
-            FfiConverterBoolean.allocationSize(value.`hasDiffuseTransmissionTexture`) +
-            FfiConverterBoolean.allocationSize(value.`hasDiffuseTransmissionColorTexture`) +
-            FfiConverterBoolean.allocationSize(value.`hasDiffuseTransmission`)
-    )
-
-    override fun write(value: TrideMaterialKey, buf: ByteBuffer) {
-            FfiConverterBoolean.write(value.`doubleSided`, buf)
-            FfiConverterBoolean.write(value.`unlit`, buf)
-            FfiConverterBoolean.write(value.`hasVertexColors`, buf)
-            FfiConverterBoolean.write(value.`hasBaseColorTexture`, buf)
-            FfiConverterBoolean.write(value.`hasNormalTexture`, buf)
-            FfiConverterBoolean.write(value.`hasOcclusionTexture`, buf)
-            FfiConverterBoolean.write(value.`hasEmissiveTexture`, buf)
-            FfiConverterBoolean.write(value.`useSpecularGlossiness`, buf)
-            FfiConverterString.write(value.`alphaMode`, buf)
-            FfiConverterBoolean.write(value.`enableDiagnostics`, buf)
-            FfiConverterBoolean.write(value.`hasMetallicRoughnessTexture`, buf)
-            FfiConverterUByte.write(value.`metallicRoughnessUv`, buf)
-            FfiConverterUByte.write(value.`baseColorUv`, buf)
-            FfiConverterBoolean.write(value.`hasClearCoatTexture`, buf)
-            FfiConverterUByte.write(value.`clearCoatUv`, buf)
-            FfiConverterBoolean.write(value.`hasClearCoatRoughnessTexture`, buf)
-            FfiConverterUByte.write(value.`clearCoatRoughnessUv`, buf)
-            FfiConverterBoolean.write(value.`hasClearCoatNormalTexture`, buf)
-            FfiConverterUByte.write(value.`clearCoatNormalUv`, buf)
-            FfiConverterBoolean.write(value.`hasClearCoat`, buf)
-            FfiConverterBoolean.write(value.`hasTransmission`, buf)
-            FfiConverterBoolean.write(value.`hasTextureTransforms`, buf)
-            FfiConverterUByte.write(value.`emissiveUv`, buf)
-            FfiConverterUByte.write(value.`aoUv`, buf)
-            FfiConverterUByte.write(value.`normalUv`, buf)
-            FfiConverterBoolean.write(value.`hasTransmissionTexture`, buf)
-            FfiConverterUByte.write(value.`transmissionUv`, buf)
-            FfiConverterBoolean.write(value.`hasSheenColorTexture`, buf)
-            FfiConverterUByte.write(value.`sheenColorUv`, buf)
-            FfiConverterBoolean.write(value.`hasSheenRoughnessTexture`, buf)
-            FfiConverterUByte.write(value.`sheenRoughnessUv`, buf)
-            FfiConverterBoolean.write(value.`hasVolumeThicknessTexture`, buf)
-            FfiConverterUByte.write(value.`volumeThicknessUv`, buf)
-            FfiConverterBoolean.write(value.`hasSheen`, buf)
-            FfiConverterBoolean.write(value.`hasIor`, buf)
-            FfiConverterBoolean.write(value.`hasVolume`, buf)
-            FfiConverterBoolean.write(value.`hasDispersion`, buf)
-            FfiConverterBoolean.write(value.`hasSpecular`, buf)
-            FfiConverterBoolean.write(value.`hasSpecularTexture`, buf)
-            FfiConverterBoolean.write(value.`hasSpecularColorTexture`, buf)
-            FfiConverterUByte.write(value.`specularTextureUv`, buf)
-            FfiConverterUByte.write(value.`specularColorTextureUv`, buf)
-            FfiConverterBoolean.write(value.`hasRetroreflection`, buf)
-            FfiConverterBoolean.write(value.`hasRetroreflectionTexture`, buf)
-            FfiConverterUByte.write(value.`retroreflectionUv`, buf)
-            FfiConverterBoolean.write(value.`hasIridescenceTexture`, buf)
-            FfiConverterUByte.write(value.`iridescenceUv`, buf)
-            FfiConverterBoolean.write(value.`hasIridescenceThicknessTexture`, buf)
-            FfiConverterUByte.write(value.`iridescenceThicknessUv`, buf)
-            FfiConverterBoolean.write(value.`hasIridescence`, buf)
-            FfiConverterUByte.write(value.`anisotropyUv`, buf)
-            FfiConverterBoolean.write(value.`hasAnisotropyTexture`, buf)
-            FfiConverterUByte.write(value.`diffuseTransmissionUv`, buf)
-            FfiConverterBoolean.write(value.`hasAnisotropy`, buf)
-            FfiConverterUByte.write(value.`diffuseTransmissionColorUv`, buf)
-            FfiConverterBoolean.write(value.`hasDiffuseTransmissionTexture`, buf)
-            FfiConverterBoolean.write(value.`hasDiffuseTransmissionColorTexture`, buf)
-            FfiConverterBoolean.write(value.`hasDiffuseTransmission`, buf)
     }
 }
 
@@ -7149,129 +6084,6 @@ public object FfiConverterTypeTrideModuleBindingDescriptor: FfiConverterRustBuff
 
 
 /**
- * Placement of one datablock-bound symbol (the instance buffer seam).
- */
-data class TrideModuleFrame (
-    var `symbol`: kotlin.String, 
-    var `position`: List<kotlin.Float>, 
-    var `heading`: List<kotlin.Float>, 
-    var `left`: List<kotlin.Float>, 
-    var `up`: List<kotlin.Float>, 
-    /**
-     * Unit quaternion `[x, y, z, w]` — module basis for `tangent`, identity for `world`.
-     */
-    var `rotation`: List<kotlin.Float>, 
-    /**
-     * Uniform scale relative to the base segment width (`1` = authored size).
-     */
-    var `scale`: kotlin.Float, 
-    var `birth`: kotlin.UInt, 
-    /**
-     * Per-axis factor on top of `scale` along the module's own `X`, `Y`, `Z` (`K(sx, sy, sz)`),
-     * `[1, 1, 1]` otherwise; a TRS built from the frame scales by `scale × stretch`. Every frame
-     * from the core carries 3; empty only in a frame a host builds itself. Additive
-     * (R-FFIStability).
-     */
-    var `stretch`: List<kotlin.Float> = listOf(), 
-    /**
-     * Where the attachment point sits on the plant as a pulse sees it. Every frame from the core
-     * carries it; `None` only in a frame a host builds itself. Additive (R-FFIStability).
-     */
-    var `flow`: TrideFlowPoint? = null
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideModuleFrame: FfiConverterRustBuffer<TrideModuleFrame> {
-    override fun read(buf: ByteBuffer): TrideModuleFrame {
-        return TrideModuleFrame(
-            FfiConverterString.read(buf),
-            FfiConverterSequenceFloat.read(buf),
-            FfiConverterSequenceFloat.read(buf),
-            FfiConverterSequenceFloat.read(buf),
-            FfiConverterSequenceFloat.read(buf),
-            FfiConverterSequenceFloat.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterSequenceFloat.read(buf),
-            FfiConverterOptionalTypeTrideFlowPoint.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideModuleFrame) = (
-            FfiConverterString.allocationSize(value.`symbol`) +
-            FfiConverterSequenceFloat.allocationSize(value.`position`) +
-            FfiConverterSequenceFloat.allocationSize(value.`heading`) +
-            FfiConverterSequenceFloat.allocationSize(value.`left`) +
-            FfiConverterSequenceFloat.allocationSize(value.`up`) +
-            FfiConverterSequenceFloat.allocationSize(value.`rotation`) +
-            FfiConverterFloat.allocationSize(value.`scale`) +
-            FfiConverterUInt.allocationSize(value.`birth`) +
-            FfiConverterSequenceFloat.allocationSize(value.`stretch`) +
-            FfiConverterOptionalTypeTrideFlowPoint.allocationSize(value.`flow`)
-    )
-
-    override fun write(value: TrideModuleFrame, buf: ByteBuffer) {
-            FfiConverterString.write(value.`symbol`, buf)
-            FfiConverterSequenceFloat.write(value.`position`, buf)
-            FfiConverterSequenceFloat.write(value.`heading`, buf)
-            FfiConverterSequenceFloat.write(value.`left`, buf)
-            FfiConverterSequenceFloat.write(value.`up`, buf)
-            FfiConverterSequenceFloat.write(value.`rotation`, buf)
-            FfiConverterFloat.write(value.`scale`, buf)
-            FfiConverterUInt.write(value.`birth`, buf)
-            FfiConverterSequenceFloat.write(value.`stretch`, buf)
-            FfiConverterOptionalTypeTrideFlowPoint.write(value.`flow`, buf)
-    }
-}
-
-
-
-/**
- * One morph target's deltas: little-endian `f32` `xyz` per vertex (tangents move no `w`); a
- * stream no target of the datablock moves is empty.
- */
-data class TrideMorphTarget (
-    var `positions`: kotlin.ByteArray, 
-    var `normals`: kotlin.ByteArray, 
-    var `tangents`: kotlin.ByteArray
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideMorphTarget: FfiConverterRustBuffer<TrideMorphTarget> {
-    override fun read(buf: ByteBuffer): TrideMorphTarget {
-        return TrideMorphTarget(
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterByteArray.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideMorphTarget) = (
-            FfiConverterByteArray.allocationSize(value.`positions`) +
-            FfiConverterByteArray.allocationSize(value.`normals`) +
-            FfiConverterByteArray.allocationSize(value.`tangents`)
-    )
-
-    override fun write(value: TrideMorphTarget, buf: ByteBuffer) {
-            FfiConverterByteArray.write(value.`positions`, buf)
-            FfiConverterByteArray.write(value.`normals`, buf)
-            FfiConverterByteArray.write(value.`tangents`, buf)
-    }
-}
-
-
-
-/**
  * MSAA options.
  */
 data class TrideMsaaOptions (
@@ -7307,50 +6119,8 @@ public object FfiConverterTypeTrideMsaaOptions: FfiConverterRustBuffer<TrideMsaa
 
 
 /**
- * Single property mutation surfaced by [`TickResult`].
- */
-data class TrideMutation (
-    /**
-     * JSON Pointer (RFC 6901) into the glTF document.
-     */
-    var `pointer`: kotlin.String, 
-    /**
-     * Typed payload: the value as it is, with no JSON to parse.
-     */
-    var `typedValue`: TrideTypedValue
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideMutation: FfiConverterRustBuffer<TrideMutation> {
-    override fun read(buf: ByteBuffer): TrideMutation {
-        return TrideMutation(
-            FfiConverterString.read(buf),
-            FfiConverterTypeTrideTypedValue.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideMutation) = (
-            FfiConverterString.allocationSize(value.`pointer`) +
-            FfiConverterTypeTrideTypedValue.allocationSize(value.`typedValue`)
-    )
-
-    override fun write(value: TrideMutation, buf: ByteBuffer) {
-            FfiConverterString.write(value.`pointer`, buf)
-            FfiConverterTypeTrideTypedValue.write(value.`typedValue`, buf)
-    }
-}
-
-
-
-/**
  * A node drawn from a parametric datablock, returned by
- * [`TrideScene::list_parametric_nodes`]: the host draws the datablock's geometry
- * ([`TrideScene::datablock_mesh`]) under the node's entity, as it draws a generator trunk.
+ * [`TrideScene::list_parametric_nodes`].
  */
 data class TrideParametricNode (
     /**
@@ -7455,8 +6225,8 @@ public object FfiConverterTypeTridePixelationGrid: FfiConverterRustBuffer<TrideP
 
 /**
  * Pixelation of the finished frame: blocks of `size` points, each the exact mean of its pixels,
- * drawn by the host's own pass over every other effect; animated by
- * `/render_settings/pixelation/{enabled,size}` mutations. The blocks fall where
+ * drawn by the host's own pass over every other effect; animated under
+ * `/render_settings/pixelation/{enabled,size}`. The blocks fall where
  * [`pixelation_grid`] says.
  */
 data class TridePixelationOptions (
@@ -7575,64 +6345,6 @@ public object FfiConverterTypeTridePulseLook: FfiConverterRustBuffer<TridePulseL
     override fun write(value: TridePulseLook, buf: ByteBuffer) {
             FfiConverterOptionalString.write(value.`material`, buf)
             FfiConverterOptionalTypeTrideMaterialParams.write(value.`materialParams`, buf)
-    }
-}
-
-
-
-/**
- * Pulses travelling along a generated trunk: the whole shader state of the flow
- * material. Pull after a `/generators/{id}/flow` mutation.
- */
-data class TridePulseTable (
-    /**
-     * Little-endian `f32`, 8 per live pulse, oldest first: `head, route, 0, 1, r, g, b, 0`.
-     */
-    var `rows`: kotlin.ByteArray, 
-    var `count`: kotlin.UInt, 
-    /**
-     * Rows to allocate the host table for (`pulse.capacity`).
-     */
-    var `capacity`: kotlin.UInt, 
-    var `length`: kotlin.Float, 
-    var `tail`: kotlin.Float, 
-    var `spread`: kotlin.Float
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTridePulseTable: FfiConverterRustBuffer<TridePulseTable> {
-    override fun read(buf: ByteBuffer): TridePulseTable {
-        return TridePulseTable(
-            FfiConverterByteArray.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TridePulseTable) = (
-            FfiConverterByteArray.allocationSize(value.`rows`) +
-            FfiConverterUInt.allocationSize(value.`count`) +
-            FfiConverterUInt.allocationSize(value.`capacity`) +
-            FfiConverterFloat.allocationSize(value.`length`) +
-            FfiConverterFloat.allocationSize(value.`tail`) +
-            FfiConverterFloat.allocationSize(value.`spread`)
-    )
-
-    override fun write(value: TridePulseTable, buf: ByteBuffer) {
-            FfiConverterByteArray.write(value.`rows`, buf)
-            FfiConverterUInt.write(value.`count`, buf)
-            FfiConverterUInt.write(value.`capacity`, buf)
-            FfiConverterFloat.write(value.`length`, buf)
-            FfiConverterFloat.write(value.`tail`, buf)
-            FfiConverterFloat.write(value.`spread`, buf)
     }
 }
 
@@ -7760,11 +6472,23 @@ public object FfiConverterTypeTrideRecordGraph: FfiConverterRustBuffer<TrideReco
 
 
 /**
- * One picture of the archive.
+ * One picture of the archive, with what the core read of it.
  */
 data class TrideRecordImage (
     var `uri`: kotlin.String, 
-    var `mimeType`: kotlin.String?
+    var `mimeType`: kotlin.String?, 
+    /**
+     * Its PNG or JPEG header's size in pixels; 0 = not read (another format, a broken header,
+     * absent from the scene file).
+     */
+    var `width`: kotlin.UInt = 0u, 
+    var `height`: kotlin.UInt = 0u, 
+    /**
+     * Why no host draws it, in the core's words (larger than 4096 px a side, no size read,
+     * absent): the host does not decode it, binds the slot's neutral and prints these words once.
+     * `None` = drawn.
+     */
+    var `refused`: kotlin.String? = null
 ) {
     
     companion object
@@ -7778,17 +6502,26 @@ public object FfiConverterTypeTrideRecordImage: FfiConverterRustBuffer<TrideReco
         return TrideRecordImage(
             FfiConverterString.read(buf),
             FfiConverterOptionalString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
     override fun allocationSize(value: TrideRecordImage) = (
             FfiConverterString.allocationSize(value.`uri`) +
-            FfiConverterOptionalString.allocationSize(value.`mimeType`)
+            FfiConverterOptionalString.allocationSize(value.`mimeType`) +
+            FfiConverterUInt.allocationSize(value.`width`) +
+            FfiConverterUInt.allocationSize(value.`height`) +
+            FfiConverterOptionalString.allocationSize(value.`refused`)
     )
 
     override fun write(value: TrideRecordImage, buf: ByteBuffer) {
             FfiConverterString.write(value.`uri`, buf)
             FfiConverterOptionalString.write(value.`mimeType`, buf)
+            FfiConverterUInt.write(value.`width`, buf)
+            FfiConverterUInt.write(value.`height`, buf)
+            FfiConverterOptionalString.write(value.`refused`, buf)
     }
 }
 
@@ -7871,7 +6604,12 @@ data class TrideRecordMap (
     /**
      * The picture is sRGB-encoded, else linear.
      */
-    var `srgb`: kotlin.Boolean
+    var `srgb`: kotlin.Boolean, 
+    /**
+     * The texel bound while the picture is absent or undecodable: `white`, `normal` or `black`
+     * (the core's per-slot rule, `MapNeutral`).
+     */
+    var `neutral`: kotlin.String = "white"
 ) {
     
     companion object
@@ -7886,19 +6624,22 @@ public object FfiConverterTypeTrideRecordMap: FfiConverterRustBuffer<TrideRecord
             FfiConverterString.read(buf),
             FfiConverterTypeTrideTextureRef.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
         )
     }
 
     override fun allocationSize(value: TrideRecordMap) = (
             FfiConverterString.allocationSize(value.`slot`) +
             FfiConverterTypeTrideTextureRef.allocationSize(value.`texture`) +
-            FfiConverterBoolean.allocationSize(value.`srgb`)
+            FfiConverterBoolean.allocationSize(value.`srgb`) +
+            FfiConverterString.allocationSize(value.`neutral`)
     )
 
     override fun write(value: TrideRecordMap, buf: ByteBuffer) {
             FfiConverterString.write(value.`slot`, buf)
             FfiConverterTypeTrideTextureRef.write(value.`texture`, buf)
             FfiConverterBoolean.write(value.`srgb`, buf)
+            FfiConverterString.write(value.`neutral`, buf)
     }
 }
 
@@ -7994,12 +6735,11 @@ data class TrideRecordNode (
     var `rotation`: List<kotlin.Double>, 
     var `scale`: List<kotlin.Double>, 
     /**
-     * Visibility to the renderer: its own flag and every ancestor's. Per tick:
-     * `/node/{uid}/drawVisible` after [`TrideScene::set_draw_visibility`].
+     * Visibility to the renderer at rest: its own flag and every ancestor's.
      */
     var `visible`: kotlin.Boolean, 
     /**
-     * The datablock it draws (uid, for [`TrideScene::datablock_mesh`]).
+     * The datablock it draws (uid).
      */
     var `datablock`: kotlin.String?, 
     /**
@@ -8387,9 +7127,8 @@ public object FfiConverterTypeTrideRenderSettings: FfiConverterRustBuffer<TrideR
 
 
 /**
- * The scene record: what a host builds its scene from, one call at
- * load ([`TrideScene::scene_record`]); meshes stay one call per datablock
- * ([`TrideScene::datablock_mesh`]). The scene as loaded, whenever asked. Rows are
+ * The scene record: what the scene is made of ([`TrideScene::scene_record`]), as loaded, whenever
+ * asked; meshes go to the executor alone. Rows are
  * `manifest.nodes` positions — the address everywhere in the record.
  */
 data class TrideSceneRecord (
@@ -8482,162 +7221,6 @@ public object FfiConverterTypeTrideScreenPlace: FfiConverterRustBuffer<TrideScre
     override fun write(value: TrideScreenPlace, buf: ByteBuffer) {
             FfiConverterTypeTrideScreenDistance.write(value.`distance`, buf)
             FfiConverterOptionalTypeTrideScreenDistance.write(value.`memory`, buf)
-    }
-}
-
-
-
-/**
- * One part of a skin cut over 256 joints: an index range with its palette.
- */
-data class TrideSkinPart (
-    /**
-     * The part's number across the datablock: [`TrideBonePalette::part`].
-     */
-    var `part`: kotlin.UInt, 
-    /**
-     * The draw group the range lies in (0 for a mesh of one group).
-     */
-    var `group`: kotlin.UInt, 
-    var `indexStart`: kotlin.UInt, 
-    var `indexCount`: kotlin.UInt, 
-    /**
-     * The palette: positions in `skin.joints`, ascending, at most 256.
-     */
-    var `joints`: List<kotlin.UInt>
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideSkinPart: FfiConverterRustBuffer<TrideSkinPart> {
-    override fun read(buf: ByteBuffer): TrideSkinPart {
-        return TrideSkinPart(
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterSequenceUInt.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideSkinPart) = (
-            FfiConverterUInt.allocationSize(value.`part`) +
-            FfiConverterUInt.allocationSize(value.`group`) +
-            FfiConverterUInt.allocationSize(value.`indexStart`) +
-            FfiConverterUInt.allocationSize(value.`indexCount`) +
-            FfiConverterSequenceUInt.allocationSize(value.`joints`)
-    )
-
-    override fun write(value: TrideSkinPart, buf: ByteBuffer) {
-            FfiConverterUInt.write(value.`part`, buf)
-            FfiConverterUInt.write(value.`group`, buf)
-            FfiConverterUInt.write(value.`indexStart`, buf)
-            FfiConverterUInt.write(value.`indexCount`, buf)
-            FfiConverterSequenceUInt.write(value.`joints`, buf)
-    }
-}
-
-
-
-/**
- * The one map a shown stack draws.
- */
-data class TrideSkyMap (
-    var `source`: TrideEnvironmentSourceRef, 
-    /**
-     * Texel multiplier: intensity / 38 400.
-     */
-    var `scale`: kotlin.Double, 
-    /**
-     * How much of what is below it the map covers.
-     */
-    var `alpha`: kotlin.Double, 
-    /**
-     * Column-major 3×3, the map's rotation in the light's world.
-     */
-    var `rotation`: List<kotlin.Double>, 
-    /**
-     * The environment entry whose map this is (the top shown map), its slug. Every map from the
-     * core carries it; empty only in a map a host builds itself. Additive (R-FFIStability).
-     */
-    var `id`: kotlin.String = ""
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideSkyMap: FfiConverterRustBuffer<TrideSkyMap> {
-    override fun read(buf: ByteBuffer): TrideSkyMap {
-        return TrideSkyMap(
-            FfiConverterTypeTrideEnvironmentSourceRef.read(buf),
-            FfiConverterDouble.read(buf),
-            FfiConverterDouble.read(buf),
-            FfiConverterSequenceDouble.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideSkyMap) = (
-            FfiConverterTypeTrideEnvironmentSourceRef.allocationSize(value.`source`) +
-            FfiConverterDouble.allocationSize(value.`scale`) +
-            FfiConverterDouble.allocationSize(value.`alpha`) +
-            FfiConverterSequenceDouble.allocationSize(value.`rotation`) +
-            FfiConverterString.allocationSize(value.`id`)
-    )
-
-    override fun write(value: TrideSkyMap, buf: ByteBuffer) {
-            FfiConverterTypeTrideEnvironmentSourceRef.write(value.`source`, buf)
-            FfiConverterDouble.write(value.`scale`, buf)
-            FfiConverterDouble.write(value.`alpha`, buf)
-            FfiConverterSequenceDouble.write(value.`rotation`, buf)
-            FfiConverterString.write(value.`id`, buf)
-    }
-}
-
-
-
-/**
- * A shown stack: `over + (1 − over.a) × (alpha × (map × scale, 1) + (1 − alpha) × under)`,
- * premultiplied RGBA (length 4 each).
- */
-data class TrideSkyStack (
-    var `map`: TrideSkyMap?, 
-    var `over`: List<kotlin.Double>, 
-    var `under`: List<kotlin.Double>
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideSkyStack: FfiConverterRustBuffer<TrideSkyStack> {
-    override fun read(buf: ByteBuffer): TrideSkyStack {
-        return TrideSkyStack(
-            FfiConverterOptionalTypeTrideSkyMap.read(buf),
-            FfiConverterSequenceDouble.read(buf),
-            FfiConverterSequenceDouble.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideSkyStack) = (
-            FfiConverterOptionalTypeTrideSkyMap.allocationSize(value.`map`) +
-            FfiConverterSequenceDouble.allocationSize(value.`over`) +
-            FfiConverterSequenceDouble.allocationSize(value.`under`)
-    )
-
-    override fun write(value: TrideSkyStack, buf: ByteBuffer) {
-            FfiConverterOptionalTypeTrideSkyMap.write(value.`map`, buf)
-            FfiConverterSequenceDouble.write(value.`over`, buf)
-            FfiConverterSequenceDouble.write(value.`under`, buf)
     }
 }
 
@@ -8843,113 +7426,6 @@ public object FfiConverterTypeTrideStateChange: FfiConverterRustBuffer<TrideStat
 
 
 /**
- * One vertex stream as the file stores it, for Filament's `VertexBuffer` as gltfio sets it:
- * `AttributeType` of `component` × `components`, `normalized`, `byteStride` = `stride`.
- */
-data class TrideStoredStream (
-    /**
-     * `"i8"`, `"u8"`, `"i16"` or `"u16"` (Filament `BYTE…`, `UBYTE…`, `SHORT…`, `USHORT…`).
-     */
-    var `component`: kotlin.String, 
-    var `normalized`: kotlin.Boolean, 
-    /**
-     * Components per vertex (2, 3 or 4).
-     */
-    var `components`: kotlin.UByte, 
-    /**
-     * Bytes per vertex: the components padded to a multiple of 4.
-     */
-    var `stride`: kotlin.UInt, 
-    /**
-     * Little-endian rows, one per vertex.
-     */
-    var `bytes`: kotlin.ByteArray
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideStoredStream: FfiConverterRustBuffer<TrideStoredStream> {
-    override fun read(buf: ByteBuffer): TrideStoredStream {
-        return TrideStoredStream(
-            FfiConverterString.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterUByte.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterByteArray.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideStoredStream) = (
-            FfiConverterString.allocationSize(value.`component`) +
-            FfiConverterBoolean.allocationSize(value.`normalized`) +
-            FfiConverterUByte.allocationSize(value.`components`) +
-            FfiConverterUInt.allocationSize(value.`stride`) +
-            FfiConverterByteArray.allocationSize(value.`bytes`)
-    )
-
-    override fun write(value: TrideStoredStream, buf: ByteBuffer) {
-            FfiConverterString.write(value.`component`, buf)
-            FfiConverterBoolean.write(value.`normalized`, buf)
-            FfiConverterUByte.write(value.`components`, buf)
-            FfiConverterUInt.write(value.`stride`, buf)
-            FfiConverterByteArray.write(value.`bytes`, buf)
-    }
-}
-
-
-
-/**
- * The stored forms of a mesh's GPU-widened streams; `None` = upload the `f32` stream.
- */
-data class TrideStoredStreams (
-    var `positions`: TrideStoredStream?, 
-    var `uvs`: TrideStoredStream?, 
-    var `uvs1`: TrideStoredStream?, 
-    var `colors`: TrideStoredStream?, 
-    var `weights`: TrideStoredStream?
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideStoredStreams: FfiConverterRustBuffer<TrideStoredStreams> {
-    override fun read(buf: ByteBuffer): TrideStoredStreams {
-        return TrideStoredStreams(
-            FfiConverterOptionalTypeTrideStoredStream.read(buf),
-            FfiConverterOptionalTypeTrideStoredStream.read(buf),
-            FfiConverterOptionalTypeTrideStoredStream.read(buf),
-            FfiConverterOptionalTypeTrideStoredStream.read(buf),
-            FfiConverterOptionalTypeTrideStoredStream.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideStoredStreams) = (
-            FfiConverterOptionalTypeTrideStoredStream.allocationSize(value.`positions`) +
-            FfiConverterOptionalTypeTrideStoredStream.allocationSize(value.`uvs`) +
-            FfiConverterOptionalTypeTrideStoredStream.allocationSize(value.`uvs1`) +
-            FfiConverterOptionalTypeTrideStoredStream.allocationSize(value.`colors`) +
-            FfiConverterOptionalTypeTrideStoredStream.allocationSize(value.`weights`)
-    )
-
-    override fun write(value: TrideStoredStreams, buf: ByteBuffer) {
-            FfiConverterOptionalTypeTrideStoredStream.write(value.`positions`, buf)
-            FfiConverterOptionalTypeTrideStoredStream.write(value.`uvs`, buf)
-            FfiConverterOptionalTypeTrideStoredStream.write(value.`uvs1`, buf)
-            FfiConverterOptionalTypeTrideStoredStream.write(value.`colors`, buf)
-            FfiConverterOptionalTypeTrideStoredStream.write(value.`weights`, buf)
-    }
-}
-
-
-
-/**
  * Handle for [`TrideScene::unsubscribe`] / subscription methods (opaque `u64` token).
  */
 data class TrideSubscriptionId (
@@ -9094,8 +7570,8 @@ data class TrideToneMappingOptions (
     var `luminanceScaling`: kotlin.Boolean, 
     var `gamutMapping`: kotlin.Boolean, 
     /**
-     * Colour saturation `0..=2`, 1 = as rendered; animated by
-     * `/render_settings/tone_mapping/saturation` mutations.
+     * Colour saturation `0..=2`, 1 = as rendered; animated under
+     * `/render_settings/tone_mapping/saturation`.
      */
     var `saturation`: kotlin.Float
 ) {
@@ -9131,58 +7607,6 @@ public object FfiConverterTypeTrideToneMappingOptions: FfiConverterRustBuffer<Tr
             FfiConverterBoolean.write(value.`luminanceScaling`, buf)
             FfiConverterBoolean.write(value.`gamutMapping`, buf)
             FfiConverterFloat.write(value.`saturation`, buf)
-    }
-}
-
-
-
-/**
- * The attributes a datablock mesh's draw group carries in the file: the host
- * frames the group as gltfio's `TangentsJob` frames its primitive — `SurfaceOrientation` over
- * the group's range with `normals` / `tangents` / `uvs` only where flagged (no normals: flat
- * ones where the material is lit, none where unlit).
- */
-data class TrideVertexAttributes (
-    var `normals`: kotlin.Boolean, 
-    /**
-     * `TEXCOORD_0`.
-     */
-    var `uv0`: kotlin.Boolean, 
-    var `tangents`: kotlin.Boolean, 
-    /**
-     * Any `COLOR_n`: the key's `has_vertex_colors`.
-     */
-    var `colors`: kotlin.Boolean
-) {
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideVertexAttributes: FfiConverterRustBuffer<TrideVertexAttributes> {
-    override fun read(buf: ByteBuffer): TrideVertexAttributes {
-        return TrideVertexAttributes(
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: TrideVertexAttributes) = (
-            FfiConverterBoolean.allocationSize(value.`normals`) +
-            FfiConverterBoolean.allocationSize(value.`uv0`) +
-            FfiConverterBoolean.allocationSize(value.`tangents`) +
-            FfiConverterBoolean.allocationSize(value.`colors`)
-    )
-
-    override fun write(value: TrideVertexAttributes, buf: ByteBuffer) {
-            FfiConverterBoolean.write(value.`normals`, buf)
-            FfiConverterBoolean.write(value.`uv0`, buf)
-            FfiConverterBoolean.write(value.`tangents`, buf)
-            FfiConverterBoolean.write(value.`colors`, buf)
     }
 }
 
@@ -10362,245 +8786,6 @@ public object FfiConverterTypeTrideToneMapping: FfiConverterRustBuffer<TrideTone
 
 
 /**
- * Typed mutation payload — eliminates JSON encode/decode overhead per tick.
- *
- * Swift codegen produces a tagged enum:
- * ```swift
- * public enum TrideTypedValue {
- * case scalar(value: Double)
- * case vec3(x: Double, y: Double, z: Double)
- * case quat(x: Double, y: Double, z: Double, w: Double)
- * case color(r: Double, g: Double, b: Double, a: Double)
- * case boolValue(value: Bool)
- * case stringValue(value: String)
- * case json(raw: String)
- * }
- * ```
- */
-sealed class TrideTypedValue {
-    
-    /**
-     * Floating-point scalar (single number property).
-     */
-    data class Scalar(
-        val `value`: kotlin.Double) : TrideTypedValue() {
-        companion object
-    }
-    
-    /**
-     * Three-component vector (translation, scale).
-     */
-    data class Vec3(
-        val `x`: kotlin.Double, 
-        val `y`: kotlin.Double, 
-        val `z`: kotlin.Double) : TrideTypedValue() {
-        companion object
-    }
-    
-    /**
-     * Unit quaternion `[x, y, z, w]` (canonical rotation).
-     */
-    data class Quat(
-        val `x`: kotlin.Double, 
-        val `y`: kotlin.Double, 
-        val `z`: kotlin.Double, 
-        val `w`: kotlin.Double) : TrideTypedValue() {
-        companion object
-    }
-    
-    /**
-     * RGBA color `[r, g, b, a]`.
-     */
-    data class Color(
-        val `r`: kotlin.Double, 
-        val `g`: kotlin.Double, 
-        val `b`: kotlin.Double, 
-        val `a`: kotlin.Double) : TrideTypedValue() {
-        companion object
-    }
-    
-    /**
-     * Boolean property.
-     */
-    data class BoolValue(
-        val `value`: kotlin.Boolean) : TrideTypedValue() {
-        companion object
-    }
-    
-    /**
-     * String property.
-     */
-    data class StringValue(
-        val `value`: kotlin.String) : TrideTypedValue() {
-        companion object
-    }
-    
-    /**
-     * Fallback: raw JSON for shapes not yet covered by typed variants.
-     */
-    data class Json(
-        val `raw`: kotlin.String) : TrideTypedValue() {
-        companion object
-    }
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeTrideTypedValue : FfiConverterRustBuffer<TrideTypedValue>{
-    override fun read(buf: ByteBuffer): TrideTypedValue {
-        return when(buf.getInt()) {
-            1 -> TrideTypedValue.Scalar(
-                FfiConverterDouble.read(buf),
-                )
-            2 -> TrideTypedValue.Vec3(
-                FfiConverterDouble.read(buf),
-                FfiConverterDouble.read(buf),
-                FfiConverterDouble.read(buf),
-                )
-            3 -> TrideTypedValue.Quat(
-                FfiConverterDouble.read(buf),
-                FfiConverterDouble.read(buf),
-                FfiConverterDouble.read(buf),
-                FfiConverterDouble.read(buf),
-                )
-            4 -> TrideTypedValue.Color(
-                FfiConverterDouble.read(buf),
-                FfiConverterDouble.read(buf),
-                FfiConverterDouble.read(buf),
-                FfiConverterDouble.read(buf),
-                )
-            5 -> TrideTypedValue.BoolValue(
-                FfiConverterBoolean.read(buf),
-                )
-            6 -> TrideTypedValue.StringValue(
-                FfiConverterString.read(buf),
-                )
-            7 -> TrideTypedValue.Json(
-                FfiConverterString.read(buf),
-                )
-            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
-        }
-    }
-
-    override fun allocationSize(value: TrideTypedValue) = when(value) {
-        is TrideTypedValue.Scalar -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterDouble.allocationSize(value.`value`)
-            )
-        }
-        is TrideTypedValue.Vec3 -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterDouble.allocationSize(value.`x`)
-                + FfiConverterDouble.allocationSize(value.`y`)
-                + FfiConverterDouble.allocationSize(value.`z`)
-            )
-        }
-        is TrideTypedValue.Quat -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterDouble.allocationSize(value.`x`)
-                + FfiConverterDouble.allocationSize(value.`y`)
-                + FfiConverterDouble.allocationSize(value.`z`)
-                + FfiConverterDouble.allocationSize(value.`w`)
-            )
-        }
-        is TrideTypedValue.Color -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterDouble.allocationSize(value.`r`)
-                + FfiConverterDouble.allocationSize(value.`g`)
-                + FfiConverterDouble.allocationSize(value.`b`)
-                + FfiConverterDouble.allocationSize(value.`a`)
-            )
-        }
-        is TrideTypedValue.BoolValue -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterBoolean.allocationSize(value.`value`)
-            )
-        }
-        is TrideTypedValue.StringValue -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterString.allocationSize(value.`value`)
-            )
-        }
-        is TrideTypedValue.Json -> {
-            // Add the size for the Int that specifies the variant plus the size needed for all fields
-            (
-                4UL
-                + FfiConverterString.allocationSize(value.`raw`)
-            )
-        }
-    }
-
-    override fun write(value: TrideTypedValue, buf: ByteBuffer) {
-        when(value) {
-            is TrideTypedValue.Scalar -> {
-                buf.putInt(1)
-                FfiConverterDouble.write(value.`value`, buf)
-                Unit
-            }
-            is TrideTypedValue.Vec3 -> {
-                buf.putInt(2)
-                FfiConverterDouble.write(value.`x`, buf)
-                FfiConverterDouble.write(value.`y`, buf)
-                FfiConverterDouble.write(value.`z`, buf)
-                Unit
-            }
-            is TrideTypedValue.Quat -> {
-                buf.putInt(3)
-                FfiConverterDouble.write(value.`x`, buf)
-                FfiConverterDouble.write(value.`y`, buf)
-                FfiConverterDouble.write(value.`z`, buf)
-                FfiConverterDouble.write(value.`w`, buf)
-                Unit
-            }
-            is TrideTypedValue.Color -> {
-                buf.putInt(4)
-                FfiConverterDouble.write(value.`r`, buf)
-                FfiConverterDouble.write(value.`g`, buf)
-                FfiConverterDouble.write(value.`b`, buf)
-                FfiConverterDouble.write(value.`a`, buf)
-                Unit
-            }
-            is TrideTypedValue.BoolValue -> {
-                buf.putInt(5)
-                FfiConverterBoolean.write(value.`value`, buf)
-                Unit
-            }
-            is TrideTypedValue.StringValue -> {
-                buf.putInt(6)
-                FfiConverterString.write(value.`value`, buf)
-                Unit
-            }
-            is TrideTypedValue.Json -> {
-                buf.putInt(7)
-                FfiConverterString.write(value.`raw`, buf)
-                Unit
-            }
-        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
-    }
-}
-
-
-
-
-
-/**
  * Typed value passed to [`TrideScene::set_binding`].
  *
  * Mirror of [`tride_runtime_api::BindingValue`]; its `Vector` travels as `Vec3`.
@@ -11162,70 +9347,6 @@ public object FfiConverterOptionalTypeTrideAdaptationDecision: FfiConverterRustB
 /**
  * @suppress
  */
-public object FfiConverterOptionalTypeTrideBounds: FfiConverterRustBuffer<TrideBounds?> {
-    override fun read(buf: ByteBuffer): TrideBounds? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideBounds.read(buf)
-    }
-
-    override fun allocationSize(value: TrideBounds?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideBounds.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideBounds?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideBounds.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeTrideDatablockMesh: FfiConverterRustBuffer<TrideDatablockMesh?> {
-    override fun read(buf: ByteBuffer): TrideDatablockMesh? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideDatablockMesh.read(buf)
-    }
-
-    override fun allocationSize(value: TrideDatablockMesh?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideDatablockMesh.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideDatablockMesh?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideDatablockMesh.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterOptionalTypeTrideDynamicResolutionOverride: FfiConverterRustBuffer<TrideDynamicResolutionOverride?> {
     override fun read(buf: ByteBuffer): TrideDynamicResolutionOverride? {
         if (buf.get().toInt() == 0) {
@@ -11280,134 +9401,6 @@ public object FfiConverterOptionalTypeTrideEnvironmentDescriptor: FfiConverterRu
         } else {
             buf.put(1)
             FfiConverterTypeTrideEnvironmentDescriptor.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeTrideEnvironmentFrame: FfiConverterRustBuffer<TrideEnvironmentFrame?> {
-    override fun read(buf: ByteBuffer): TrideEnvironmentFrame? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideEnvironmentFrame.read(buf)
-    }
-
-    override fun allocationSize(value: TrideEnvironmentFrame?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideEnvironmentFrame.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideEnvironmentFrame?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideEnvironmentFrame.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeTrideEnvironmentSourceRef: FfiConverterRustBuffer<TrideEnvironmentSourceRef?> {
-    override fun read(buf: ByteBuffer): TrideEnvironmentSourceRef? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideEnvironmentSourceRef.read(buf)
-    }
-
-    override fun allocationSize(value: TrideEnvironmentSourceRef?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideEnvironmentSourceRef.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideEnvironmentSourceRef?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideEnvironmentSourceRef.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeTrideFlowPoint: FfiConverterRustBuffer<TrideFlowPoint?> {
-    override fun read(buf: ByteBuffer): TrideFlowPoint? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideFlowPoint.read(buf)
-    }
-
-    override fun allocationSize(value: TrideFlowPoint?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideFlowPoint.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideFlowPoint?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideFlowPoint.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeTrideGeneratedGeometry: FfiConverterRustBuffer<TrideGeneratedGeometry?> {
-    override fun read(buf: ByteBuffer): TrideGeneratedGeometry? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideGeneratedGeometry.read(buf)
-    }
-
-    override fun allocationSize(value: TrideGeneratedGeometry?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideGeneratedGeometry.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideGeneratedGeometry?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideGeneratedGeometry.write(value, buf)
         }
     }
 }
@@ -11578,38 +9571,6 @@ public object FfiConverterOptionalTypeTrideMaterialGraph: FfiConverterRustBuffer
 /**
  * @suppress
  */
-public object FfiConverterOptionalTypeTrideMaterialKey: FfiConverterRustBuffer<TrideMaterialKey?> {
-    override fun read(buf: ByteBuffer): TrideMaterialKey? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideMaterialKey.read(buf)
-    }
-
-    override fun allocationSize(value: TrideMaterialKey?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideMaterialKey.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideMaterialKey?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideMaterialKey.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterOptionalTypeTrideMaterialPackageInfo: FfiConverterRustBuffer<TrideMaterialPackageInfo?> {
     override fun read(buf: ByteBuffer): TrideMaterialPackageInfo? {
         if (buf.get().toInt() == 0) {
@@ -11696,38 +9657,6 @@ public object FfiConverterOptionalTypeTridePulseLook: FfiConverterRustBuffer<Tri
         } else {
             buf.put(1)
             FfiConverterTypeTridePulseLook.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeTridePulseTable: FfiConverterRustBuffer<TridePulseTable?> {
-    override fun read(buf: ByteBuffer): TridePulseTable? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTridePulseTable.read(buf)
-    }
-
-    override fun allocationSize(value: TridePulseTable?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTridePulseTable.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TridePulseTable?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTridePulseTable.write(value, buf)
         }
     }
 }
@@ -11866,102 +9795,6 @@ public object FfiConverterOptionalTypeTrideScreenPlace: FfiConverterRustBuffer<T
 /**
  * @suppress
  */
-public object FfiConverterOptionalTypeTrideSkyMap: FfiConverterRustBuffer<TrideSkyMap?> {
-    override fun read(buf: ByteBuffer): TrideSkyMap? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideSkyMap.read(buf)
-    }
-
-    override fun allocationSize(value: TrideSkyMap?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideSkyMap.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideSkyMap?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideSkyMap.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeTrideStoredStream: FfiConverterRustBuffer<TrideStoredStream?> {
-    override fun read(buf: ByteBuffer): TrideStoredStream? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideStoredStream.read(buf)
-    }
-
-    override fun allocationSize(value: TrideStoredStream?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideStoredStream.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideStoredStream?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideStoredStream.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeTrideStoredStreams: FfiConverterRustBuffer<TrideStoredStreams?> {
-    override fun read(buf: ByteBuffer): TrideStoredStreams? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideStoredStreams.read(buf)
-    }
-
-    override fun allocationSize(value: TrideStoredStreams?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideStoredStreams.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideStoredStreams?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideStoredStreams.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterOptionalTypeTrideTextureRef: FfiConverterRustBuffer<TrideTextureRef?> {
     override fun read(buf: ByteBuffer): TrideTextureRef? {
         if (buf.get().toInt() == 0) {
@@ -11984,38 +9817,6 @@ public object FfiConverterOptionalTypeTrideTextureRef: FfiConverterRustBuffer<Tr
         } else {
             buf.put(1)
             FfiConverterTypeTrideTextureRef.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterOptionalTypeTrideVertexAttributes: FfiConverterRustBuffer<TrideVertexAttributes?> {
-    override fun read(buf: ByteBuffer): TrideVertexAttributes? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterTypeTrideVertexAttributes.read(buf)
-    }
-
-    override fun allocationSize(value: TrideVertexAttributes?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterTypeTrideVertexAttributes.allocationSize(value)
-        }
-    }
-
-    override fun write(value: TrideVertexAttributes?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterTypeTrideVertexAttributes.write(value, buf)
         }
     }
 }
@@ -12290,34 +10091,6 @@ public object FfiConverterSequenceTypeTrideBindingDescriptor: FfiConverterRustBu
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeTrideBonePalette: FfiConverterRustBuffer<List<TrideBonePalette>> {
-    override fun read(buf: ByteBuffer): List<TrideBonePalette> {
-        val len = buf.getInt()
-        return List<TrideBonePalette>(len) {
-            FfiConverterTypeTrideBonePalette.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<TrideBonePalette>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeTrideBonePalette.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<TrideBonePalette>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeTrideBonePalette.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterSequenceTypeTrideBoundInput: FfiConverterRustBuffer<List<TrideBoundInput>> {
     override fun read(buf: ByteBuffer): List<TrideBoundInput> {
         val len = buf.getInt()
@@ -12346,24 +10119,80 @@ public object FfiConverterSequenceTypeTrideBoundInput: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeTrideDatablockPart: FfiConverterRustBuffer<List<TrideDatablockPart>> {
-    override fun read(buf: ByteBuffer): List<TrideDatablockPart> {
+public object FfiConverterSequenceTypeTrideFrameBuiltIn: FfiConverterRustBuffer<List<TrideFrameBuiltIn>> {
+    override fun read(buf: ByteBuffer): List<TrideFrameBuiltIn> {
         val len = buf.getInt()
-        return List<TrideDatablockPart>(len) {
-            FfiConverterTypeTrideDatablockPart.read(buf)
+        return List<TrideFrameBuiltIn>(len) {
+            FfiConverterTypeTrideFrameBuiltIn.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<TrideDatablockPart>): ULong {
+    override fun allocationSize(value: List<TrideFrameBuiltIn>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeTrideDatablockPart.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeTrideFrameBuiltIn.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<TrideDatablockPart>, buf: ByteBuffer) {
+    override fun write(value: List<TrideFrameBuiltIn>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeTrideDatablockPart.write(it, buf)
+            FfiConverterTypeTrideFrameBuiltIn.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeTrideFrameHandle: FfiConverterRustBuffer<List<TrideFrameHandle>> {
+    override fun read(buf: ByteBuffer): List<TrideFrameHandle> {
+        val len = buf.getInt()
+        return List<TrideFrameHandle>(len) {
+            FfiConverterTypeTrideFrameHandle.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<TrideFrameHandle>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeTrideFrameHandle.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<TrideFrameHandle>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeTrideFrameHandle.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeTrideFrameProblem: FfiConverterRustBuffer<List<TrideFrameProblem>> {
+    override fun read(buf: ByteBuffer): List<TrideFrameProblem> {
+        val len = buf.getInt()
+        return List<TrideFrameProblem>(len) {
+            FfiConverterTypeTrideFrameProblem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<TrideFrameProblem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeTrideFrameProblem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<TrideFrameProblem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeTrideFrameProblem.write(it, buf)
         }
     }
 }
@@ -12392,34 +10221,6 @@ public object FfiConverterSequenceTypeTrideGeneratorDescriptor: FfiConverterRust
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeTrideGeneratorDescriptor.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeTrideGeometryGroup: FfiConverterRustBuffer<List<TrideGeometryGroup>> {
-    override fun read(buf: ByteBuffer): List<TrideGeometryGroup> {
-        val len = buf.getInt()
-        return List<TrideGeometryGroup>(len) {
-            FfiConverterTypeTrideGeometryGroup.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<TrideGeometryGroup>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeTrideGeometryGroup.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<TrideGeometryGroup>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeTrideGeometryGroup.write(it, buf)
         }
     }
 }
@@ -12514,34 +10315,6 @@ public object FfiConverterSequenceTypeTrideMaterialGraphProblem: FfiConverterRus
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeTrideMaterialGraphValue: FfiConverterRustBuffer<List<TrideMaterialGraphValue>> {
-    override fun read(buf: ByteBuffer): List<TrideMaterialGraphValue> {
-        val len = buf.getInt()
-        return List<TrideMaterialGraphValue>(len) {
-            FfiConverterTypeTrideMaterialGraphValue.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<TrideMaterialGraphValue>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeTrideMaterialGraphValue.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<TrideMaterialGraphValue>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeTrideMaterialGraphValue.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterSequenceTypeTrideModuleBindingDescriptor: FfiConverterRustBuffer<List<TrideModuleBindingDescriptor>> {
     override fun read(buf: ByteBuffer): List<TrideModuleBindingDescriptor> {
         val len = buf.getInt()
@@ -12560,90 +10333,6 @@ public object FfiConverterSequenceTypeTrideModuleBindingDescriptor: FfiConverter
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeTrideModuleBindingDescriptor.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeTrideModuleFrame: FfiConverterRustBuffer<List<TrideModuleFrame>> {
-    override fun read(buf: ByteBuffer): List<TrideModuleFrame> {
-        val len = buf.getInt()
-        return List<TrideModuleFrame>(len) {
-            FfiConverterTypeTrideModuleFrame.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<TrideModuleFrame>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeTrideModuleFrame.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<TrideModuleFrame>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeTrideModuleFrame.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeTrideMorphTarget: FfiConverterRustBuffer<List<TrideMorphTarget>> {
-    override fun read(buf: ByteBuffer): List<TrideMorphTarget> {
-        val len = buf.getInt()
-        return List<TrideMorphTarget>(len) {
-            FfiConverterTypeTrideMorphTarget.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<TrideMorphTarget>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeTrideMorphTarget.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<TrideMorphTarget>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeTrideMorphTarget.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeTrideMutation: FfiConverterRustBuffer<List<TrideMutation>> {
-    override fun read(buf: ByteBuffer): List<TrideMutation> {
-        val len = buf.getInt()
-        return List<TrideMutation>(len) {
-            FfiConverterTypeTrideMutation.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<TrideMutation>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeTrideMutation.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<TrideMutation>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeTrideMutation.write(it, buf)
         }
     }
 }
@@ -12962,34 +10651,6 @@ public object FfiConverterSequenceTypeTrideRecordSkin: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeTrideSkinPart: FfiConverterRustBuffer<List<TrideSkinPart>> {
-    override fun read(buf: ByteBuffer): List<TrideSkinPart> {
-        val len = buf.getInt()
-        return List<TrideSkinPart>(len) {
-            FfiConverterTypeTrideSkinPart.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<TrideSkinPart>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeTrideSkinPart.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<TrideSkinPart>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeTrideSkinPart.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterSequenceOptionalUInt: FfiConverterRustBuffer<List<kotlin.UInt?>> {
     override fun read(buf: ByteBuffer): List<kotlin.UInt?> {
         val len = buf.getInt()
@@ -13114,6 +10775,31 @@ public object FfiConverterMapStringTypeTrideValue: FfiConverterRustBuffer<Map<ko
     uniffiRustCall() { _status ->
     UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_euler_to_quat(
         FfiConverterSequenceDouble.lower(`euler`),FfiConverterString.lower(`order`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The built-in packages a native host may offer its executor (the web-only ones left out), by id.
+         */ fun `frameBuiltIns`(): List<TrideFrameBuiltIn> {
+            return FfiConverterSequenceTypeTrideFrameBuiltIn.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_frame_built_ins(
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * The address of the core's channel table (`TrideFrameFunctions`, static for the process); 0 in a
+         * build without the frame channel.
+         */ fun `frameFunctions`(): kotlin.ULong {
+            return FfiConverterULong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_tride_ffi_fn_func_frame_functions(
+        _status)
 }
     )
     }

@@ -4,9 +4,11 @@
  *
  * Public API (internal):
  *   - `HostQueue` — a thread's job queue (`post`, `postDelayed`, `removeCallbacks`; Android: a `Handler`).
- *   - `KitAssets` — the library's packaged files by path (`tride/materials/…`, `tride/ibl/…`).
+ *   - `KitAssets` — the library's packaged files by path (`tride/materials/…`, `tride/ibl/…`), and a folder's names
+ *     where the platform lists them without reading a byte (Android's `AssetManager.list`).
  *   - Each platform's `HostPlatform.kt` defines, with these exact names: `mainQueue`, `isMainThread()`,
- *     `preparationQueue(name)`, `buildQueue(name)` (below the preparation thread's priority), `hostLogLine(level, tag, message)`, `hostDebugPinned(tag)`,
+ *     `preparationQueue(name)`, `buildQueue(name)` (below the preparation thread's priority),
+ *     `answersThread(name, job)` (a daemon below the main thread's priority), `hostLogLine(level, tag, message)`, `hostDebugPinned(tag)`,
  *     `runtimeUnavailable(error)`, `isEmulator()`, `filamentVersion`, `loadHostNatives()` (before the core or
  *     Filament is touched), `fallbackBackend` (the engine a failed backend falls back to, or none),
  *     `hostEngineOptions(builder, backend)` and `hostKeepsPipelines(backend)` (what the platform adds to an engine it
@@ -33,4 +35,7 @@ internal interface HostQueue {
 /** The library's packaged files: `null` = not there (or unreadable). */
 internal fun interface KitAssets {
     fun read(path: String): ByteArray?
+
+    /** The file names in [folder], listed without reading them; `null` where the platform cannot list. */
+    fun names(folder: String): Set<String>? = null
 }

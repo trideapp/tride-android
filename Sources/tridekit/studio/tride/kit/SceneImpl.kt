@@ -1,103 +1,47 @@
 /**
  * `SceneImpl` — the one implementation of `TrideKitScene` for an Android and a desktop JVM host: the runtime
- * (`studio.tride.core.TrideScene`) ticks, `FrameDispatcher` routes the frame to a `FilamentSceneBridge`; the host
- * writes facts and hears events / state changes AFTER the frame that shows them reached Filament. The public class
- * is each platform's own (`tridekit/src/main`, `tridekit-jvm/src/main`): the same calls and words over this one
- * implementation, Android's with its four calls for Media3 sound and `Bitmap` / `Uri` pictures
- * (`TrideKitSceneFacadeTest` holds the shared text equal). The public types the calls take and return
- * (`TrideKitEvent`, `TrideKitDiagnostic`, `TrideImageResult`, …) are declared here, once.
- *
- * Public API (internal): the calls of `TrideKitScene` (their words are on it), and for the views and checks
- * `build` / `stepBuild` / `finishBuild` / `attach` (synchronous) / `detach`, `onFrame` / `loopResumed` / `wakeOnce`,
- * `audio`, `loadImage`, `isClosed`
- * (`TrideKitSceneInternals.kt` hands them on from a `TrideKitScene`).
+ * (`studio.tride.core.TrideScene`) ticks and packs its frame, the frame executor (`FrameExecutor`) carries the packet
+ * out in the view's `FilamentSceneBridge`; the host writes facts and hears events / state changes AFTER the frame that
+ * shows them reached Filament. The public class is each platform's own (`tridekit/src/main`, `tridekit-jvm/src/main`,
+ * `TrideKitSceneFacadeTest`); the public types its calls take and return are declared here, once.
  *
  * Non-obvious constraints:
- *   - The manifest is never parsed here. A view builds the scene from the core's scene record (`RecordScene`):
- *     one place per node row, the rest pose as a quaternion; the core says each
- *     node's visibility to the renderer (`/node/{uid}/drawVisible`), and every node with a datablock draws the
- *     core's mesh: a file mesh as gltfio draws its primitives, in the record's materials (one ubershader
- *     instance per slug and key), a procedural one in the core's look. A scene the core hands no record of is
- *     not built: the build fails with `IllegalStateException("scene not built: …")`.
- *   - A view's build (`SceneBuild`): the runtime's reads and first tick on the build thread, the bridge
- *     calls on the main thread in steps, in the old order; no tick or frame of the scene before the last step. Calls
- *     taking the runtime's lock meanwhile wait (pictures held, `play` remembered, `pick` empty); `tickOnce` /
- *     `advance` / `reset` finish the build first.
- *   - A light / camera is the node row that names it: built from the record's resolved values on its
- *     node's place, posed and hidden by the node's lanes like any node (a hidden node's light goes dark); live
- *     parameters arrive resolved and paired from the core, nothing is held here.
- *   - Generators (`listGenerators`) and the record's datablock nodes are listed at attach and drawn from the
- *     runtime's meshes; a node a deformer bends (`listDeformedNodes`, `/deformed/`) draws the runtime's bent
- *     mesh the same way; a trunk is pulled again only when its `trunkEpoch` moved. Module
- *     instances' rows (`generatorModuleColors`) come with their transforms where the node material samples them.
- *   - The runtime holds the only copy of the archive (`assetBytes`) and hands out only changed values: a new
- *     bridge (`attach`) asks for a full frame before its first tick.
- *   - Node materials load at attach, before any mesh; a package missing or foreign to this engine
- *     (`materialPackageInfo`) leaves the built-in look; the tick that lays an app picture rebinds photo slots.
- *     Only uniforms whose lanes moved go to the bridge (`SentUniforms`); a node-graph input never moves the
- *     look, so a tick writing only those does not pull it.
- *   - The render knobs are laid over the scene's settings by the runtime (`renderSettingsWith`), never here; no
- *     knob = exactly the scene's settings. A change is applied on the same view at once (no reload, the scene
- *     plays on), the live render leaves stay on top, and an on-demand view draws one frame. Cleared over a
- *     scene without render settings, the view draws as a new one (`restoreInitialRenderSettings`). Dynamic
- *     resolution the host turns on is watched for frame times (`watchFrameTime`): a backend that times none is
- *     said once.
- *   - Frame statistics (`frameStats`) are the attached bridge's counters, started at zero by every attach; a late
- *     background tick counts there too. No view = `null`.
- *   - A tick after a move of the bridge's own camera sends it with `setViewport` first (Look at Camera tags turn toward it on that tick).
- *   - The view's steps run on TrideKit's preparation thread (`tickMode`, `ScenePreparation`): a frame of the view
- *     applies the frame that thread finished, then queues the next tick — the picture one display frame behind.
- *     Signals reach the handlers on the main thread right after their tick's changes reached the bridge, in the
- *     runtime's order. `tickOnce`, `advance`, `reset`, `pause`, `pick`, an attach and new render knobs apply the
- *     frame in flight first (`settleFrame`); `MAIN_THREAD` is the old path.
- *   - The zero-time step an attach runs (the view's first frame) is TrideKit's, not the host's: its events and
- *     state changes go ahead of the next step's (`play`'s first frame, `tickOnce`, `advance`), never inside the
- *     attach; `reset` drops them (its own step enters the scene afresh).
- *   - The log is `TrideKitLog`'s (one level per process, `WARNING` by default): the tick writes no line at any
- *     level; the core's notices are taken after each load and tick (`CoreNotices`) and reach every open scene's
- *     [onDiagnostic] as `RUNTIME` `core.notice`.
- *   - Threads: the constructor and the runtime-only calls (`setBinding` / `getBinding` / `trigger` / `setInputs` /
- *     `inputsJson` / `readProperty` / `currentState` / layers / `bindInput` / `availableBindings` / `validateBindings` /
- *     `dragAxes`) may run on any thread (the runtime locks itself); every call that steps, draws, touches, subscribes or closes is the
- *     main thread's and throws `IllegalStateException` elsewhere — the frame on the main thread would otherwise
- *     meet the half-written dispatch state far from the call (`checkMain`).
+ *   - A view's build (`SceneBuild`) runs off the main thread but for the executor and its `apply`; `tickOnce` /
+ *     `advance` / `reset` finish it first, what waits for a rest that does not come goes on with the view's frames
+ *     (`SyncWait`). No scene is shown in parts. Without the executor or the core's frame channel the build fails.
+ *   - Ticks run on TrideKit's preparation thread (`tickMode`): a wake applies the frame it finished, then queues the
+ *     next one. A call that steps, pauses, picks or attaches lands the frame in flight first (`settleFrame`).
+ *   - A standing scene is packed, not ticked, when its executor or a knob asks (`packStanding`).
+ *   - The render knobs are laid over the scene's settings by the runtime, never here.
+ *   - The first tick of a view is TrideKit's: its events go ahead of the app's next step, never inside the attach.
+ *   - Main thread for every call that steps, draws, touches, subscribes or closes (`checkMain`); the runtime-only
+ *     calls take any thread.
  */
+@file:OptIn(TrideKitChecks::class)
+
 package studio.tride.kit
 
 import androidx.annotation.MainThread
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import studio.tride.core.EvalDiagnostic
-import studio.tride.core.TrideBonePalette
-import studio.tride.core.TrideDatablockMesh
 import studio.tride.core.TrideBoundInput
 import studio.tride.core.TrideDragAxes
-import studio.tride.core.TrideEnvironmentSourceRef
-import studio.tride.core.TrideGeneratedGeometry
 import studio.tride.core.TrideHostCamera
 import studio.tride.core.TrideInputMapping
 import studio.tride.core.TrideInputSource
 import studio.tride.core.TrideLayerStateChangeListener
 import studio.tride.core.TrideMaterialGraphProblem
-import studio.tride.core.TrideMaterialParams
-import studio.tride.core.TrideModuleBindingDescriptor
-import studio.tride.core.TrideMutation
-import studio.tride.core.TridePulseLook
 import studio.tride.core.TrideOutgoingEventListener
 import studio.tride.core.TrideRenderOverrides
 import studio.tride.core.TrideRenderSettings
-import studio.tride.core.TrideParametricNode
 import studio.tride.core.TridePointerPhase
 import studio.tride.core.TrideScene
-import studio.tride.core.TrideSceneRecord
 import studio.tride.core.TrideStateChange
 import studio.tride.core.TrideValue
-import studio.tride.core.materialObjectSeed
-import studio.tride.core.materialPackageInfo
-import studio.tride.kit.record.RecordScene
+import studio.tride.core.frameFunctions
 import kotlin.math.min
 
 private const val TAG = TrideLog.KIT
@@ -185,10 +129,10 @@ public enum class TrideKitDiagnosticKind {
     /** Something the scene needs and the device could not load (environment, material, mesh, texture); subject = it. */
     LOAD,
 
-    /** A change the scene made that this kit cannot show; subject = its address. */
+    /** Not raised any more: a change that cannot be shown is a [RUNTIME] diagnostic of subject `core`, its address in the message. */
     POINTER,
 
-    /** A runtime call that failed; subject = the call. */
+    /** A runtime call that failed (subject = the call), and what the runtime says of the scene (`core`, `partialDraw`). */
     RUNTIME,
 }
 
@@ -199,7 +143,14 @@ public data class TrideKitDiagnostic(
     val message: String,
     /**
      * The problem's name where every host shares one: `material.package-missing`, `material.package-stale`,
-     * `material.package-version`, `material.package-refused` (a node material drawn plainly); `null` otherwise.
+     * `material.package-version`, `material.package-refused`, `material.picture-refused`,
+     * `material.package-renderer-refused` (a node material drawn plainly); `material.glass-simplified`
+     * (glass on an object whose look draws none); `host` (the scene drawn in part, subject `partialDraw`);
+     * `scene.first-frame-stalled` (the scene did not come whole in 10 s) and `runtime` (it is not drawn any
+     * more, the view keeps its last picture), subject `frameExecutor`; `core.notice` (a notice of the
+     * runtime, subject `core`); `environment.map-without-diffuse`, `environment.light-not-built`, `environment.sky-not-drawn` (subject
+     * `/environments`), `view.grading-not-built`, `view.pixelation-not-built` (`/render_settings`): a part of the
+     * scene's look the renderer could not draw as written; `null` otherwise.
      */
     val code: String? = null,
 )
@@ -221,8 +172,14 @@ public class MissingBindingsException(public val missing: List<String>, public v
 
 public fun interface Subscription { public fun cancel() }
 
-internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
+internal class SceneImpl private constructor(trdBytes: ByteArray) : AutoCloseable {
     companion object {
+        /**
+         * The only way to a scene. It is opened to the core's notices here, once whole, never in its constructor: the
+         * main thread hands them to every open scene, whatever thread loads this one. Those before come by its cursor.
+         */
+        fun load(trdBytes: ByteArray): SceneImpl = SceneImpl(trdBytes).also(CoreNotices::open)
+
         const val DEFAULT_AUDIO_INPUT: String = "music"
 
         /** The longest step one display frame makes (two 60 Hz frames). */
@@ -238,17 +195,38 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         @Volatile
         var defaultTickMode: TrideKitTickMode = TrideKitTickMode.BACKGROUND
 
-        /** A build applied without a view's frames: one share every this many ms, half a 60 Hz frame each by default. */
-        private const val PUMP_MS = 16L
+        /** The longest a waiting executor goes without `apply`. */
+        private const val EXECUTOR_PUMP_MS = 100L
+        /** The synchronous build's longest sleep for an answer on its way before it applies again. */
+        private const val ARRIVAL_WAIT_NS = 50_000_000L
+        /** The synchronous build, no answer on its way: the sleep before the next look at the uploads. */
+        private const val UPLOAD_WAIT_NS = 1_000_000L
+        /** The synchronous build, the last zero-time step without a packet: the sleep before the next (a display frame). */
+        private const val EMPTY_STEP_WAIT_NS = 16_000_000L
+        private fun nap(ns: Long) = Thread.sleep(ns / 1_000_000L, (ns % 1_000_000L).toInt())
+        /** A full frame's late rest, the scene standing: one pack this often. */
+        private const val REST_STEP_MS = 1_000L
 
-        /** Node writes a step poses: a scene's whole first frame is spread, an ordinary tick takes one step. */
-        private const val NODE_WRITES_PER_STEP = 256
-        private const val PUMP_IDLE_NS = 50_000_000L
-        private const val DEFAULT_BUDGET_NS = 8_333_333L
-
-        /** The engine's material version (its built-in package's `materialPackageInfo`), read once per process. */
+        /**
+         * Checks: asked before each tick of no time — a build's first, a full frame's steps, a
+         * standing scene's, a reset's —, on the thread that ticks it; `true` — the core's tick throws there; `null`:
+         * every step ticks.
+         */
         @Volatile
-        private var engineVersion: UInt? = null
+        var zeroStepFailsForChecks: (() -> Boolean)? = null
+
+        /** Throws where [zeroStepFailsForChecks] says so. */
+        fun failZeroStepForChecks() {
+            if (zeroStepFailsForChecks?.invoke() == true) error("the step's tick was failed by a check")
+        }
+
+        /** A node's address among the packets' handles (`TrideScene.frameHandles`). */
+        private const val NODE_ADDRESS = "node/"
+
+        /** A build applied without a view's frames: one share every this many ms. */
+        private const val PUMP_MS = 16L
+        /** A view that applied nothing for this long applies nothing now: the pump takes over. */
+        private const val PUMP_IDLE_NS = 50_000_000L
 
         /**
          * The core's material problems a scene tells (`materialGraphProblems`: stale / version records, a
@@ -256,20 +234,6 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
          */
         internal fun materialProblemsToTell(problems: List<TrideMaterialGraphProblem>): List<TrideMaterialGraphProblem> =
             problems.distinctBy { it.slug to it.code }
-
-        /** The core's code of a package that did not load on this device. */
-        internal const val PACKAGE_REFUSED: String = "material.package-refused"
-
-        /**
-         * A package the core accepted and this device refused (its version or backend, or `Material.Builder`):
-         * drawn plainly, told as [PACKAGE_REFUSED] in the core's words. The text is the core's
-         * `MaterialPackageProblem::Refused` (`material_graphs.rs`), which no FFI call hands out for a package
-         * the core itself accepted; `MaterialPackageWordsTest` holds the two equal.
-         */
-        internal fun hostRefused(slug: String, family: String): TrideMaterialGraphProblem = TrideMaterialGraphProblem(
-            slug, family, PACKAGE_REFUSED,
-            "This scene's material '$slug' could not be loaded on this device and is drawn plainly. Open the scene in the Tride editor of this version and save it again.",
-        )
 
         /**
          * The core's notices are taken before (the first take tells the runtime to leave the log to TrideKit)
@@ -293,15 +257,17 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         }
     }
 
-    private val core: TrideScene = loadCore(trdBytes).also { it.setChangedOnly(true) }
+    private val core: TrideScene = loadCore(trdBytes)
     private var bridge: FilamentSceneBridge? = null
         // A bridge disposed behind the view's back (a host calling `dispose` itself) is no bridge.
         get() = field?.takeUnless { it.isDisposed }
     /** The bridge this scene draws through now (`null` while no live view shows it). */
     internal val attachedBridge: FilamentSceneBridge? get() = bridge
 
-    // Signals of the frame being shown, drained after its dispatch (main thread).
-    private val inbox = ArrayList<SceneSignal>()
+    // Signals of the frame being shown, told one by one after its dispatch (main thread).
+    private val inbox = ArrayDeque<SceneSignal>()
+    /** [deliverSignals] is at its queue: a step a handler makes adds to it and leaves the telling to it. */
+    private var telling = false
     /**
      * Signals of the zero-time step an attach runs (the view's first frame, whole): TrideKit's step, not the
      * host's, so they wait and go ahead of the next step's ([play]'s first frame, [tickOnce], [advance]), not
@@ -309,6 +275,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
      * subscribed before [play], as the first step's.
      */
     private val heldSignals = ArrayList<SceneSignal>()
+    /** The scene's life, a new one with each [reset]: a build let go in the life before keeps no signals for this one. */
+    private var life = 0
     /** The runtime's listener calls, on whichever thread ticks; moved to [inbox] with their frame. */
     private val coreSignals = SceneSignals()
     /** The adaptive-load policy's side of the scene (`Adaptation.kt`); its view applies the decision. */
@@ -320,7 +288,6 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     private var coreNoticeCursor = 0
     private var nextSubscription = 1L
 
-    private var pendingAdvance: MutableList<TrideMutation> = ArrayList()
     private val mainHandler = mainQueue
     /** The sound the scene hears; its sources feed the runtime from their own threads. */
     internal val audio = SceneAudioInputs(heldResets(coreAudioRuntime(core))) { input, key, message ->
@@ -337,7 +304,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         }
     }
 
-    /** The app's decoded pictures by `(input, revision)` — the one store slot textures are built from. */
+    /** The app's decoded pictures by `(input, revision)`: the executor's questions are answered from here. */
     private val pictures = HostPictureStore()
     private val imageRequests = HostImageRequests()
     /** Inputs whose kept pictures may change at the next tick (a new picture, a failure, a clear). */
@@ -347,6 +314,182 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     internal val isClosed: Boolean get() = closed
     public var isPlaying: Boolean = false
         private set
+
+    /** What the executor's last `apply` said. */
+    private var executorApplied = FrameExecutor.Applied(FrameExecutor.OK, 0, 0, 0, false)
+    /** When the queued R6 pump runs (ms of `System.nanoTime`), 0 = none queued: one at a time, the sooner wins. */
+    private var executorPumpDue = 0L
+    /** A pump came while the view's loop stood (the app in the background): it runs once the loop is back. */
+    private var executorPumpHeld = false
+    /** A waiting executor applied without a frame (R6); the view draws what changed. */
+    private val executorPump = Runnable {
+        executorPumpDue = 0L
+        runExecutorPump()
+    }
+    /** An answer landed off the main thread: the pump at once (R6), one message for the answers that land meanwhile. */
+    private val answerQueued = java.util.concurrent.atomic.AtomicBoolean()
+    private val answerPump = Runnable {
+        answerQueued.set(false)
+        pumpExecutorIn(0L)
+    }
+
+    /** Whether the app has heard that this show's rest does not come. */
+    private var firstShowStall = FirstShowStall()
+    /**
+     * A full frame's rest does not come by itself (the executor stopped waiting for it, or a tick for it failed): the
+     * scene shows what came, and steps for the rest.
+     */
+    internal var awaitsFrameRest = false
+        private set
+    /**
+     * No tick succeeded since one that was to pack the standing scene's frame failed: the executor's `ready` is of the
+     * frame before.
+     */
+    private var tickOwed = false
+    /** When the next step for the rest runs (ms of `System.nanoTime`), 0 = none queued. */
+    private var restStepDue = 0L
+    private val restStep = Runnable {
+        restStepDue = 0L
+        if (awaitsFrameRest && !closed) {
+            // The app in the background applies nothing; a playing scene's own ticks pack the rest.
+            if (bridge?.loopStanding != true) packStanding()
+            stepRestIn(REST_STEP_MS)
+        }
+    }
+
+    /**
+     * A standing scene needs a packet and no tick is coming: its executor has something to tell the core (a refusal, a
+     * failed resource, its load's end), or the app moved a render knob.
+     */
+    private var executorPackQueued = false
+    /** A pack was asked for while a frame was in flight, which may have packed before it: another follows that frame. */
+    private var executorPackAgain = false
+    private val executorPack = Runnable {
+        executorPackQueued = false
+        packStanding()
+    }
+
+    private fun queueExecutorPack() {
+        if (executorPackQueued) return
+        executorPackQueued = true
+        mainQueue.post(executorPack)
+    }
+
+    /**
+     * The standing scene packed as it is ([PreparedFrame.packStill]: no tick, no event, no write of the scene). A pack is
+     * as long as the scene is heavy and no share of a frame cuts it, so it runs where the scene's ticks run: on the
+     * preparation thread, applied in a frame's share once it is done ([landPack]); on this thread only when the app ticks
+     * here ([TrideKitTickMode.MAIN_THREAD]). A playing scene's next tick packs by itself. [load] `false`: the app's own
+     * call, which takes from this scene's frame only ([FrameShare.charge]); a pack that waits for its share is a load.
+     */
+    private fun packStanding(load: Boolean = true) {
+        val exec = bridge?.frameExecutor ?: return
+        if (closed || isPlaying || build != null) return
+        val runtime = core
+        if (tickMode == TrideKitTickMode.MAIN_THREAD) {
+            inShare(load = load) { apply(PreparedFrame(0f, pack = true).also { it.packStill(runtime, exec) }, lands = true) }
+            return
+        }
+        if (inFlight != null) {
+            executorPackAgain = true
+            return
+        }
+        val frame = PreparedFrame(0f, pack = true)
+        inFlight = frame
+        ScenePreparation.post {
+            frame.packStill(runtime, exec)
+            mainQueue.post { landPack(frame) }
+        }
+    }
+
+    /**
+     * One zero-time step of a standing scene the core has not ticked since its load or a reset, every tick so far
+     * failed: before a first tick it packs nothing, and no other tick is coming. TrideKit's step, not the host's, so its
+     * signals wait for the host's next one ([heldSignals]); it runs where the scene's ticks run.
+     */
+    private fun stepStanding(exec: FrameExecutor) {
+        if (tickMode == TrideKitTickMode.MAIN_THREAD) {
+            tickAndDispatch(0f, holdSignals = true)
+            return
+        }
+        sealStep()
+        val runtime = core
+        val signals = coreSignals
+        val frame = PreparedFrame(0f, pack = true, step = true)
+        inFlight = frame
+        ScenePreparation.post {
+            frame.prepare(runtime, signals, exec, zeroStepFailsForChecks)
+            mainQueue.post { landPack(frame) }
+        }
+    }
+
+    /** The standing scene's pack, made off this thread: applied unless a step of the app's or a wake took it first. */
+    private fun landPack(frame: PreparedFrame) {
+        if (inFlight !== frame || closed) return
+        whenShareAllows {
+            if (inFlight === frame && !closed) {
+                inFlight = null
+                apply(frame, lands = true)
+            }
+        }
+    }
+
+    /**
+     * What a display frame gives the scenes' builds and executors on the main thread: one half for every call of the
+     * frame, whichever scene's. The scene's view tells the display's frames ([displayFrame]).
+     */
+    internal val frameShare = FrameShare()
+
+    /**
+     * When the main-thread call in progress uses up the frame's share (`System.nanoTime`): what the executor's `apply`
+     * and the build's steps in it may take is what the frame has left. 0: no call with a share, an `apply` has half a
+     * frame of its own (the app's own call).
+     */
+    private var shareEndsNs = 0L
+
+    /**
+     * [call] with what the display frame has left of its share, the executor's `apply` in it included; [unlimited]:
+     * the app waits for the whole of it. Inside another call: that call's share. What the outermost call took is the
+     * frame's; [load]: of every scene's ([FrameShare.charge]).
+     */
+    private inline fun inShare(unlimited: Boolean = false, load: Boolean = true, call: () -> Unit) {
+        val outer = shareEndsNs
+        val start = System.nanoTime()
+        shareEndsNs = when {
+            unlimited -> FrameExecutor.NO_LIMIT
+            outer != 0L -> outer
+            else -> start + frameShare.left(start)
+        }
+        try {
+            call()
+        } finally {
+            shareEndsNs = outer
+            if (outer == 0L) {
+                val end = System.nanoTime()
+                frameShare.charge(start, end, load)
+                // What the call did after its last apply: the next apply's budget ends that much before the share.
+                if (lastApplyEndNs >= start) frameShare.tailTook(end - lastApplyEndNs)
+            }
+        }
+    }
+
+    /** When the executor's last `apply` returned (`System.nanoTime`). */
+    private var lastApplyEndNs = 0L
+
+    /**
+     * [call] in the share of this display frame, or of a later one when this one's is used up: for a call that can wait
+     * (an answer's pump, the resource portion). [call] checks itself whether it is still due.
+     */
+    private fun whenShareAllows(call: () -> Unit) {
+        val wait = frameShare.wait(System.nanoTime())
+        if (wait == 0L) inShare(call = call) else mainQueue.postDelayed({ whenShareAllows(call) }, wholeMs(wait))
+    }
+
+    /** [ns] in the ms a delayed message takes, never sooner than [ns]. */
+    private fun wholeMs(ns: Long): Long = (ns + 999_999L) / 1_000_000L
+
+    /** The display of the scene's view began a frame at [frameTimeNanos]; its frames are [periodNs] long ([FramePeriod]). */
+    internal fun displayFrame(frameTimeNanos: Long, periodNs: Long) = frameShare.displayFrame(frameTimeNanos, periodNs)
 
     public var tickMode: TrideKitTickMode = defaultTickMode
         set(value) {
@@ -362,16 +505,9 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     private var carriedMs = 0f
     /** Counters of the background tick ([preparationReport]). */
     private val preparation = PreparationCounters()
-    /** The core's reads the preparation thread made for the frame being applied; `null` = the core itself. */
-    private var pulls: CorePulls? = null
-
     public var partialDrawNotice: String? = null
         private set
 
-    /** The scene as built from the core's record (the table nodes, lights and cameras go through); `null` before a view built it. */
-    private var recordScene: RecordScene? = null
-    /** Each row's visibility to the renderer, as the core said it last. */
-    private val drawVisible = HashMap<Int, Boolean>()
     private var lastFrameNanos = 0L
 
     private var viewportWidth = 0f
@@ -381,120 +517,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     /** What the last `setViewport` carried: a tick sends it again only when the view or its camera moved. */
     private var sentViewport: Triple<Float, Float, TrideHostCamera?>? = null
 
-    // ---- dispatcher state (bound at attach) ----
-    private class Baseline(val position: DoubleArray, val rotation: DoubleArray, val scale: DoubleArray)
-    private val nodeIdToIndex = HashMap<String, Int>()
-    private val baselines = HashMap<String, Baseline>()
     /** The host's render knobs (a copy: the record's fields are mutable); `null` = none. */
     private var knobs: TrideRenderOverrides? = null
-    /** Saturation, fog colour and bloom strength as the frames wrote them over the authored settings. */
-    private var liveRender = LiveRenderLeaves(doubleArrayOf(0.0, 0.0, 0.0))
-
-    // ---- generators ----
-    private val generatorHostIndex = HashMap<String, Int>()
-    /** Generator id → the uid of the node that hosts it (a node material's object). */
-    private val generatorHostUid = HashMap<String, String>()
-    private val generatorMaterialSlug = HashMap<String, String>()
-    private val generatorMaterialParams = HashMap<String, TrideMaterialParams>()
-    private val generatorPulseLook = HashMap<String, TridePulseLook>()
-    private val generatorModules = HashMap<String, List<TrideModuleBindingDescriptor>>()
-    private val registeredModuleMeshes = HashMap<String, String>()
-    /**
-     * Datablock uid → the draws its module mesh makes: one part per draw group of an Extrude cloned
-     * as a module — a derived uid, the group's slice of the indices, its own look — or the mesh itself. Every
-     * per-datablock cache here is keyed by the PART's uid.
-     */
-    private val moduleParts = HashMap<String, List<ModulePart>>()
-    /** Parametric nodes of the scene, listed once at attach. */
-    private var parametricNodes: List<TrideParametricNode> = emptyList()
-    /** The `trunkEpoch` each generator's uploaded trunk came from. */
-    private val uploadedTrunkEpoch = HashMap<String, Long>()
-    private val moduleMaterialParams = HashMap<String, TrideMaterialParams?>()
-    private val moduleMaterialSlug = HashMap<String, String>()
-    private val paletteSent = HashMap<String, TrideMaterialParams>()
-    /** Node material slug → the families its packages loaded for on the bridge. */
-    private val materialGraphFamilies = HashMap<String, MutableList<String>>()
-    /** The uniforms last handed to the bridge per node material and family. */
-    private val sentUniforms = SentUniforms()
-    private val assetBytesCache = HashMap<String, ByteArray?>()
-    private fun cachedAssetBytes(uri: String): ByteArray? = assetBytesCache.getOrPut(uri) { core.assetBytes(uri) }
-
-    // The core's reads of a frame: from the preparation thread's pulls while a prepared frame is applied.
-    private fun coreGeometry(id: String) =
-        (pulls.let { if (it != null) it.generatedGeometry(id, core) else core.generatedGeometry(id) }).also { trace("geometry $id", it) }
-    private fun coreTransforms(id: String, symbol: String) =
-        (pulls.let { if (it != null) it.moduleTransforms(id, symbol, core) else core.generatorModuleTransforms(id, symbol) }).also { trace("transforms $id $symbol", it) }
-    private fun coreColors(id: String, symbol: String) =
-        (pulls.let { if (it != null) it.moduleColors(id, symbol, core) else core.generatorModuleColors(id, symbol) }).also { trace("rows $id $symbol", it) }
-    private fun coreFlow(id: String) =
-        (pulls.let { if (it != null) it.flow(id, core) else core.generatorFlow(id) }).also { trace("flow $id", it) }
-    private fun coreDatablock(uid: String) =
-        (pulls.let { if (it != null) it.datablockMesh(uid, core) else core.datablockMesh(uid) }).also { trace("datablock $uid", it) }
-    private fun coreDeformed(uid: String) =
-        (pulls.let { if (it != null) it.deformedMesh(uid, core) else core.deformedMesh(uid) }).also { trace("deformed $uid", it) }
-    private fun coreEnvironment() =
-        (pulls.let { if (it != null) it.environmentFrame(core) else core.environmentFrame() }).also { trace("environment", it) }
-    private fun coreParams(slug: String) =
-        (pulls.let { if (it != null) it.params(slug, core) else core.materialParams(slug) }).also { trace("params $slug", it) }
-    private fun coreGraph(slug: String, family: String) =
-        (pulls.let { if (it != null) it.graph(slug, family, core) else core.materialGraph(slug, family) }).also { trace("graph $slug $family", it) }
-    private fun coreGraphValues(slug: String, family: String) =
-        (pulls.let { if (it != null) it.values(slug, family, core) else core.materialGraphValues(slug, family) }).also { trace("values $slug $family", it) }
-
-    /**
-     * Everything a frame hands the bridge from the runtime, as text, in order (checks: the two tick modes against
-     * each other); `null` = not traced.
-     */
-    internal var frameTrace: ((String) -> Unit)? = null
-
-    private fun trace(what: String, value: Any?) {
-        val sink = frameTrace ?: return
-        fun text(v: Any?): String = when (v) {
-            null -> "-"
-            is ByteArray -> "bytes ${v.size} ${v.contentHashCode()}"
-            is TrideGeneratedGeometry -> "mesh ${v.epoch} ${v.topology} " + listOf(v.positions, v.normals, v.uvs, v.flow, v.colors, v.indices, v.tangents).joinToString { text(it) }
-            is TrideDatablockMesh -> "datablock ${v.contentHash} " + listOf(v.positions, v.normals, v.indices).joinToString { text(it) }
-            is studio.tride.core.TridePulseTable -> "pulses ${v.count} ${text(v.rows)}"
-            is TrideBonePalette -> "palette ${v.mesh} ${v.part} ${text(v.bones)} ${v.bounds}"
-            is TrideMutation -> "${v.pointer}=${v.typedValue}"
-            is List<*> -> v.joinToString(prefix = "[", postfix = "]") { text(it) }
-            else -> v.toString()
-        }
-        sink("$what: ${text(value)}")
-    }
-
-    /** What this scene draws, for the preparation thread's reads of the next frame. */
-    private fun pullPlan(bridge: FilamentSceneBridge): PullPlan {
-        val gen = bridge.generators
-        val rows = HashSet<String>()
-        if (gen != null) for ((id, modules) in generatorModules) for (binding in modules) {
-            if (moduleParts[binding.datablock].orEmpty().any { gen.samplesInstanceColors(moduleMaterialSlug[it.uid]) }) {
-                rows += CorePulls.key(id, binding.symbol)
-            }
-        }
-        return PullPlan(
-            modules = HashMap(generatorModules),
-            rowSymbols = rows,
-            registered = HashSet(moduleParts.keys),
-            uploadedTrunk = HashMap(uploadedTrunkEpoch),
-            pulsed = HashSet(generatorPulseLook.keys),
-            parametric = parametricNodes,
-            graphFamilies = materialGraphFamilies.mapValues { it.value.toList() },
-            slotSlugs = gen?.photoSlotSlugs()?.toHashSet() ?: emptySet(),
-        )
-    }
-
-    private val resolver = object : NodeResolver {
-        override fun resolveManifestNode(nodeId: String): String? = if (baselines.containsKey(nodeId)) nodeId else null
-        override fun gltfIndexForNode(nodeId: String): Int? = if (baselines.containsKey(nodeId)) nodeIdToIndex[nodeId] else null
-    }
-    private val morphWeights = MorphWeightHolder()
-    private val accumulator = OverrideAccumulator(object : BaselineLookup {
-        override fun position(nodeId: String) = baselines[nodeId]?.position ?: doubleArrayOf(0.0, 0.0, 0.0)
-        override fun scale(nodeId: String) = baselines[nodeId]?.scale ?: doubleArrayOf(1.0, 1.0, 1.0)
-        override fun rotationQuat(nodeId: String) = baselines[nodeId]?.rotation ?: doubleArrayOf(0.0, 0.0, 0.0, 1.0)
-    })
-
     init {
         core.subscribeEvents(object : TrideOutgoingEventListener {
             override fun onOutgoingEvent(name: String, payload: Map<String, TrideValue>) {
@@ -506,7 +530,6 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
                 coreSignals.add(SceneSignal.State(TrideKitStateChange(change.layerIndex.toInt(), change.layerId, change.from, change.to, change.transition)))
             }
         })
-        CoreNotices.open(this)
         TrideLog.info(TAG) { "loaded TrideScene from ${trdBytes.size} bytes" }
     }
 
@@ -593,10 +616,9 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         checkOpenOnMain()
         val next = overrides?.copy()
         if (next == knobs) return
-        settleFrame()
+        // The next packet takes them, whatever is in flight now; a build once it is applied.
         knobs = next
-        // A build reads the knobs when it applies the settings.
-        if (build == null) bridge?.let { applyRenderSettings(it, fresh = false) }
+        if (build == null) bridge?.let(::applyKnobs)
     }
 
     public val layerCount: Int get() { checkOpen(); return core.layerCount().toInt() }
@@ -767,6 +789,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             return@withContext failImage(name, e.message ?: e.toString())
         }
         pictures.put(name, revision, pixels)
+        // The executor takes the picture under its revision in this same turn.
+        bridge?.frameExecutor?.supplyPhoto(name, revision, pixels.width, pixels.height, pixels.rgba)
         picturesToPrune += name
         TrideImageResult.Loaded(revision, pixels.width, pixels.height)
     }
@@ -781,15 +805,14 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     /**
      * After a tick laid or took off pictures: each touched input keeps only the picture it shows (or loads a
-     * replacement over) and what a slot texture still binds.
+     * replacement over).
      */
     private fun prunePictures() {
         if (picturesToPrune.isEmpty()) return
-        val gen = bridge?.generators
         for (name in picturesToPrune) {
             val input = core.imageInput(name)
             val keep = HostPictureStore.keptRevisions(
-                input?.status, input?.revision?.toLong() ?: 0L, input?.width?.toInt() ?: 0, gen?.boundRevisions(name) ?: emptySet(),
+                input?.status, input?.revision?.toLong() ?: 0L, input?.width?.toInt() ?: 0,
             )
             pictures.retain(name, keep)
         }
@@ -797,19 +820,21 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     }
 
     /**
-     * The view size and, while the bridge draws through its own camera, that camera; [onlyIfMoved]: the tick's
-     * check; [cameraOf]: the bridge whose camera it is (a build's, before the scene draws in it).
+     * The view size and the bridge's own camera — always, looking while the view's free camera is on, framing
+     * otherwise: the core chooses which camera the view shows and says so in its packet; nothing here reads the View or the core to decide. [onlyIfMoved]: the tick's check; [cameraOf]: the bridge whose
+     * camera it is (a build's, before the scene draws in it).
      */
     private fun pushViewport(onlyIfMoved: Boolean = false, cameraOf: FilamentSceneBridge? = bridge) {
         if (viewportWidth <= 0 || viewportHeight <= 0) return
         var camera: TrideHostCamera? = null
         val b = cameraOf
-        if (b != null && b.activeCameraId == null) {
+        if (b != null) {
             val pose = b.defaultCameraPose()
             camera = TrideHostCamera(
                 pose.position[0].toFloat(), pose.position[1].toFloat(), pose.position[2].toFloat(),
                 pose.rotation[0].toFloat(), pose.rotation[1].toFloat(), pose.rotation[2].toFloat(), pose.rotation[3].toFloat(),
                 pose.yfov.toFloat(),
+                framing = !b.hostCameraLooks,
             )
         }
         val sent = Triple(viewportWidth, viewportHeight, camera)
@@ -836,6 +861,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         } catch (e: Exception) { reportNow(TrideKitDiagnosticKind.RUNTIME, "resume", e.message ?: e.toString()) }
         isPlaying = true
         lastFrameNanos = 0L
+        bridge?.frameExecutor?.setPaused(false)
         bridge?.onWake?.invoke()
     }
 
@@ -846,6 +872,9 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         carriedMs = 0f
         isPlaying = false
         lastFrameNanos = 0L
+        bridge?.frameExecutor?.setPaused(true)
+        // No tick is coming: a knob set since the last one, or a resource that failed in it, goes in a pack of its own.
+        queueExecutorPack()
     }
 
     /** The view's frame: a tick while playing (dt from the frame timestamps, clamped to two 60 Hz frames). */
@@ -854,7 +883,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         if (!isPlaying || closed || build != null) return
         val dtMs = if (lastFrameNanos == 0L) 1000f / 60f else min((frameTimeNanos - lastFrameNanos) / 1_000_000f, maxDtMs)
         lastFrameNanos = frameTimeNanos
-        wake(dtMs, maxDtMs)
+        val b = bridge
+        if (b == null) wake(dtMs, maxDtMs) else inShare(load = false) { wake(dtMs, maxDtMs) }
     }
 
     /**
@@ -864,6 +894,10 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     internal fun loopResumed() {
         lastFrameNanos = 0L
         carriedMs = 0f
+        if (executorPumpHeld) {
+            executorPumpHeld = false
+            pumpExecutorIn(0L)
+        }
         if (!isPlaying) return
         if (build != null) { resumeAfterBuild = true; return }
         try {
@@ -874,38 +908,45 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     public fun tickOnce(dtMs: Float) {
         checkOpenOnMain()
         // Synchronous whatever the mode: a build in progress is finished, the frame in flight lands, then this step.
-        finishBuild()
+        settleBuild()
         settleFrame()
         tickAndDispatch(dtMs)
     }
 
     public fun reset() {
         checkOpenOnMain()
-        finishBuild()
+        settleBuild()
         settleFrame()
-        // Signals from before the reset are of a scene that is gone: reset's step enters it afresh.
+        // Signals from before the reset are of a scene that is gone: reset's step enters it afresh. Its problems stay.
+        life++
         heldSignals.clear()
+        firstShowStall.newShow()
+        inbox.removeAll { it !is SceneSignal.Problem }
         core.reset()
         // The runtime forgot what it handed out: this frame is whole.
-        tickAndDispatch(0f, complete = true)
+        build?.ticked = false
+        val ticked = tickAndDispatch(0f)
+        // The core packs nothing of the scene reset before a tick: the step of its own a standing scene is due.
+        if (!ticked && bridge?.frameExecutor != null) queueExecutorPack()
     }
 
     public fun advance(scriptJson: String): TrideKitAdvance {
         checkOpenOnMain()
-        finishBuild()
+        settleBuild()
         settleFrame()
         audio.hear()
         pushViewport(onlyIfMoved = true)
         val result = core.advance(scriptJson)
+        build?.ticked = true
         takeStepSignals(coreSignals.drain())
         publishDiagnostics(result.tick.diagnostics)
         val b = bridge
-        if (b != null) {
-            if (result.tick.mutations.isNotEmpty()) { dispatch(result.tick.mutations, b); b.needsRender = true }
-            applyBonePalettes(result.tick.bonePalettes, b)
-        } else {
-            // Without a view the palettes go: `attach` asks the core for its whole frame, every palette again.
-            pendingAdvance += result.tick.mutations
+        val exec = b?.frameExecutor
+        if (b != null && exec != null) {
+            exec.prepare()
+            // The core has ticked: a step of TrideKit's own that failed owes no tick any more.
+            tickOwed = false
+            applyExecutor(b, exec)
         }
         prunePictures()
         deliverSignals()
@@ -932,12 +973,24 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     /** The view that drew this scene is gone: keep the runtime, draw nothing until the next [attach]. */
     internal fun detach(from: FilamentSceneBridge) {
         if (build?.bridge === from) cancelBuild()
-        if (bridge === from) bridge = null
+        if (bridge !== from) return
+        bridge = null
+        // The rest was of this view's frame: no step asks for it, and the main queue lets the scene go.
+        awaitsFrameRest = false
+        tickOwed = false
+        if (restStepDue != 0L) mainQueue.removeCallbacks(restStep)
+        restStepDue = 0L
     }
 
     // ---------------------------------------------------------------------------------------------
     // Build: prepared on the build thread, applied to the bridge on the main thread in steps
     // ---------------------------------------------------------------------------------------------
+
+    /** What the app's synchronous calls slept for the last build begun. */
+    private var syncWait: SyncWait? = null
+
+    /** Whether the show under way may have one more executor. */
+    private var oneMore = OneMoreExecutor(null)
 
     /** The build in progress (one at a time); `null` once the scene is built, or while no view builds it. */
     private var build: SceneBuild? = null
@@ -950,7 +1003,7 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     /** Checks: the build's frame prepared, nothing applied ([stepBuild] with a zero budget applies one step). */
     internal fun awaitBuildPrepared() {
         val b = build ?: return
-        if (b.start()) prepare(b) else b.awaitPrepared()
+        prepareHere(b)
     }
 
     /** Checks: the name of the build's next step (`null` before its steps are made, or no build). */
@@ -967,22 +1020,22 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     private val buildWaiters = ArrayList<() -> Unit>()
     /** [play] (or the loop's resume) met a build: the runtime hears its loop resume once the build is applied. */
     private var resumeAfterBuild = false
-    /** The packages this scene checked: archive uri → content key and this engine's verdict (the archive never changes). */
-    private val packageChecks = java.util.concurrent.ConcurrentHashMap<String, PackageCheck>()
-    private class PackageCheck(val size: Int, val key: String, val version: UInt?, val backends: List<String>?)
-    /** The draws of module meshes the build thread packed, by part uid, while a build applies. */
-    private var buildPacked: Map<String, PackedStreams>? = null
-    /** The datablock nodes' meshes the build thread packed, by the mesh read, while a build applies (each used once). */
-    private var buildMeshPacked: MutableMap<TrideDatablockMesh, MutableList<PackedStreams>>? = null
 
     /**
-     * The synchronous path: the build prepared on this thread and applied whole before this returns — the
-     * desktop's offscreen view, checks. Throws what the build met (`scene not built: …`).
+     * The synchronous path: the build prepared on this thread and applied before this returns. Throws what the build
+     * met (`scene not built: …`). A first frame whose rest does not come ([SyncWait]) is left to the view's frames, as
+     * [build]'s: [isBuilding] until it is whole. [listener] hears the scene built, here or then.
      */
-    internal fun attach(bridge: FilamentSceneBridge, assets: KitAssets?) {
+    internal fun attach(bridge: FilamentSceneBridge, assets: KitAssets?, listener: SceneBuildListener? = null) {
         val b = startBuild(bridge, assets, null, async = false)
         finishBuild()
         b.frame.failure?.let { throw it }
+        if (build !== b) {
+            listener?.built()
+            return
+        }
+        b.listener = listener
+        pumpBuild()
     }
 
     /**
@@ -997,123 +1050,105 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
      * On the main thread: the first tick's inputs are sealed here — what every sound sounds like, the view and its
      * camera; whatever the host writes from now on lands in the second tick.
      */
-    private fun startBuild(bridge: FilamentSceneBridge, assets: KitAssets?, listener: SceneBuildListener?, async: Boolean): SceneBuild {
+    private fun startBuild(
+        bridge: FilamentSceneBridge, assets: KitAssets?, listener: SceneBuildListener?, async: Boolean, again: Boolean = false,
+    ): SceneBuild {
         checkOpenOnMain()
         cancelBuild()
+        if (!again) oneMore = OneMoreExecutor(assets)
         // The frame in flight was prepared for the view before (or none): it lands there first.
         settleFrame()
         // The scene leaves the view it drew in; it draws in [bridge] once built.
         this.bridge = null
-        // The default camera is the core's framing for the view's aspect — no rule of the bridge's own.
-        bridge.framingFor = { aspect -> core.defaultFraming(aspect) }
-        bridge.frameDefaultCameraNow()
-        val b = SceneBuild(bridge, assets, listener, bridge.engine.backend.name.lowercase(), knobs?.copy())
+        if (!again) {
+            // The default camera is the core's framing for the view's aspect — no rule of the bridge's own.
+            bridge.framingFor = { aspect -> core.defaultFraming(aspect) }
+            bridge.frameDefaultCameraNow()
+        }
+        val b = SceneBuild(bridge, assets, listener, knobs?.copy(), again)
         build = b
+        syncWait = b.syncWait
         tickCount++
         audio.hear()
-        // The view's own camera when the scene has no camera of its own (the record decides only after the
-        // build; an authored camera the record lacks gets the view's camera from the second tick).
-        pushViewport(cameraOf = if (authoredCamera == null) bridge else null)
+        // The view's own camera: the first packet's `active_camera` says whether the View shows it.
+        pushViewport(cameraOf = bridge)
         try {
             core.sealInputs()
         } catch (e: Exception) { reportNow(TrideKitDiagnosticKind.RUNTIME, "sealInputs", e.message ?: e.toString()) }
         if (async) {
-            SceneBuildQueue.post(b) { prepare(b) }
-            // A view in a window steps it from its next frame; the messages take over only when none does.
-            lastViewStepNs = System.nanoTime()
-            mainQueue.removeCallbacks(pump)
-            mainQueue.postDelayed(pump, PUMP_MS)
-        } else if (b.start()) prepare(b)
+            SceneBuildQueue.post(b) { portForExecutor(b, b.executorLoad) }
+            pumpBuild()
+        } else {
+            prepareHere(b)
+        }
         return b
     }
 
-    /** Checks: runs on the build thread as the build's frame starts (a throw fails the build). */
+    /** A view in a window steps the build from its next frame; the messages take over only when none does. */
+    private fun pumpBuild() {
+        lastViewStepNs = System.nanoTime()
+        mainQueue.removeCallbacks(pump)
+        mainQueue.postDelayed(pump, PUMP_MS)
+    }
+
+    /**
+     * The build's frame prepared on the main thread: the parts not run yet run here, the one the build thread runs is
+     * waited for (it needs nothing of this thread) — [finishBuild], the synchronous path, checks.
+     */
+    private fun prepareHere(b: SceneBuild) {
+        val load = b.executorLoad
+        if (load.opened) {
+            if (b.start()) prepare(b) else b.awaitPrepared()
+            return
+        }
+        if (!b.start()) {
+            if (b.isCancelled) return
+            // The build thread makes the port; it hands the build over before it says so.
+            load.awaitPort()
+            if (!b.start()) return
+        }
+        if (load.claim()) portPart(b, load)
+        openExecutor(b, load, async = false)
+        prepare(b)
+    }
+
+    /** Checks: runs on the build thread as the build starts — the frame, or the executor's port first (a throw fails the build). */
     internal var prepareStartedForChecks: (() -> Unit)? = null
 
-    /** When a view last applied a share of the build ([stepBuild]), and the budget it gave. */
+    /** When a view last applied a share of the build ([stepBuild]). */
     private var lastViewStepNs = 0L
-    private var lastBudgetNs = DEFAULT_BUDGET_NS
 
     /**
      * A build no view applies — its view out of any window, its frame loop standing (the app hidden) — is applied
-     * by main-thread messages of a view's share instead, one every [PUMP_MS]: it never waits for a frame that does
+     * by main-thread messages of a frame's share instead, one every [PUMP_MS]: it never waits for a frame that does
      * not come, and what waits on it (pictures, held calls) goes on.
      */
     private val pump: Runnable = Runnable {
         val b = build ?: return@Runnable
-        if (b.isPrepared && System.nanoTime() - lastViewStepNs > PUMP_IDLE_NS) {
-            val start = System.nanoTime()
-            runSteps(b, start) { next -> System.nanoTime() - start + b.foresee(next) <= lastBudgetNs }
-        }
+        if (b.isPrepared && System.nanoTime() - lastViewStepNs > PUMP_IDLE_NS) applyShare(b)
         if (build === b) mainQueue.postDelayed(pump, PUMP_MS)
     }
 
-    /** The scene's authored camera (static: the manifest's), read once at load. */
-    private val authoredCamera: String? = core.activeCamera()
-
     /**
-     * The build's frame — every read of the runtime the steps will need, in the order the steps need them, and the
-     * first tick — on the build thread (or the caller's, the synchronous path). Touches the runtime and pure code only.
+     * A call's share of [b]'s steps: none while less than half of the frame's share is left, then steps while the next
+     * one, as long as foreseen ([SceneBuild.foresee]), still fits — one at least; a step is never cut, so one longer
+     * than the share overruns it by itself.
      */
+    private fun applyShare(b: SceneBuild) {
+        val start = System.nanoTime()
+        if (frameShare.wait(start) != 0L) return
+        inShare { runSteps(b, start) { next -> frameShare.fits(System.nanoTime(), b.foresee(next), shareEndsNs) } }
+    }
+
+    /** The build's frame on the build thread (or the caller's, the synchronous path): the runtime and pure code only. */
     private fun prepare(b: SceneBuild) {
         val f = b.frame
         val t0 = System.nanoTime()
         try {
-            prepareStartedForChecks?.invoke()
+            // The port failed, or no executor could be made: nothing is read.
+            if (f.failure != null) return
             b.check()
-            val record = core.sceneRecord() ?: throw IllegalStateException("scene not built: the runtime handed no scene record")
-            f.record = record
-            f.built = RecordScene(record)
-            b.check()
-            try {
-                core.setDrawVisibility(true)
-            } catch (e: Exception) {
-                f.drawVisibilityProblem = "the runtime does not say what is drawn: ${e.message}"
-            }
-            prepareMaterialGraphs(b)
-            prepareGenerators(b)
-            prepareParametricNodes(b)
-            // The settings with the knobs the build started with, in the order the runtime was always read.
-            b.check()
-            f.renderSettings = core.renderSettingsWith(b.knobs ?: TrideRenderOverrides())
-            prepareEnvironment(b)
-            // A new bridge holds nothing the runtime already handed out: the first tick is whole.
-            b.check()
-            core.requestFullFrame()
-            try {
-                val t = System.nanoTime()
-                val tick = core.tick(0f)
-                b.tickNs = System.nanoTime() - t
-                f.tick = tick
-                f.signals = coreSignals.drain()
-                if (tick.mutations.isNotEmpty()) {
-                    // The record's own tables: the scene's are written only when the build applies.
-                    val r = routeMutations(tick.mutations.map { PointerMutation(it.pointer, decode(it)) }, recordResolver(f.built))
-                    f.routed = r
-                    val first = CorePulls.prefetch(r, buildPlan(f), core)
-                    f.first = first
-                    // The module meshes the first tick rebuilds (a datablock its clones wear), packed per draw as at load.
-                    for (uid in r.datablockGeometry) {
-                        if (f.generators.none { d -> d.modules.any { it.datablock == uid } }) continue
-                        val mesh = first.datablockMesh(uid, core) ?: continue
-                        for ((part, sub) in moduleDraws(uid, mesh)) {
-                            val key = CorePulls.key(part.uid, sub.contentHash)
-                            if (!f.modulePacked.containsKey(key)) MeshPacking.packModule(sub)?.let { f.modulePacked[key] = it }
-                        }
-                    }
-                    // The datablock nodes the first tick draws anew, packed here as well: once for each upload it makes of
-                    // them (a rebuilt datablock, then a bent node, may upload the same node twice).
-                    for (n in f.built.datablockNodes) {
-                        val uploads = (if (n.datablockUid in r.datablockGeometry) 1 else 0) + (if (n.nodeUid in r.deformedGeometry) 1 else 0)
-                        if (uploads == 0) continue
-                        val mesh = first.deformedMesh(n.nodeUid, core) ?: first.datablockMesh(n.datablockUid, core) ?: continue
-                        repeat(uploads) { packParametric(f, mesh, n, again = true) }
-                    }
-                }
-            } catch (e: Exception) {
-                f.tickFailure = e
-                f.signals = coreSignals.drain()
-            }
+            prepareForExecutor(b, b.bridge.frameExecutor ?: throw BuildCancelled())
         } catch (c: BuildCancelled) {
             // Nothing more of it is read or applied.
         } catch (e: Exception) {
@@ -1125,340 +1160,483 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         }
     }
 
-    /** The node lookup of a record, as the build applies it ([loadByRecord]). */
-    private fun recordResolver(built: RecordScene): NodeResolver {
-        val rows = HashMap<String, Int>()
-        for ((row, uid) in built.uidAt.withIndex()) rows[uid] = row
-        return object : NodeResolver {
-            override fun resolveManifestNode(nodeId: String): String? = if (rows.containsKey(nodeId)) nodeId else null
-            override fun gltfIndexForNode(nodeId: String): Int? = rows[nodeId]
+    /**
+     * On the build thread: the executor's port with the core's decisions and the resources' tables (B12.2–B12.3), then
+     * the build handed to the main thread, which makes the executor ([openExecutor]).
+     */
+    private fun portForExecutor(b: SceneBuild, load: ExecutorLoad) {
+        if (load.claim()) portPart(b, load)
+        b.handOver()
+        load.portMade()
+        mainQueue.post { inShare { openExecutor(b, load, async = true) } }
+    }
+
+    /** The build's first part: a check's hook, then the port; a throw fails the build. */
+    private fun portPart(b: SceneBuild, load: ExecutorLoad) {
+        try {
+            prepareStartedForChecks?.invoke()
+            makePort(load, b.assets)
+        } catch (e: Exception) {
+            b.frame.failure = e
         }
     }
 
-    /** What the first tick's dispatch will read: the scene as the steps leave it ([pullPlan] of the built scene). */
-    private fun buildPlan(f: BuildFrame): PullPlan {
-        val modules = HashMap<String, List<TrideModuleBindingDescriptor>>()
-        for (d in f.generators) if (d.modules.isNotEmpty()) modules[d.id] = d.modules
-        val families = HashMap<String, MutableList<String>>()
-        val slots = HashSet<String>()
-        val rowSlugs = HashSet<String>()
-        for (p in f.packages) {
-            if (p.why != null) continue
-            families.getOrPut(p.slug) { ArrayList() } += p.family
-            if (p.graph.groups.any { it.hostImage != null }) slots += p.slug
-            if (p.family == "instanced" && p.graph.instanceColors) rowSlugs += p.slug
+    private fun makePort(load: ExecutorLoad, assets: KitAssets?) {
+        try {
+            load.functions = frameFunctions().toLong()
+            load.port = core.framePort().toLong()
+            // The start-up timing (tag s0), row 5: from here (the core's decisions made) to the executor's first question.
+            TrideLog.info("s0") { "port made t=${System.nanoTime()}" }
+            if (load.functions != 0L && load.port != 0L) {
+                load.resources = ExecutorResources.load(core, assets, ::answerLanded) { name, revision -> pictures.get(name, revision) }
+            }
+        } catch (e: Exception) {
+            load.why = e.message ?: e.toString()
         }
-        val rows = HashSet<String>()
-        for ((id, list) in modules) for (binding in list) {
-            val mesh = f.before.datablockMesh(binding.datablock, core)
-            val slugs = if (mesh == null) emptyList() else if (mesh.groups.isEmpty()) listOf(mesh.material) else mesh.groups.map { it.material }
-            if (slugs.any { it in rowSlugs }) rows += CorePulls.key(id, binding.symbol)
-        }
-        return PullPlan(
-            modules = modules,
-            rowSymbols = rows,
-            registered = modules.values.flatten().map { it.datablock }.toHashSet(),
-            uploadedTrunk = emptyMap(),
-            pulsed = f.generators.filter { it.pulse != null }.map { it.id }.toHashSet(),
-            parametric = f.built.datablockNodes,
-            graphFamilies = families,
-            slotSlugs = slots,
-        )
     }
 
     /**
-     * Every node material's packages with this device's verdict (its engine's version and backend — a foreign
-     * package aborts in `Material.Builder`), their content keys and current uniforms. A package is checked and
-     * keyed once per scene ([packageChecks]); the engine's version once per process ([engineMaterialVersion]).
+     * On the main thread, the Engine's: the executor made on the build's bridge (`tride_exec_create`, its channel asked
+     * for), or the build failed with why; then the build's frame, on the build thread when [async].
      */
-    private fun prepareMaterialGraphs(b: SceneBuild) {
-        val f = b.frame
-        b.check()
-        val slugs = core.materialGraphSlugs()
-        f.materialSlugs = slugs.size
-        if (slugs.isNotEmpty()) {
-            val engineVersion = engineMaterialVersion(b.assets)
-            for (slug in slugs) for (family in listOf("mesh", "generated", "instanced")) {
-                b.check()
-                val graph = core.materialGraph(slug, family) ?: continue
-                // A package the archive does not hold, or one the core refused, is the core's problem.
-                val bytes = core.assetBytes(graph.packageUri) ?: continue
-                val check = packageChecks[graph.packageUri]?.takeIf { it.size == bytes.size } ?: run {
-                    val info = materialPackageInfo(bytes)
-                    PackageCheck(bytes.size, KeyedBytes.sha256(bytes), info?.version, info?.backends)
-                }.also { packageChecks[graph.packageUri] = it }
-                val why = when {
-                    check.version == null -> "not a material package"
-                    check.version != engineVersion -> "package version ${check.version}, engine $engineVersion"
-                    b.backend !in check.backends.orEmpty() -> "built for ${check.backends.orEmpty().joinToString()}, the engine draws with ${b.backend}"
-                    else -> null
-                }
-                f.packages += BuildFrame.Package(slug, family, graph, KeyedBytes(check.key, bytes), why)
-                if (why == null) f.before.keepValues(slug, family, core)
-                for (group in graph.groups) for (ref in group.layers) ref?.let {
-                    keepAsset(f, it.uri)
-                    // The array layer decoded here, once for the package that will upload it.
-                    if (why == null) f.pictures.keepDecoded(it.uri, group.width.toInt(), group.height.toInt(), f.assetBytes[it.uri])
+    private fun openExecutor(b: SceneBuild, load: ExecutorLoad, async: Boolean) {
+        if (load.opened || b.isCancelled || build !== b) return
+        load.opened = true
+        val resources = load.resources
+        // A build that failed in its port part goes on to fail at its first step, without an executor.
+        val why = if (b.frame.failure != null) null else load.why ?: try {
+            when {
+                !FrameExecutor.available -> "this build of TrideKit has no frame executor for the device (libtride-exec)"
+                load.functions == 0L || load.port == 0L || resources == null ->
+                    "this core has no frame channel (built without the feature frame-channel)"
+                b.bridge.loadFrameExecutor(load.functions, load.port, resources, keepCamera = b.again) == null ->
+                    "the core refused the executor's channel (its notice says why)"
+                else -> {
+                    load.made = true
+                    // Standing until its first show, playing or not: only then it says that it told the core of something.
+                    b.bridge.frameExecutor?.setPaused(true)
+                    b.bridge.onApplyAsked = { if (bridge === b.bridge) pumpExecutorIn(0L) }
+                    null
                 }
             }
+        } catch (e: Exception) {
+            e.message ?: e.toString()
         }
+        if (why != null) b.frame.failure = IllegalStateException("scene not built: $why")
+        if (async) SceneBuildQueue.post(b) { prepare(b) }
+    }
+
+    /** The host's knobs given to the core, then the first tick, which packs the full frame. */
+    private fun prepareForExecutor(b: SceneBuild, exec: FrameExecutor) {
+        val f = b.frame
+        core.setRenderOverrides(b.knobs ?: TrideRenderOverrides())
+        val portion = packResourcesFirst(b, exec)
+        f.portion = portion
+        b.check()
+        // Read for what the host does by them (`settingsFromPacket`, the surface's alpha), drawn by the executor.
+        f.renderSettings = core.renderSettingsWith(b.knobs ?: TrideRenderOverrides())
+        f.transparent = core.drawsTransparent()
+        try {
+            failZeroStepForChecks()
+            val t = System.nanoTime()
+            val tick = core.tick(0f)
+            b.tickNs = System.nanoTime() - t
+            f.tick = tick
+            f.signals = coreSignals.drain()
+            FaultPoints.at?.invoke(FaultPoints.READS)
+            // The tick queue's half of the executor, on the build thread.
+            // It holds one prepared packet: with the resource portion still waiting for its apply, this one stays in the core.
+            if (exec.prepare() == FrameExecutor.EMPTY && portion != null && portion.left()) exec.prepare()
+        } catch (e: Exception) {
+            f.tickFailure = e
+            f.signals += coreSignals.drain()
+        }
+        // The core's material problems (a package it refused, stale or version records); what the executor refuses comes
+        // later, in the core's frame problems.
         f.materialProblems = core.materialGraphProblems()
     }
 
-    private fun keepAsset(f: BuildFrame, uri: String) {
-        if (!f.assetBytes.containsKey(uri)) f.assetBytes[uri] = core.assetBytes(uri)
+    /**
+     * The first portion of the executor's full frame — its resource records, packed by the core with no time moving,
+     * before the environment and the first tick — taken here and applied on the Engine's thread at once, so the
+     * executor's questions go out while this thread ticks (the build thread packs, the main thread applies; the
+     * synchronous path does both here). `null`: no portion went out, the first tick's packet carries it.
+     */
+    private fun packResourcesFirst(b: SceneBuild, exec: FrameExecutor): ResourcePortion? {
+        val prepared = try {
+            core.framePackResources() && exec.prepare() == FrameExecutor.OK
+        } catch (e: Exception) {
+            val why = e.message ?: e.toString()
+            mainQueue.post { if (build === b) reportNow(TrideKitDiagnosticKind.RUNTIME, "frameExecutor", "the resource portion was not packed: $why") }
+            false
+        }
+        if (!prepared) return null
+        val portion = ResourcePortion()
+        if (isMainThread()) applyResourcePortion(b, exec, portion) else mainQueue.post { whenShareAllows { applyResourcePortion(b, exec, portion) } }
+        return portion
     }
 
-    private fun keepPictures(f: BuildFrame, params: TrideMaterialParams?) {
-        if (params == null) return
-        for (ref in listOfNotNull(params.baseColorTexture, params.emissiveTexture, params.diffuseTransmissionColorTexture)) keepAsset(f, ref.uri)
-    }
-
-    /** Each generator's trunk (packed) and its modules' meshes (packed per draw part), transforms and rows. */
-    private fun prepareGenerators(b: SceneBuild) {
-        val f = b.frame
-        b.check()
-        f.generators = core.listGenerators()
-        val rowSlugs = f.packages.filter { it.why == null && it.family == "instanced" && it.graph.instanceColors }.map { it.slug }.toSet()
-        for (d in f.generators) {
-            b.check()
-            keepPictures(f, d.materialParams)
-            f.before.keepGeometry(d.id, core)?.let { g -> MeshPacking.pack(g)?.let { f.before.packed[d.id] = it } }
-            for (binding in d.modules) {
-                b.check()
-                val mesh = f.before.keepDatablock(binding.datablock, core)
-                if (mesh != null) {
-                    keepPictures(f, mesh.materialParams)
-                    for ((part, sub) in moduleDraws(binding.datablock, mesh)) {
-                        keepPictures(f, sub.materialParams)
-                        val key = CorePulls.key(part.uid, sub.contentHash)
-                        if (!f.modulePacked.containsKey(key)) MeshPacking.packModule(sub)?.let { f.modulePacked[key] = it }
-                    }
-                }
-                f.before.keepTransforms(d.id, binding.symbol, core)
-                val slugs = if (mesh == null) emptyList() else if (mesh.groups.isEmpty()) listOf(mesh.material) else mesh.groups.map { it.material }
-                if (slugs.any { it in rowSlugs }) f.before.keepColors(d.id, binding.symbol, core)
+    /**
+     * The resource portion applied, unless its build was let go; the core's problems wait for the next apply (the build
+     * thread ticks). The first tick's packet left behind it is prepared on the build thread now, not with the zero-time
+     * step that waits for every picture.
+     */
+    private fun applyResourcePortion(b: SceneBuild, exec: FrameExecutor, portion: ResourcePortion) {
+        if (b.isCancelled || build !== b || exec.isClosed) return
+        applyExecutor(b.bridge, exec, problems = false)
+        if (!portion.applied()) return
+        TrideLog.info("s0") { "first tick's packet left behind the resource portion t=${System.nanoTime()}" }
+        portion.onTheWay = true
+        SceneBuildQueue.after {
+            try {
+                if (!b.isCancelled) exec.prepare()
+            } finally {
+                portion.onTheWay = false
             }
         }
     }
 
-    /** Every datablock node's mesh (bent, else its recipe's), packed where it draws in the built-in layout. */
-    private fun prepareParametricNodes(b: SceneBuild) {
-        val f = b.frame
-        for (r in f.built.materials) r.standard?.maps?.forEach {
-            keepAsset(f, it.texture.uri)
-            f.pictures.keepEncoded(it.texture.uri, f.assetBytes[it.texture.uri])
-        }
-        for (n in f.built.datablockNodes) {
-            b.check()
-            val mesh = f.before.keepDeformed(n.nodeUid, core) ?: f.before.keepDatablock(n.datablockUid, core) ?: continue
-            keepPictures(f, mesh.materialParams)
-            for (g in mesh.groups) keepPictures(f, g.materialParams)
-            packParametric(f, mesh, n)
-        }
-        b.check()
-        f.deformedNodes = core.listDeformedNodes()
-        // A bent node is uploaded again once the nodes are (its own buffers, packed once more).
-        for (uid in f.deformedNodes) {
-            val n = f.built.datablockNodes.firstOrNull { it.nodeUid == uid } ?: continue
-            val mesh = f.before.deformedMesh(uid, core) ?: f.before.datablockMesh(n.datablockUid, core) ?: continue
-            packParametric(f, mesh, n, again = true)
-        }
-    }
-
-    /** [mesh] of datablock node [n] packed in the built-in layout, or a file mesh's frames in gltfio's. */
-    private fun packParametric(f: BuildFrame, mesh: TrideDatablockMesh, n: TrideParametricNode, again: Boolean = false) {
-        // A file mesh is uploaded in gltfio's layout: its tangent frames are made here (once, kept for every upload).
-        if (isFileMesh(mesh)) { f.fileFrames.prepare(mesh); return }
-        if (!again && f.parametricPacked.containsKey(mesh)) return
-        MeshPacking.pack(parametricGeometry(mesh, "parametric:${n.nodeUid}"))?.let { f.parametricPacked.getOrPut(mesh) { ArrayList() } += it }
-    }
-
-    /**
-     * The environment frame and its maps' bytes: a preset from the library's `tride/ibl/`, a custom map from the
-     * `.trd`'s `assets/ibl/` — the light's keyed here, off the main thread.
-     */
-    private fun prepareEnvironment(b: SceneBuild) {
-        val f = b.frame
-        b.check()
-        val frame = core.environmentFrame() ?: run {
-            f.environmentProblems += "environment" to "the runtime hands no environment frame — no environment light, nothing behind the scene"
-            return
-        }
-        f.environment = frame
-        fun mapBytes(source: TrideEnvironmentSourceRef, suffix: String): ByteArray? = when (source.kind) {
-            "preset" -> b.assets?.read("tride/ibl/${source.name}_$suffix.ktx")
-                ?: run { f.environmentProblems += source.name to "environment preset '${source.name}' has no $suffix file in this TrideKit"; null }
-            "custom" -> core.assetBytes("assets/ibl/${source.name}_$suffix.ktx")
-                ?: run { f.environmentProblems += source.name to "environment '${source.name}' has no $suffix file in the scene"; null }
-            else -> { f.environmentProblems += source.name to "environment source '${source.kind}' is no map"; null }
-        }
-        f.environmentLight = frame.light.source?.takeIf { frame.light.kind == "map" }?.let { mapBytes(it, "ibl") }?.let(KeyedBytes::of)
-        f.environmentSky = frame.sky.map?.let { mapBytes(it.source, "skybox") }
-    }
-
-    /**
-     * The applying steps of [b] in the order the scene was always built: the record's places, lights and cameras,
-     * node materials (one package a step) before any mesh wears them, generators and datablock nodes (one a step),
-     * visibility, render settings, environment, then the first tick's frame. Every read is the frame's.
-     */
+    /** The applying steps: what the host keeps of the settings, then the first frame whole. */
     private fun stepsOf(b: SceneBuild): ArrayDeque<BuildStep> {
         val f = b.frame
         val bridge = b.bridge
         val steps = ArrayDeque<BuildStep>()
-        steps += BuildStep("record") {
-            bridge.onLoadProblem = ::reportLoad
+        steps += BuildStep("executor") {
+            bridge.onLoadProblem = { subject, message -> reportLoad(subject, message) }
             bridge.onRenderNotice = { subject, message -> report(TrideKitDiagnosticKind.RUNTIME, subject, message) }
-            // The numbers are this scene's in this view: from zero, whatever the view counted before it took the scene.
-            bridge.frameCounters.reset()
-            // The new renderables hold no weights yet: forget the old vectors before this build's frames fill them.
-            morphWeights.reset()
-            val materialPackage = { name: String -> b.assets?.read("tride/materials/$name.filamat") }
-            // The pixelation pass's material comes from the same library assets.
-            bridge.materialPackage = materialPackage
-            assetBytesCache.clear()
-            assetBytesCache.putAll(f.assetBytes)
-            bridge.generators = FilamentGenerators(
-                shared = bridge.shared,
-                scene = bridge.filamentScene,
-                materialPackage = materialPackage,
-                assetBytes = ::cachedAssetBytes,
-                entityForPlace = bridge::entityForPlace,
-                onSceneMutated = { bridge.needsRender = true },
-                report = ::reportLoad,
-                hostPixels = pictures::get,
-                // Inside the frame's dispatch: queued like the tick's other problems, delivered after the frame.
-                pictureFailed = { input, reason ->
-                    core.imageFailed(input, reason)
-                    picturesToPrune += input
-                    report(TrideKitDiagnosticKind.LOAD, "image.$input", "image input '$input': $reason — the placeholder shows")
-                },
-                ubershaders = bridge.ubershaders,
-            ).also { it.prepared = f.fileFrames; it.preparedPictures = f.pictures }
-            loadByRecord(f.built, f.record, bridge)
-            f.drawVisibilityProblem?.let { reportLoad("drawVisibility", it) }
+            if (!b.again) bridge.frameCounters.reset()
+            for (problem in materialProblemsToTell(f.materialProblems)) reportLoad(problem.slug, problem.message, problem.code)
+            keepSettings(bridge, f.renderSettings, b.knobs)
         }
-        steps += BuildStep("lights and cameras") {
-            materializeLights(bridge)
-            materializeCameras(bridge)
-            bridge.setActiveCamera(authoredCamera)
-            materialGraphFamilies.clear()
-            sentUniforms.clear()
-        }
-        // Node materials load before any mesh wears them.
-        val refused = ArrayList<TrideMaterialGraphProblem>()
-        for (p in f.packages) steps += BuildStep("package ${p.slug} ${p.family}", bytes = p.bytes.bytes.size.toLong()) { loadMaterialGraph(p, bridge, refused) }
-        steps += BuildStep("material problems") {
-            TrideLog.debug(TAG) { "node materials: ${materialGraphFamilies.size} of ${f.materialSlugs} loaded" }
-            for (problem in materialProblemsToTell(f.materialProblems + refused)) reportLoad(problem.slug, problem.message, problem.code)
-            generatorHostIndex.clear(); generatorHostUid.clear(); generatorMaterialSlug.clear(); generatorMaterialParams.clear(); generatorPulseLook.clear()
-            generatorModules.clear(); registeredModuleMeshes.clear(); moduleParts.clear(); moduleMaterialParams.clear(); moduleMaterialSlug.clear()
-            uploadedTrunkEpoch.clear()
-            paletteSent.clear()
-        }
-        for (d in f.generators) {
-            var drawn = false
-            steps += BuildStep("generator ${d.id}", bytes = f.before.packed[d.id]?.bytes ?: 0L) {
-                d.nodeUid?.let { uid -> nodeIdToIndex[uid]?.let { generatorHostIndex[d.id] = it; generatorHostUid[d.id] = uid } }
-                d.material?.let { generatorMaterialSlug[d.id] = it }
-                d.materialParams?.let { generatorMaterialParams[d.id] = it }
-                d.pulse?.let { generatorPulseLook[d.id] = it }
-                if (d.modules.isNotEmpty()) generatorModules[d.id] = d.modules
-                drawn = uploadTrunk(d.id, bridge, null)
-            }
-            for (binding in d.modules) {
-                val bytes = f.before.transformsBytes(d.id, binding.symbol) + (f.before.datablockMesh(binding.datablock, core)?.let(::meshBytes) ?: 0L)
-                steps += BuildStep("module ${d.id} ${binding.symbol}", bytes = bytes) { if (drawn) syncModule(d.id, binding, bridge) }
-            }
-        }
-        val standardForms = f.built.materials.mapNotNull { m -> m.standard?.let { m.slug to it } }.toMap()
-        steps += BuildStep("standard materials") {
-            if (f.generators.isNotEmpty()) TrideLog.debug(TAG) { "materialized ${f.generators.size} generator mesh(es)" }
-            val gen = bridge.generators
-            // Every node with a datablock is drawn this way, an imported mesh included; a file mesh wears the
-            // record's materials, handed over before the meshes.
-            // Their pictures are pushed one a step (below) and decode on Filament's job threads meanwhile: the build
-            // waits for them before its first frame ("pictures"), never blocking a share of a frame on them.
-            gen?.setStandardMaterials(standardForms, pushPictures = false)
-            parametricNodes = f.built.datablockNodes
-        }
-        for ((slug, form) in standardForms) for (map in form.maps) {
-            steps += BuildStep("picture ${map.texture.uri}", bytes = f.assetBytes[map.texture.uri]?.size?.toLong() ?: 0L) {
-                bridge.generators?.pushStandardPictureOf(slug, map)
-            }
-        }
-        for (n in f.built.datablockNodes) {
-            val mesh = f.before.deformedMesh(n.nodeUid, core) ?: f.before.datablockMesh(n.datablockUid, core)
-            steps += BuildStep("node ${n.nodeUid}", bytes = mesh?.let(::meshBytes) ?: 0L) { bridge.generators?.let { uploadParametricNode(n, it) } }
-        }
-        steps += BuildStep("partial draw") {
-            val gen = bridge.generators
-            if (gen != null) {
-                if (parametricNodes.isNotEmpty()) TrideLog.debug(TAG) { "materialized ${parametricNodes.size} parametric node(s)" }
-                // A key asking for what the record does not carry (or a picture this build cannot decode): drawn in part.
-                RecordScene.gapsNotice(gen.standardMaterialGaps())?.let(::notePartialDraw)
-            }
-        }
-        // The nodes the runtime bent at load (a parametric one drew bent above).
-        for (uid in f.deformedNodes) {
-            val bytes = f.before.deformedMesh(uid, core)?.let(::meshBytes) ?: 0L
-            steps += BuildStep("bent $uid", bytes = bytes) { refreshDeformed(uid, bridge) }
-        }
-        steps += BuildStep("visibility, settings") {
-            if (f.deformedNodes.isNotEmpty() && bridge.generators != null) TrideLog.debug(TAG) { "materialized ${f.deformedNodes.size} bent node(s)" }
-            applyNodeVisibility(bridge)
-            // The knobs set since the build started are taken again once it is applied ([builtNow]).
-            applyRenderSettings(bridge, fresh = true, settings = f.renderSettings, with = b.knobs)
-        }
-        steps += BuildStep("environment") {
-            for ((subject, message) in f.environmentProblems) reportLoad(subject, message)
-            f.environment?.let { frame ->
-                bridge.applyEnvironment(frame, EnvironmentMaps(f.environmentLight, f.environmentSky))
-                TrideLog.debug(TAG) { "environment: light=${frame.light.kind} map shown=${frame.sky.map != null} transparent=${frame.transparent}" }
-            }
-        }
-        steps += BuildStep(
-            "pictures",
-            ready = { bridge.generators?.picturesReady() ?: true },
-            wait = { bridge.generators?.flushPicturesNow() },
-        ) {}
-        steps += BuildStep("first tick") {
-            if (pendingAdvance.isNotEmpty()) { dispatch(pendingAdvance, bridge); pendingAdvance = ArrayList() }
-            // The first frame: whatever the first tick moved, environment and settings included. Its signals wait.
+        // A share of its own: its records and one package are whole, no share cuts them.
+        steps += BuildStep("first frame", ownShare = true) {
             this.bridge = bridge
+            // A new executor's first show.
+            firstShowStall = FirstShowStall()
+            awaitsFrameRest = false
+            tickOwed = false
+            b.ticked = f.tick != null
             beginFirstTick(b)
-            // Its changes as a frame's, a step each, made now that the scene's tables are built (the tick's reads).
-            val routed = f.routed
-            if (f.tick != null && routed != null) {
-                for (step in dispatchSteps(routed, bridge, false).asReversed()) b.steps?.addFirst(step.on(f.first))
-            }
+            val exec = bridge.frameExecutor ?: return@BuildStep
+            applyExecutor(bridge, exec)
         }
-        steps += BuildStep("first tick's palettes") {
-            endFirstTick(f, bridge)
+        // Resources while some are pending, a step while a portion of the full frame is still to come: one a share of a
+        // frame, so the views around draw meanwhile (waited for on the synchronous path, which sleeps while an answer is
+        // on its way off this thread or the executor waits for its uploads, as long as [SyncWait] lets it). The step packs
+        // the scene as its first tick left it — no time, no input, no event — or, that tick failed, ticks again; on the
+        // build thread, as the first tick (applying does not call into the core): queued as soon as no resource is pending,
+        // applied at a later share. No limit of steps — the executor bounds the wait: 10 s for an answer, 10 s for a rest
+        // that does not come (`stalled`: the scene shows what came). A step that brought no packet is followed by another;
+        // one that failed ends the wait at once, its problem its own.
+        val resources = b.executorLoad.resources
+        // [stands]: a share of a view's frames — none while the view's loop stands (the app in the background: no apply
+        // there, so a question's 10 s stand too, R6); the synchronous wait is the app's own call and goes on.
+        val whole = whole@{ stands: Boolean ->
+            if (stands && bridge.loopStanding) return@whole false
+            val exec = bridge.frameExecutor
+            val z = settleTick
+            val done = { exec == null || (executorApplied.ready && b.answered) || executorEnded(executorApplied.status) || executorApplied.stalled || b.restFailed }
+            if (z != null) {
+                if (!z.frame.isDone) return@whole false
+                landSettleTick(b, z)
+            } else if (!done()) {
+                exec?.let { applyExecutor(bridge, it) }
+            }
+            if (done()) return@whole true
+            // The first tick's packet still being prepared behind the resource portion is applied at a later share.
+            if (executorApplied.pending == 0 && f.portion?.onTheWay != true) settleTick = exec?.let { queueSettleTick(b, it, packs = b.ticked) }
+            false
+        }
+        val wait = wait@{
+            while (!whole(false)) {
+                val z = settleTick
+                if (z != null && settleTickEmpty && !b.syncWait.sleep(emptyStep = true, EMPTY_STEP_WAIT_NS, ::nap)) return@wait false
+                when {
+                    // The synchronous path makes the step itself unless the build thread has begun it.
+                    z != null -> if (!z.run()) z.frame.await()
+                    // The first tick's packet behind the resource portion: the build thread is preparing it.
+                    f.portion?.onTheWay == true -> if (!b.syncWait.sleep(emptyStep = false, UPLOAD_WAIT_NS, ::nap)) return@wait false
+                    // With no answer on its way the executor waits for its uploads to reach the GPU, which wakes
+                    // nothing here: a short sleep, not an `apply` spun idle.
+                    else -> {
+                        val upTo = if (resources?.answerOnItsWay == true) ARRIVAL_WAIT_NS else UPLOAD_WAIT_NS
+                        if (!b.syncWait.sleep(emptyStep = false, upTo) { resources?.awaitArrival(it) }) return@wait false
+                    }
+                }
+            }
+            true
+        }
+        steps += BuildStep("frame whole", ready = { whole(true) }, wait = wait) {
+            val refused = executorApplied.status == FrameExecutor.STREAM_FAILED
+            // Nothing is drawn over the last whole picture by an executor that has none, nor before the one more.
+            bridge.keepsPicture = refused && (oneMore.shownWhole || oneMore.allowed)
+            if (!refused) oneMore.shownWhole = true
+            // A rest that does not come was told by the executor's word (`followRest`).
+            if (refused) streamRefused(bridge) else if (!executorApplied.ready && (b.restFailed || executorEnded(executorApplied.status))) {
+                val why = if (b.restFailed) "a step of it failed" else "the executor stopped (status ${executorApplied.status})"
+                report(TrideKitDiagnosticKind.RUNTIME, "frameExecutor", "the first frame is not whole: $why")
+                // No build step asks for the rest any more, and the executor says `stalled` only when it is applied.
+                if (b.restFailed && !executorEnded(executorApplied.status)) stepForRest(owesTick = !b.ticked)
+            }
+            bridge.frameExecutor?.setPaused(!isPlaying)
+            // What the load could not draw is told in a packing: a standing scene has none coming (R8).
+            if (!isPlaying) queueExecutorPack()
+            prunePictures()
+            deliverSignals()
             bridge.needsRender = true
-            TrideLog.debug(TAG) { "attached: nodes=${nodeIdToIndex.size} lights=${f.record.lights.size} cameras=${f.record.cameras.size} activeCamera=${authoredCamera ?: "-"}" }
         }
         return steps
     }
 
-    /** The bytes a runtime mesh hands Filament, about (its streams and indices, its parts'). */
-    private fun meshBytes(m: TrideDatablockMesh): Long =
-        (m.positions.size + m.normals.size + m.uvs.size + m.colors.size + m.tangents.size + m.indices.size).toLong() +
-            m.parts.sumOf { (it.positions.size + it.normals.size + it.uvs.size + it.colors.size + it.indices.size).toLong() }
+    /** A status after which the executor shows no whole frame: closed, its stream refused for good, its engine lost. */
+    private fun executorEnded(status: Int): Boolean =
+        status == FrameExecutor.MISUSE || status == FrameExecutor.STREAM_FAILED || status == FrameExecutor.ENGINE_LOST
 
-    /** One node material's package on the bridge (or this device's refusal), with its current uniforms. */
-    private fun loadMaterialGraph(p: BuildFrame.Package, bridge: FilamentSceneBridge, refused: MutableList<TrideMaterialGraphProblem>) {
-        val gen = bridge.generators ?: return
-        if (p.why != null) {
-            TrideLog.warning(TAG) { "node material '${p.slug}' (${p.family}) refused: ${p.why}" }
-            refused += hostRefused(p.slug, p.family); return
+    /**
+     * A build's step for the next portion of its full frame, on the build thread below the shown scenes' ticks: the
+     * scene packed as its first tick left it ([packs]). While that tick is still to succeed, a zero-time tick: before one
+     * the core packs nothing. What every sound sounds like, the view's camera and the inputs so far are sealed for it here; its signals
+     * are held for the step after the build, as the first tick's.
+     */
+    private fun queueSettleTick(b: SceneBuild, exec: FrameExecutor, packs: Boolean): SettleTick {
+        val runtime = core
+        b.answerAsked()
+        val z = if (packs) {
+            SettleTick(PreparedFrame(0f, pack = true)) { frame -> frame.packStill(runtime, exec) }
+        } else {
+            sealStep()
+            val signals = coreSignals
+            SettleTick(PreparedFrame(0f)) { frame -> frame.prepare(runtime, signals, exec, zeroStepFailsForChecks) }
         }
-        if (!gen.registerMaterialGraph(p.slug, p.family, p.bytes, p.graph)) { refused += hostRefused(p.slug, p.family); return }
-        materialGraphFamilies.getOrPut(p.slug) { ArrayList() } += p.family
-        pushMaterialGraphValues(p.slug, p.family, gen)
+        SceneBuildQueue.after { if (!b.isCancelled) z.run() }
+        return z
     }
 
-    /** The first tick of the build, as a view's frame: its signals held, its problems queued (its changes are steps). */
+    /** The build's step [z], made, applied. */
+    private fun landSettleTick(b: SceneBuild, z: SettleTick) {
+        settleTick = null
+        val exec = b.bridge.frameExecutor ?: return
+        b.restFailed = !applySettleStep(z.frame, b.bridge, exec)
+        if (!b.restFailed) b.ticked = true
+    }
+
+    /** A build's finished step applied: a pack's packet alone, or what a tick tells too. `false` = it failed. */
+    private fun applySettleStep(frame: PreparedFrame, bridge: FilamentSceneBridge, exec: FrameExecutor): Boolean {
+        if (!frame.pack) return applySettleTick(frame, bridge, exec)
+        frame.failure?.let(::reportNotPacked)
+        // The executor counts its 10 s for a frame's rest between its `apply`s.
+        applyExecutor(bridge, exec)
+        settleTickEmpty = executorApplied.packet == 0
+        return frame.failure == null && !frame.unticked
+    }
+
+    /**
+     * A zero-time step of TrideKit's own (a build's, a standing scene's), ticked off this thread, applied: its signals
+     * held, its problems said, the executor's packet — what [tickAndDispatch] does after a tick.
+     * `false` = its tick failed. Without a view its picture goes alone: the next one asks for a full frame.
+     */
+    private fun applySettleTick(frame: PreparedFrame, bridge: FilamentSceneBridge?, exec: FrameExecutor?): Boolean {
+        heldSignals += frame.signals
+        val result = frame.result ?: run {
+            reportNow(TrideKitDiagnosticKind.RUNTIME, "tick", frame.failure?.let { it.message ?: it.toString() } ?: "no tick result")
+            return false
+        }
+        frame.failure?.let(::reportReads)
+        publishDiagnostics(result.diagnostics)
+        tickOwed = false
+        if (bridge != null && exec != null) applyExecutor(bridge, exec)
+        prunePictures()
+        policy.frameApplied()
+        deliverSignals()
+        settleTickEmpty = executorApplied.packet == 0
+        return true
+    }
+
+    /** A build's step: made once, by the thread that claims it first (the build thread, or the synchronous path). */
+    private class SettleTick(val frame: PreparedFrame, private val make: (PreparedFrame) -> Unit) {
+        private val claimed = java.util.concurrent.atomic.AtomicBoolean()
+
+        /** Makes it on this thread; `false` = another thread claimed it (`frame.await()` waits for it). */
+        fun run(): Boolean {
+            if (!claimed.compareAndSet(false, true)) return false
+            make(frame)
+            return true
+        }
+
+        /** The build let go: the step never begins now, or, begun elsewhere, is waited for; `true` = it ran. */
+        fun drop(): Boolean {
+            if (claimed.compareAndSet(false, true)) return false
+            frame.await()
+            return true
+        }
+    }
+
+    /** The step of the build in progress on the build thread, applied at a later share (main thread). */
+    private var settleTick: SettleTick? = null
+
+    /** The build's last step brought no packet. */
+    private var settleTickEmpty = false
+
+    /**
+     * Apply the prepared packet and the resources it waits for, in what the call in progress has left of its share of a
+     * frame; [problems]: read the core's (its lock) after it.
+     */
+    private fun applyExecutor(bridge: FilamentSceneBridge, exec: FrameExecutor, problems: Boolean = true) {
+        val was = executorApplied.pending
+        val start = System.nanoTime()
+        // The share is the call's: the apply leaves room for what the call does after it.
+        val a = exec.apply(
+            when (shareEndsNs) {
+                0L -> start + frameShare.wholeNs
+                FrameExecutor.NO_LIMIT -> FrameExecutor.NO_LIMIT
+                else -> shareEndsNs - frameShare.tailNs
+            },
+        )
+        val end = System.nanoTime()
+        lastApplyEndNs = end
+        // The app's own call (no share): the scene's frame still counts what it took.
+        if (shareEndsNs == 0L) frameShare.charge(start, end, load = false)
+        executorApplied = a
+        executorApplies++
+        // A packet carried out, or a resource arrived, changes the picture.
+        if (a.packet != 0 || a.pending != was) bridge.needsRender = true
+        if (a.status == FrameExecutor.ENGINE_LOST) bridge.nothingSettles()
+        // While the executor waits it is applied at least every 100 ms, frames or not; with answers the share had no room
+        // for, in the next frame (a build's next share comes by itself).
+        if (a.pending > 0) pumpExecutorIn(if (a.more && build == null) wholeMs(frameShare.untilNextFrame(end)) else EXECUTOR_PUMP_MS)
+        if (a.refused > 0) {
+            report(TrideKitDiagnosticKind.RUNTIME, "frameExecutor", "the frame executor refused ${a.refused} records (the core's notice names them)")
+        }
+        build?.applied(a.needsPack)
+        if (a.needsPack) queueExecutorPack()
+        followRest(a)
+        // A build's executor is judged at its last step, with what the view shows meanwhile.
+        if (build == null && a.status == FrameExecutor.STREAM_FAILED) streamRefused(bridge)
+        // What the executor failed to draw, made a scene problem by the core in the tick's
+        // packing — its pointer, code and words, forwarded as they are.
+        if (!problems) return
+        for (p in core.frameProblems()) {
+            if (p.pointer == "partialDraw") notePartialDraw(p.message, p.code) else report(TrideKitDiagnosticKind.RUNTIME, p.pointer, p.message, p.code)
+        }
+    }
+
+    /**
+     * The stream of [bridge]'s executor is refused for good: every packet from now on is, and the picture stands. One more
+     * is made for the show, from a full frame, off the main thread; the surface keeps its picture until that one's frame
+     * is whole. One refused as well is the app's to hear, once, and no third is made. A lost engine is not this.
+     */
+    private fun streamRefused(bridge: FilamentSceneBridge) {
+        val exec = bridge.frameExecutor ?: return
+        if (oneMore.ended === exec) return
+        oneMore.ended = exec
+        if (!oneMore.allowed) {
+            // Of every show: the scene may have said it of the one before.
+            report(TrideKitDiagnosticKind.RUNTIME, "frameExecutor", "the scene is not drawn any more: ${OneMoreExecutor.ENDED} twice", "runtime", again = true)
+            return
+        }
+        oneMore.allowed = false
+        TrideLog.warning(TAG) { "${OneMoreExecutor.ENDED}: the scene is drawn anew" }
+        mainQueue.post {
+            // The scene closed, or shown anew by the app since: that show has its own.
+            fun goesOn() = !closed && build == null && this.bridge === bridge && bridge.frameExecutor === exec
+            if (!goesOn()) return@post
+            settleFrame()
+            // The frame landed has signals, and a handler of the app's may do either.
+            if (!goesOn()) return@post
+            bridge.closeFrameExecutor()
+            startBuild(bridge, oneMore.assets, null, async = true, again = true)
+        }
+    }
+
+    /**
+     * The executor's word on the rest of a full frame after an `apply`. `stalled`: the app is told once a show
+     * ([FirstShowStall]) and the steps of a second begin, a standing scene's ([restStep]); a step that brought a portion
+     * is followed by the next at once. The frame whole, or the executor ended: they end.
+     */
+    private fun followRest(a: FrameExecutor.Applied) {
+        // While a tick is owed the rest cannot come: the tick's own problem says why, not the executor's 10 s.
+        if (firstShowStall.tells(a.stalled && !tickOwed, a.ready)) {
+            val problem = FrameExecutor.stalledProblem
+            report(TrideKitDiagnosticKind.RUNTIME, "frameExecutor", problem.words, problem.code, again = true)
+        }
+        if ((a.ready && !tickOwed) || executorEnded(a.status)) awaitsFrameRest = false else if (a.stalled) awaitsFrameRest = true
+        if (awaitsFrameRest) stepRestIn(if (a.packet != 0 && !a.stalled && !isPlaying) 0L else REST_STEP_MS)
+    }
+
+    /**
+     * A step that was to pack the scene's frame failed: a standing scene steps a second later, until the frame is whole
+     * and, [owesTick], the core has ticked for it.
+     */
+    private fun stepForRest(owesTick: Boolean) {
+        tickOwed = tickOwed || owesTick
+        awaitsFrameRest = true
+        stepRestIn(REST_STEP_MS)
+    }
+
+    /** A step for the rest in [ms] at the latest; a sooner one replaces the queued one. Main thread. */
+    private fun stepRestIn(ms: Long) {
+        val at = System.nanoTime() / 1_000_000L + ms
+        if (restStepDue != 0L && restStepDue <= at) return
+        if (restStepDue != 0L) mainQueue.removeCallbacks(restStep)
+        restStepDue = at
+        if (ms == 0L) mainQueue.post(restStep) else mainQueue.postDelayed(restStep, ms)
+    }
+
+    /**
+     * The executor's pump in [ms] at the latest; a sooner one replaces the queued pump. Main thread.
+     */
+    private fun pumpExecutorIn(ms: Long) {
+        val at = System.nanoTime() / 1_000_000L + ms
+        if (executorPumpDue != 0L && executorPumpDue <= at) return
+        if (executorPumpDue != 0L) mainQueue.removeCallbacks(executorPump)
+        executorPumpDue = at
+        if (ms == 0L) mainQueue.post(executorPump) else mainQueue.postDelayed(executorPump, ms)
+    }
+
+    /**
+     * One pump: the scene's executor applied without a tick, unless the view's loop stands — the app in the
+     * background applies nothing, so a question's 10 s stand too; the pump runs once the loop is back ([loopResumed]) —
+     * or a frame of the background tick is in flight: the next wake applies its packet.
+     */
+    private fun runExecutorPump() {
+        val b = bridge ?: return
+        val exec = b.frameExecutor ?: return
+        if (closed) return
+        if (b.loopStanding) {
+            executorPumpHeld = true
+            return
+        }
+        // A frame in flight: the executor's slot may already hold its packet, prepared after its tick off the main
+        // thread — its wake applies it with the frame's host changes and signals, one wake later. The wake's
+        // apply supplies the answers too; this pump only comes back in case the frame brings no apply.
+        if (inFlight != null) {
+            pumpExecutorIn(EXECUTOR_PUMP_MS)
+            return
+        }
+        // The frame's share is used up: the next frame's.
+        val wait = frameShare.wait(System.nanoTime())
+        if (wait != 0L) {
+            pumpExecutorIn(wholeMs(wait))
+            return
+        }
+        inShare { applyExecutor(b, exec) }
+        // No tick may follow (a standing scene): what this apply had to tell goes out now.
+        if (build == null) deliverSignals()
+    }
+
+    /** An answer to the executor landed (the resources' thread): applied at once on the main thread (R6). */
+    private fun answerLanded() {
+        if (answerQueued.compareAndSet(false, true)) mainQueue.post(answerPump)
+    }
+
+    /** The executor's `apply` calls so far (checks). */
+    internal var executorApplies = 0L
+        private set
+
+    /** The executor's counters (`FrameExecutor.counts`), empty without a view (checks). */
+    internal fun frameExecutorCounts(): String = bridge?.frameExecutor?.counts().orEmpty()
+
+    /** The first tick of a build: its signals held, its problems queued. */
     private fun beginFirstTick(b: SceneBuild) {
         val f = b.frame
         if (b.takeSignals()) heldSignals += f.signals
@@ -1466,48 +1644,51 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             reportNow(TrideKitDiagnosticKind.RUNTIME, "tick", f.tickFailure?.let { it.message ?: it.toString() } ?: "no tick result")
             return
         }
-        trace("tick", result.mutations); trace("palettes", result.bonePalettes)
+        f.tickFailure?.let(::reportReads)
         publishDiagnostics(result.diagnostics)
     }
 
-    /** After the first tick's changes: the skins' palettes, the pictures kept, the problems delivered. */
-    private fun endFirstTick(f: BuildFrame, bridge: FilamentSceneBridge) {
-        val result = f.tick ?: return
-        if (f.routed != null) bridge.needsRender = true
-        applyBonePalettes(result.bonePalettes, bridge)
-        prunePictures()
-        deliverSignals()
-    }
-
     /**
-     * One display frame's share of the build: steps applied while the next one, as long as foreseen
-     * ([SceneBuild.foresee]), still fits in [budgetNs] of the main thread (one at least; a step is never cut, so one
-     * longer than the budget overruns it by itself); `true` while a build is still in progress after it.
-     * Nothing is applied before the frame is prepared.
+     * One display frame's share of the build ([applyShare]); `true` while a build is still in progress after it.
+     * Nothing is applied before the frame is prepared. [oneStep] (checks): one step now, whatever the share.
      */
-    internal fun stepBuild(bridge: FilamentSceneBridge, budgetNs: Long): Boolean {
+    internal fun stepBuild(bridge: FilamentSceneBridge, oneStep: Boolean = false): Boolean {
         // Only the view the scene is built into applies it (a scene moved to another view builds there).
         val b = build?.takeIf { it.bridge === bridge } ?: return false
         lastViewStepNs = System.nanoTime()
-        lastBudgetNs = budgetNs
         if (!b.isPrepared) return true
-        val start = System.nanoTime()
-        runSteps(b, start) { next -> System.nanoTime() - start + b.foresee(next) <= budgetNs }
+        if (oneStep) inShare { runSteps(b, System.nanoTime()) { false } } else applyShare(b)
         return build != null
     }
 
     /**
      * The build in progress, finished now: its frame waited for, every step applied — before a synchronous step
-     * ([tickOnce], [advance], [reset]), and the synchronous path ([attach]).
+     * ([settleBuild]), and the synchronous path ([attach]). A first frame whose rest does not come in [SyncWait] leaves
+     * the build in progress, its last step to be asked again with the view's frames.
      */
     internal fun finishBuild() {
         val b = build ?: return
         val start = System.nanoTime()
         // Not started yet (other builds ahead of it on the build thread): prepared here, never waiting for theirs;
         // started: its own runtime call in progress, then the rest of its frame.
-        if (b.start()) prepare(b) else b.awaitPrepared()
-        b.syncWaitNs += System.nanoTime() - start
-        runSteps(b, System.nanoTime(), blocking = true) { true }
+        // The app waits for the whole of it: no share.
+        inShare(unlimited = true) {
+            prepareHere(b)
+            b.syncWaitNs += System.nanoTime() - start
+            runSteps(b, System.nanoTime(), blocking = true) { true }
+        }
+    }
+
+    /**
+     * Before a synchronous step of the app's ([tickOnce], [advance], [reset]): the build finished, or, its frame still
+     * to come whole, its own step landed — the app's tick is the next one, its packet behind the ones the frame waits for.
+     */
+    private fun settleBuild() {
+        finishBuild()
+        val b = build ?: return
+        val z = settleTick ?: return
+        if (!z.run()) z.frame.await()
+        landSettleTick(b, z)
     }
 
     /** Steps of [b] while [more] — one main-thread call from [startNs]; the build applied, or failed, at its end. */
@@ -1518,39 +1699,25 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             b.listener?.applying(b.frame.transparent)
             stepsOf(b).also { b.steps = it }
         }
-        buildPacked = b.frame.modulePacked
-        buildMeshPacked = b.frame.parametricPacked
-        val gen = b.bridge.generators
-        gen?.prepared = b.frame.fileFrames
-        gen?.preparedPictures = b.frame.pictures
         try {
             do {
                 val next = steps.firstOrNull() ?: break
                 // Not ready (work on Filament's threads): asked again on the next share, waited for when blocking.
-                if (next.ready?.invoke() == false) { if (blocking) next.wait() else break }
+                if (next.ready?.invoke() == false && (!blocking || !next.wait())) break
                 val step = steps.removeFirstOrNull() ?: break
                 b.stepCount++
-                pulls = step.pulls ?: b.frame.before
                 val t = System.nanoTime()
                 try {
+                    FaultPoints.at?.invoke(step.name)
                     step.run()
                     b.stepTook(step, System.nanoTime() - t)
                 } catch (e: Exception) {
                     // A step the bridge refused: the scene is not shown (the view lets go of the bridge).
                     failBuild(b, e)
                     return
-                } finally {
-                    pulls = null
                 }
-            } while (build === b && steps.firstOrNull()?.let(more) == true)
+            } while (build === b && steps.firstOrNull()?.let { (blocking || !it.ownShare) && more(it) } == true)
         } finally {
-            buildPacked = null
-            buildMeshPacked = null
-            // The record step makes the generators: whatever the steps left, no frames outlive the build.
-            gen?.prepared = null
-            gen?.preparedPictures = null
-            b.bridge.generators?.prepared = null
-            b.bridge.generators?.preparedPictures = null
             b.mainCall(System.nanoTime() - startNs)
         }
         if (steps.isEmpty() && build === b) builtNow(b)
@@ -1559,17 +1726,12 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     private fun builtNow(b: SceneBuild) {
         build = null
         b.appliedAt = System.nanoTime()
-        buildReport = b.report() + mapOf(
-            // What the build left to the main thread that its own thread makes: 0 = every mesh and frame was ready.
-            "meshesPackedOnMain" to (b.bridge.generators?.meshesPackedHere ?: 0).toDouble(),
-            "framesMadeOnMain" to (b.bridge.generators?.framesMadeHere ?: 0).toDouble(),
-            "picturesReadOnMain" to (b.bridge.generators?.picturesReadHere ?: 0).toDouble(),
-        )
+        buildReport = b.report()
         buildLongestStep = b.longestStep
         TrideLog.debug(TAG) { "built: $buildReport, longest step '${b.longestStep}'" }
         mainQueue.removeCallbacks(pump)
         // Knobs set after the settings step: the same view takes them now.
-        if (knobs != knobsShown) applyRenderSettings(b.bridge, fresh = false)
+        if (knobs != knobsShown) applyKnobs(b.bridge)
         releaseHeldCalls()
         if (resumeAfterBuild) {
             resumeAfterBuild = false
@@ -1583,7 +1745,8 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         build = null
         if (b.frame.failure == null) b.frame.failure = error
         if (bridge === b.bridge) bridge = null
-        // The scene is not shown; its state, bindings and signals stay usable.
+        // The scene is not shown; its state, bindings and signals stay usable, those of a first tick it ran too.
+        keepSignalsOf(b)
         reportNow(TrideKitDiagnosticKind.LOAD, "scene", error.message ?: error.toString())
         mainQueue.removeCallbacks(pump)
         releaseHeldCalls()
@@ -1595,26 +1758,40 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         val b = build ?: return
         build = null
         b.cancel()
+        settleTick?.let { z ->
+            settleTick = null
+            // Its step: never begun now, or waited for (a runtime call is never cut); one it ran keeps its signals.
+            if (z.drop()) {
+                heldSignals += z.frame.signals
+                z.frame.result?.let { publishDiagnostics(it.diagnostics) }
+            }
+        }
         mainQueue.removeCallbacks(pump)
         if (bridge === b.bridge) bridge = null
+        // An executor made for it and never applied: closed here, on the Engine's thread.
+        if (b.steps == null && b.executorLoad.made) b.bridge.closeFrameExecutor()
         // Applied in part: the view lets go of the bridge (its Filament objects) and shows nothing of it.
         if (b.steps != null) b.listener?.cancelled()
         // The calls held for it reach the runtime once the build thread let go of the scene (a serial queue: after
         // it), and the signals of a first tick it ran wait for the next step — never lost with the build.
         if (b.isPrepared) keepSignalsOf(b)
+        val letGoIn = life
         SceneBuildQueue.after {
             mainQueue.post {
                 if (closed) return@post
-                keepSignalsOf(b)
+                keepSignalsOf(b, ofThisLife = letGoIn == life)
                 if (build == null) releaseHeldCalls()
             }
         }
     }
 
-    /** The first tick a cancelled build ran: its signals held for the next step, its problems said (once). */
-    private fun keepSignalsOf(b: SceneBuild) {
+    /**
+     * The first tick a cancelled or failed build ran: its signals held for the next step, unless a [reset] came
+     * between ([ofThisLife] `false`), its problems said (once).
+     */
+    private fun keepSignalsOf(b: SceneBuild, ofThisLife: Boolean = true) {
         if (!b.takeSignals()) return
-        heldSignals += b.frame.signals
+        if (ofThisLife) heldSignals += b.frame.signals
         b.frame.tick?.let { publishDiagnostics(it.diagnostics) }
     }
 
@@ -1649,368 +1826,53 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         while (build != null) kotlinx.coroutines.suspendCancellableCoroutine<Unit> { c -> buildWaiters += { if (c.isActive) c.resumeWith(Result.success(Unit)) } }
     }
 
-    /** The engine's own material version (its built-in package's), once per process. */
-    private fun engineMaterialVersion(assets: KitAssets?): UInt? {
-        engineVersion?.let { return it }
-        return assets?.read("tride/materials/tride-generated.filamat")?.let { materialPackageInfo(it) }?.version?.also { engineVersion = it }
-    }
-
-    /**
-     * The scene built from the core's [record] — one place per node row ([RecordScene]); a row's number is its node
-     * index. The core says each node's visibility to the renderer.
-     * A `requires` Android does not draw is said once (`partialDraw`).
-     */
-    private fun loadByRecord(built: RecordScene, record: TrideSceneRecord, bridge: FilamentSceneBridge) {
-        lastBonePalettes.clear()
-        partialDrawNotice = null
-        bridge.loadPlaces(built.places)
-        nodeIdToIndex.clear(); baselines.clear(); drawVisible.clear()
-        for ((row, uid) in built.uidAt.withIndex()) {
-            nodeIdToIndex[uid] = row
-            val place = built.places[row]
-            baselines[uid] = Baseline(place.translation, place.rotation, place.scale)
-            drawVisible[row] = built.visibleAt[row]
-        }
-        recordScene = built
-        for (notice in built.notices) reportLoad("record", notice)
-        RecordScene.requiresNotice(record.requires)?.let(::notePartialDraw)
-    }
-
     public fun nodeWorlds(): Map<String, FloatArray> {
         checkOpenOnMain()
         val b = bridge ?: return emptyMap()
         val out = java.util.TreeMap<String, FloatArray>()
-        for ((id, index) in nodeIdToIndex) b.worldTransform(index)?.let { out[id] = it }
+        for ((address, entity) in drawnEntities()) {
+            if (address.startsWith(NODE_ADDRESS)) b.worldTransformOf(entity)?.let { out[address.substring(NODE_ADDRESS.length)] = it }
+        }
         return out
     }
 
-    /** The last bone palette the core handed per mesh row and part (`BonePaletteCheck.key`). */
-    private val lastBonePalettes = HashMap<Long, TrideBonePalette>()
-
     /**
-     * The core's bone palettes of a tick: each on the skin renderable of its mesh's row and part, the part's
-     * box beside — the generators keep it for a renderable built later.
+     * The entity the attached view draws each scene object with, by its address: `node/{uid}`, `light/{id}`,
+     * `camera/{id}` and every other handle the core names (`renderable/node/{uid}…`, `TrideScene.frameHandles`), their
+     * entities the executor's. The checks' one way to a drawn object; empty without a view.
      */
-    private fun applyBonePalettes(palettes: List<TrideBonePalette>, bridge: FilamentSceneBridge) {
-        if (recordScene == null || palettes.isEmpty()) return
-        val gen = bridge.generators ?: return
-        for (p in palettes) {
-            lastBonePalettes[BonePaletteCheck.key(p.mesh.toInt(), p.part.toInt())] = p
-            val bounds = p.bounds?.takeIf { it.min.size == 3 && it.max.size == 3 }?.let { (it.min + it.max).toFloatArray() }
-            gen.setBonePalette(p.mesh.toInt(), p.part.toInt(), p.bones, bounds)
-        }
-        bridge.needsRender = true
-    }
-
-    public fun bonePaletteCheck(): BonePaletteCheck.Result? {
+    internal fun drawnEntities(): Map<String, Int> {
         checkOpenOnMain()
+        val exec = bridge?.frameExecutor ?: return emptyMap()
+        val out = HashMap<String, Int>()
+        for (h in core.frameHandles()) {
+            val entity = exec.entityOf(h.handle.toInt())
+            if (entity != 0) out[h.address] = entity
+        }
+        return out
+    }
+
+    /** The scene camera the attached view draws through, by camera id; `null` for the view's own camera or no view (checks). */
+    internal fun drawnCamera(): String? {
         val b = bridge ?: return null
-        val built = recordScene ?: return null
-        // A skin cut into parts: each part's palette names its own joints (the decoder's cut).
-        val partJoints = HashMap<Long, List<Int>>()
-        for (node in built.datablockNodes) {
-            if (built.skinOf[node.nodeUid] == null) continue
-            val row = built.rowOf[node.nodeUid] ?: continue
-            val mesh = core.datablockMesh(node.datablockUid) ?: continue
-            for (part in mesh.skinParts + mesh.parts.flatMap { it.skinParts }) {
-                partJoints[BonePaletteCheck.key(row, part.part.toInt())] = part.joints.map { it.toInt() }
-            }
-        }
-        return BonePaletteCheck.measure(lastBonePalettes.values, built.skins, partJoints) { b.worldTransform(it) }
+        val seen = b.viewCameraEntity
+        return drawnEntities().entries.firstOrNull { it.key.startsWith("camera/") && it.value == seen }?.key?.substringAfter('/')
     }
 
-    /** Each light of the record on its node's place, its values the core's */
-    private fun materializeLights(bridge: FilamentSceneBridge) {
-        val built = recordScene ?: return
-        bridge.addLights(built.lights.map { (l, row) ->
-            LightSpec(
-                id = l.id, type = l.lightType,
-                color = doubleArrayOf(l.color.getOrElse(0) { 1.0 }, l.color.getOrElse(1) { 1.0 }, l.color.getOrElse(2) { 1.0 }),
-                intensity = l.intensity, range = l.range, innerConeAngle = l.innerConeAngle, outerConeAngle = l.outerConeAngle,
-                castShadows = l.castShadows, place = row,
-            )
-        })
+    /** The app's knobs given to the core, which lays them over the scene in its next packet: a tick's, or a standing scene's own. */
+    private fun applyKnobs(bridge: FilamentSceneBridge) {
+        val with = knobs ?: TrideRenderOverrides()
+        core.setRenderOverrides(with)
+        keepSettings(bridge, core.renderSettingsWith(with), knobs)
+        packStanding(load = false)
     }
 
-    /** Each camera of the record following its node's place, its lens the core's */
-    private fun materializeCameras(bridge: FilamentSceneBridge) {
-        val built = recordScene ?: return
-        bridge.addCameras(built.cameras.map { (c, row) ->
-            CameraSpec(
-                id = c.id, perspective = c.kind != "orthographic", yfov = c.yfov, xmag = c.xmag, ymag = c.ymag,
-                znear = c.znear, zfar = c.zfar, focusDistance = c.focusDistance, aperture = c.aperture,
-                place = row, focusTargetPlace = c.focusTarget?.toInt(),
-            )
-        })
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // Generators, parametric nodes, node materials — pulled from the runtime, drawn by FilamentGenerators
-    // ---------------------------------------------------------------------------------------------
-
-    /** The runtime's uniforms of `slug` on `family` at the scene's current values that moved since the last push, to every instance. */
-    private fun pushMaterialGraphValues(slug: String, family: String, gen: FilamentGenerators) {
-        val moved = sentUniforms.changes(slug, family, coreGraphValues(slug, family))
-        if (moved.isNotEmpty()) gen.updateMaterialGraph(slug, family, moved)
-    }
-
-    /**
-     * Node `uid` was bent anew, or left every deformer's reach: its datablock's node draws its bent mesh, else its
-     * recipe's. Every mesh of the scene record is a datablock's, so a bent node without one draws nothing.
-     */
-    private fun refreshDeformed(uid: String, bridge: FilamentSceneBridge) {
-        val gen = bridge.generators ?: return
-        val node = parametricNodes.firstOrNull { it.nodeUid == uid } ?: run {
-            warnOnce(TrideKitDiagnosticKind.LOAD, uid, "bent node $uid draws no datablock of the scene record — not drawn"); return
-        }
-        uploadParametricNode(node, gen)
-    }
-
-    /**
-     * Datablock `uid` was rebuilt at its effective recipe — its nodes draw the new mesh, and a module
-     * mesh registered under it (clones, L-system modules) is registered again (the bridge moves its
-     * batches to the new buffers).
-     */
-    private fun refreshParametric(uid: String, bridge: FilamentSceneBridge) {
-        val gen = bridge.generators ?: return
-        for (n in parametricNodes) if (n.datablockUid == uid) uploadParametricNode(n, gen)
-        val before = moduleParts[uid] ?: return
-        val mesh = coreDatablock(uid) ?: return
-        val parts = registerModuleMesh(uid, mesh, gen)
-        if (parts == null) { warnOnce(TrideKitDiagnosticKind.LOAD, "$uid", "bridge rejected the rebuilt module mesh $uid"); return }
-        // A group that went (a fillet switched off): its batches hide.
-        val kept = parts.map { it.uid }.toSet()
-        for (gone in before) {
-            if (gone.uid in kept) continue
-            for ((id, modules) in generatorModules) for (binding in modules) {
-                if (binding.datablock == uid) gen.syncModuleInstances(id, binding.symbol + gone.suffix, gone.uid, ByteArray(0), null, null, PaletteLook(null, null))
-            }
-        }
-    }
-
-    /** One draw of a module mesh ([moduleParts]): `suffix` joins the batch's symbol, `uid` is the mesh's key. */
-    private class ModulePart(val suffix: String, val uid: String)
-
-    /**
-     * A module mesh's draws: the mesh itself without draw groups, else one sub-mesh per group (the whole vertex
-     * streams, the group's slice of the indices, content key `<hash>#<i>`, the group's look). Pure: the build thread
-     * packs each.
-     */
-    private fun moduleDraws(uid: String, mesh: TrideDatablockMesh): List<Pair<ModulePart, TrideDatablockMesh>> {
-        if (mesh.groups.isEmpty()) return listOf(ModulePart("", uid) to mesh)
-        return mesh.groups.mapIndexed { i, group ->
-            val start = group.indexStart.toInt() * 4
-            ModulePart("#$i", "$uid#$i") to mesh.copy(
-                material = group.material,
-                materialParams = group.materialParams ?: mesh.materialParams,
-                indices = mesh.indices.copyOfRange(start, start + group.indexCount.toInt() * 4),
-                contentHash = "${mesh.contentHash}#$i",
-                groups = emptyList(),
-            )
-        }
-    }
-
-    /**
-     * Register a module mesh with the bridge ([moduleDraws]: whole, or per draw group) and cache each part's look —
-     * with the streams a build packed ([buildPacked]) while one applies. `null` when the bridge rejects one.
-     */
-    private fun registerModuleMesh(uid: String, mesh: TrideDatablockMesh, gen: FilamentGenerators): List<ModulePart>? {
-        val parts = ArrayList<ModulePart>()
-        for ((part, sub) in moduleDraws(uid, mesh)) {
-            if (!gen.registerModuleMesh(part.uid, sub, buildPacked?.get(CorePulls.key(part.uid, sub.contentHash)))) return null
-            registeredModuleMeshes[part.uid] = sub.contentHash
-            moduleMaterialParams[part.uid] = sub.materialParams
-            sub.material?.let { moduleMaterialSlug[part.uid] = it } ?: moduleMaterialSlug.remove(part.uid)
-            parts += part
-        }
-        moduleParts[uid] = parts
-        return parts
-    }
-
-    private fun uploadParametricNode(n: TrideParametricNode, gen: FilamentGenerators) {
-        val parent = nodeIdToIndex[n.nodeUid] ?: run {
-            warnOnce(TrideKitDiagnosticKind.LOAD, "${n.nodeUid}", "parametric node ${n.nodeUid} is no place of the scene — not drawn"); return
-        }
-        // A node a deformer reaches draws its bent mesh, else its recipe's.
-        val mesh = coreDeformed(n.nodeUid) ?: coreDatablock(n.datablockUid) ?: run {
-            warnOnce(TrideKitDiagnosticKind.LOAD, "${n.datablockUid}", "parametric node ${n.nodeUid}: datablock ${n.datablockUid} could not be built — not drawn"); return
-        }
-        val id = "parametric:${n.nodeUid}"
-        // The streams a build packed for this very mesh (once: each upload hands Filament buffers of its own).
-        if (!upload(mesh, id, parent, n.nodeUid, gen, buildMeshPacked?.get(mesh)?.removeFirstOrNull())) {
-            reportLoad(id, "parametric mesh '$id' could not be drawn")
-        }
-    }
-
-    /**
-     * One runtime mesh drawn as generated mesh `id` under node `parent`, in the mesh's look — or, a file mesh
-     * ([isFileMesh]), as gltfio draws its primitives.
-     */
-    private fun upload(mesh: TrideDatablockMesh, id: String, parent: Int, objectUid: String, gen: FilamentGenerators, packed: PackedStreams? = null): Boolean {
-        val geometry = parametricGeometry(mesh, id)
-        val fileMesh = if (isFileMesh(mesh)) mesh else null
-        // A mesh with targets starts at the weights the stream last set for its row, else the node's at rest.
-        val weights = if (fileMesh != null && fileMesh.morphTargets.isNotEmpty()) {
-            morphWeights.held(parent) ?: recordScene?.restWeights?.get(objectUid)?.let { w -> FloatArray(w.size) { w[it].toFloat() } }
-        } else null
-        // A node with a skin: its joints (at most Filament's 256) bend the mesh as a whole skin; a skin cut into parts
-        // names its own (`skinParts`). The palettes come per tick.
-        val skinBones = if (fileMesh != null) recordScene?.let { r -> r.skinOf[objectUid]?.let { min(r.skins[it].joints.size, 256) } } ?: 0 else 0
-        val host = GeneratorHost(parent, mesh.material, mesh.materialParams, null, objectUid, materialObjectSeed(objectUid).toFloat(), fileMesh, weights, skinBones)
-        return gen.upsertGeneratedMesh(id, geometry, host, packed)
-    }
-
-    /** A runtime mesh as the generated mesh [id] — a multi-material import keeps a draw group per primitive, each in its look. */
-    private fun parametricGeometry(mesh: TrideDatablockMesh, id: String) =
-        TrideGeneratedGeometry(id, 0uL, "triangles", mesh.positions, mesh.normals, mesh.uvs, ByteArray(0), mesh.colors, mesh.indices, mesh.groups, mesh.tangents)
-
-    /**
-     * A file mesh names what its primitives carry in the file — on the mesh without groups, else on every group, and
-     * on every part; a mesh of parts alone, on its parts. A mesh the core built names nothing.
-     */
-    private fun isFileMesh(mesh: TrideDatablockMesh): Boolean {
-        if (!mesh.parts.all { it.attributes != null }) return false
-        if (mesh.positions.isEmpty() && mesh.attributes == null) return mesh.parts.isNotEmpty()
-        return mesh.attributes != null && mesh.groups.all { it.attributes != null }
-    }
-
-    private fun hostFor(id: String): GeneratorHost {
-        val uid = generatorHostUid[id]
-        return GeneratorHost(generatorHostIndex[id], generatorMaterialSlug[id], generatorMaterialParams[id], generatorPulseLook[id],
-            uid, uid?.let { materialObjectSeed(it).toFloat() } ?: 0f)
-    }
-
-    /**
-     * Pull the trunk buffers of `id` and upload them (create or update in place), then its modules. A
-     * `trunkEpoch` the uploaded trunk already came from skips the trunk: only the instances moved.
-     */
-    private fun uploadGeneratedMesh(id: String, bridge: FilamentSceneBridge, trunkEpoch: Long? = null) {
-        if (uploadTrunk(id, bridge, trunkEpoch)) syncModuleInstances(id, bridge)
-    }
-
-    /**
-     * The trunk of [id] (not when [trunkEpoch] is the one on screen); `false` = no bridge or no geometry: its modules
-     * are not synced either.
-     */
-    private fun uploadTrunk(id: String, bridge: FilamentSceneBridge, trunkEpoch: Long?): Boolean {
-        val gen = bridge.generators ?: return false
-        if (trunkEpoch != null && uploadedTrunkEpoch[id] == trunkEpoch) return true
-        val geometry = coreGeometry(id) ?: run { reportLoad(id, "generator '$id' has no geometry (its evaluation failed?)"); return false }
-        // The streams the preparation thread packed: only the upload is left here.
-        if (gen.upsertGeneratedMesh(id, geometry, hostFor(id), pulls?.packed?.get(id))) {
-            if (trunkEpoch != null) uploadedTrunkEpoch[id] = trunkEpoch else uploadedTrunkEpoch.remove(id)
-        } else {
-            reportLoad(id, "generated mesh '$id' could not be drawn")
-            uploadedTrunkEpoch.remove(id)
-        }
-        return true
-    }
-
-    private fun syncModuleInstances(id: String, bridge: FilamentSceneBridge) {
-        for (binding in generatorModules[id] ?: return) syncModule(id, binding, bridge)
-    }
-
-    /** One module binding of generator [id]: its mesh registered once, its instances (and rows) synced. */
-    private fun syncModule(id: String, binding: TrideModuleBindingDescriptor, bridge: FilamentSceneBridge) {
-        val gen = bridge.generators ?: return
-        if (moduleParts[binding.datablock] == null) {
-            val mesh = coreDatablock(binding.datablock) ?: run {
-                warnOnce(TrideKitDiagnosticKind.LOAD, "$id:${binding.symbol}", "generator '$id' module '${binding.symbol}': datablock ${binding.datablock} could not be decoded — not rendered"); return
-            }
-            if (registerModuleMesh(binding.datablock, mesh, gen) == null) { warnOnce(TrideKitDiagnosticKind.LOAD, "${binding.datablock}", "bridge rejected module mesh ${binding.datablock}"); return }
-        }
-        val transforms = coreTransforms(id, binding.symbol)
-        // One batch per draw part over the same transforms and rows ([moduleParts]).
-        for (part in moduleParts[binding.datablock].orEmpty()) {
-            val slug = moduleMaterialSlug[part.uid]
-            // The instance rows travel with the transforms, pulled only where the material samples them.
-            val colors = if (gen.samplesInstanceColors(slug)) coreColors(id, binding.symbol) else null
-            gen.syncModuleInstances(id, binding.symbol + part.suffix, part.uid, transforms, colors, generatorHostIndex[id],
-                PaletteLook(slug, moduleMaterialParams[part.uid]))
-        }
-    }
-
-    /** A generator's trunk, then each module binding, as steps (a build's; a frame runs them in a row). */
-    private fun generatorSteps(id: String, bridge: FilamentSceneBridge, trunkEpoch: Long?): List<BuildStep> {
-        var drawn = false
-        val steps = arrayListOf(BuildStep("trunk $id") { drawn = uploadTrunk(id, bridge, trunkEpoch) })
-        for (binding in generatorModules[id].orEmpty()) steps += BuildStep("module $id ${binding.symbol}") { if (drawn) syncModule(id, binding, bridge) }
-        return steps
-    }
-
-    private fun uploadGeneratorFlow(id: String, bridge: FilamentSceneBridge) {
-        val gen = bridge.generators ?: return
-        if (generatorPulseLook[id] == null) return
-        val table = coreFlow(id)
-        if (!gen.setGeneratedMeshFlow(id, table) && table != null) warnOnce(TrideKitDiagnosticKind.LOAD, "$id", "bridge rejected the pulse table of '$id' (trunk not pulsed?)")
-    }
-
-    /**
-     * A palette look was written — pull it as the scene draws it now and recolour every built-in instance.
-     * [lookWritten] = the tick wrote a leaf other than a node-graph input ([isGraphLeaf]): without it the look
-     * cannot have moved and is not pulled, unless the slug was never recoloured yet.
-     */
-    private fun recolourPalette(slug: String, lookWritten: Boolean, bridge: FilamentSceneBridge) {
-        val gen = bridge.generators ?: return
-        // A node material's uniforms come from the runtime's table.
-        materialGraphFamilies[slug]?.forEach { pushMaterialGraphValues(slug, it, gen) }
-        if (!lookWritten && slug in paletteSent) return
-        val params = coreParams(slug) ?: run { warnOnce(TrideKitDiagnosticKind.LOAD, "$slug", "palette material '$slug' is animated but not in the scene — write ignored"); return }
-        if (paletteSent[slug] == params) return
-        paletteSent[slug] = params
-        for ((id, material) in generatorMaterialSlug) if (material == slug) generatorMaterialParams[id] = params
-        for ((datablock, material) in moduleMaterialSlug) if (material == slug) moduleMaterialParams[datablock] = params
-        for ((id, look) in generatorPulseLook) if (look.material == slug) generatorPulseLook[id] = TridePulseLook(slug, params)
-        gen.updatePaletteMaterial(slug, params)
-    }
-
-    /**
-     * The app's pictures the photo slots of [slugs] (`null` = every slug with slots) show now, from the
-     * runtime's groups (the host contract): the tick laid or took one off.
-     */
-    private fun refreshPhotoSlots(slugs: Set<String>?, bridge: FilamentSceneBridge) {
-        val gen = bridge.generators ?: return
-        val withSlots = gen.photoSlotSlugs()
-        if (withSlots.isEmpty()) return
-        for (slug in slugs?.filter { it in withSlots } ?: withSlots) {
-            for (family in materialGraphFamilies[slug].orEmpty()) {
-                val groups = coreGraph(slug, family)?.groups ?: continue
-                // A slot that moved may leave a picture nothing binds: its input is pruned after the tick.
-                if (gen.refreshPictures(slug, family, groups)) groups.mapNotNullTo(picturesToPrune) { it.hostImage }
-            }
-        }
-    }
-
-    /** Every node's visibility: each row the core's value (the bridge stops at the rows under it). */
-    private fun applyNodeVisibility(bridge: FilamentSceneBridge) {
-        for ((row, visible) in drawVisible) bridge.setNodeVisible(row, visible)
-    }
-
-    /**
-     * The scene's render settings with the host's knobs, as the runtime lays them. [fresh] = a new view: it
-     * starts from the authored leaves (a full frame brings the live ones back); otherwise the same view takes
-     * the settings again and keeps what the frames wrote over them. `null` (a scene without settings, no knob):
-     * the view draws as a new view does — one that took knobbed settings goes back to the options it was made
-     * with (`restoreInitialRenderSettings`); the schema's defaults are not what a new view draws.
-     */
-    private fun applyRenderSettings(
-        bridge: FilamentSceneBridge,
-        fresh: Boolean,
-        settings: TrideRenderSettings? = core.renderSettingsWith(knobs ?: TrideRenderOverrides()),
-        with: TrideRenderOverrides? = knobs,
-    ) {
+    /** The view's settings kept for what the host does by them; the packet writes them on the View. */
+    private fun keepSettings(bridge: FilamentSceneBridge, settings: TrideRenderSettings?, with: TrideRenderOverrides?) {
         knobsShown = with?.copy()
-        if (fresh) {
-            liveRender = LiveRenderLeaves(settings?.fog?.let { doubleArrayOf(it.colorR.toDouble(), it.colorG.toDouble(), it.colorB.toDouble()) } ?: doubleArrayOf(0.0, 0.0, 0.0))
-        }
-        if (settings == null) {
-            if (bridge.renderSettingsShown != null) bridge.restoreInitialRenderSettings()
-            TrideLog.debug(TAG) { "renderSettings: not authored — Filament defaults" }
-            return
-        }
-        bridge.applyRenderSettings(settings)
+        bridge.settingsFromPacket(settings)
         // Dynamic resolution the host turned on needs Filament's frame times: said once if none come.
-        if (with?.dynamicResolution?.enabled == true && settings.dynamicResolution.enabled) bridge.watchFrameTime()
+        if (with?.dynamicResolution?.enabled == true && settings?.dynamicResolution?.enabled == true) bridge.watchFrameTime()
     }
 
     /** The knobs the bridge's settings were laid with last. */
@@ -2018,46 +1880,49 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     /**
      * The frame has alpha (static for the scene) — the view makes its surface translucent for it
-     * before the scene is attached; `false` when the runtime hands no frame.
+     * before the scene is attached.
      */
-    internal fun drawsTransparent(): Boolean = core.environmentFrame()?.transparent ?: false
+    internal fun drawsTransparent(): Boolean = core.drawsTransparent()
 
     // ---------------------------------------------------------------------------------------------
     // Tick → frame → Filament
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * One tick shown as a frame; [complete] = the runtime hands out the whole frame (after its reset); [holdSignals] =
-     * the tick's events and state changes wait for the next step ([heldSignals]); [countsTick] = a tick of the loop on
-     * the main thread, counted in the view's frame statistics.
+     * One tick shown as a frame; [holdSignals] = the tick's events and state changes wait for the next step ([heldSignals]); [countsTick] = a tick of the loop on
+     * the main thread, counted in the view's frame statistics. `false` = the tick failed.
      */
-    private fun tickAndDispatch(dtMs: Float, complete: Boolean = false, holdSignals: Boolean = false, countsTick: Boolean = false) {
+    private fun tickAndDispatch(dtMs: Float, holdSignals: Boolean = false, countsTick: Boolean = false): Boolean {
         tickCount++
         // What each input sounds now — the tick reads it.
         audio.hear()
         // The camera the view draws through, before the tick: tagged objects turn toward it this frame.
         pushViewport(onlyIfMoved = true)
         val start = System.nanoTime()
-        val result = try { core.tick(dtMs) } catch (e: Exception) {
+        val result = try {
+            if (dtMs == 0f && bridge?.frameExecutor != null) failZeroStepForChecks()
+            core.tick(dtMs)
+        } catch (e: Exception) {
             if (countsTick) bridge?.frameCounters?.ticked(System.nanoTime() - start)
             if (holdSignals) heldSignals += coreSignals.drain() else takeStepSignals(coreSignals.drain())
-            reportNow(TrideKitDiagnosticKind.RUNTIME, "tick", e.message ?: e.toString()); return
+            reportNow(TrideKitDiagnosticKind.RUNTIME, "tick", e.message ?: e.toString()); return false
         }
         if (countsTick) bridge?.frameCounters?.ticked(System.nanoTime() - start)
+        tickOwed = false
+        build?.ticked = true
         // The listeners fired during the tick: this frame's signals, ahead of its problems.
         if (holdSignals) heldSignals += coreSignals.drain() else takeStepSignals(coreSignals.drain())
-        trace("tick", result.mutations); trace("palettes", result.bonePalettes)
         publishDiagnostics(result.diagnostics)
         val b = bridge
-        if (b != null && (result.mutations.isNotEmpty() || complete)) {
-            dispatch(result.mutations, b, complete)
-            b.needsRender = true
+        val exec = b?.frameExecutor
+        if (b != null && exec != null) {
+            exec.prepare()
+            applyExecutor(b, exec)
         }
-        // The skins' palettes this tick moved, after the poses they were made from.
-        if (b != null) applyBonePalettes(result.bonePalettes, b)
         prunePictures()
         policy.frameApplied()
         deliverSignals()
+        return true
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -2079,8 +1944,11 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         preparation.wakes++
         inFlight?.let { frame ->
             if (!frame.isDone) {
-                preparation.unfinished++
-                bridge?.frameCounters?.stepLate()
+                // A standing scene's pack still ticking is no late step of the loop: the wake's time is carried all the same.
+                if (!frame.pack) {
+                    preparation.unfinished++
+                    bridge?.frameCounters?.stepLate()
+                }
                 carriedMs += dtMs
                 return
             }
@@ -2089,40 +1957,64 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         }
         // A handler of the frame just shown may have paused the scene: no tick after its pause.
         if (closed || (whilePlaying && !isPlaying)) return
+        // Or shown it in a new view, whose build ticks next: no wake would land a frame queued now.
+        if (build != null) return
         val step = min(dtMs + carriedMs, 2 * maxStepMs)
         carriedMs = 0f
+        // Or it moved the tick to this thread: this wake's step runs here, as every later one.
+        if (tickMode == TrideKitTickMode.MAIN_THREAD) {
+            policy.beforeTick(step, bridge?.frameCounters)
+            tickAndDispatch(step, countsTick = true)
+            return
+        }
         // The adaptive-load feed is this tick's input: before the seal.
         policy.beforeTick(step, bridge?.frameCounters)
         submit(step)
     }
 
     /**
-     * Queue a tick: what every sound sounds like and the view's camera go to the runtime's inbox, the seal closes
-     * this tick's inputs (whatever is written after it lands in the next tick), the preparation thread ticks,
-     * routes and reads what the dispatch will need.
+     * A tick off this thread is due: what every sound sounds like and the view's camera go to the runtime's inbox, and
+     * the seal closes this tick's inputs.
      */
-    private fun submit(dtMs: Float) {
+    private fun sealStep() {
         tickCount++
         audio.hear()
         pushViewport(onlyIfMoved = true)
         try {
             core.sealInputs()
         } catch (e: Exception) { reportNow(TrideKitDiagnosticKind.RUNTIME, "sealInputs", e.message ?: e.toString()) }
+    }
+
+    /**
+     * Queue a tick: what every sound sounds like and the view's camera go to the runtime's inbox, the seal closes
+     * this tick's inputs (whatever is written after it lands in the next tick), the preparation thread ticks and takes
+     * the packet.
+     */
+    private fun submit(dtMs: Float) {
+        sealStep()
+        val exec = bridge?.frameExecutor
         val frame = PreparedFrame(dtMs)
-        val b = bridge
-        val plan = b?.let(::pullPlan)
-        val route: ((List<TrideMutation>) -> RoutedMutations)? = if (b != null) ::route else null
         val runtime = core
         val signals = coreSignals
         inFlight = frame
-        ScenePreparation.post { frame.prepare(runtime, signals, plan, route) }
+        ScenePreparation.post { frame.prepare(runtime, signals, exec) }
     }
 
     /**
      * A frame the preparation thread finished, onto the bridge — the runtime is idle meanwhile (nothing is queued
-     * until this returns). Its signals reach the handlers after its changes reached the bridge.
+     * until this returns). Its signals reach the handlers after its changes reached the bridge. [lands]: in a turn of
+     * its own, not before a call of the app's or a wake, which may tick.
      */
-    private fun apply(frame: PreparedFrame) {
+    private fun apply(frame: PreparedFrame, lands: Boolean = false) {
+        if (frame.step) {
+            applySettleTick(frame, bridge, bridge?.frameExecutor)
+            packAgain()
+            return
+        }
+        if (frame.pack) {
+            applyPack(frame, lands)
+            return
+        }
         val start = System.nanoTime()
         preparation.applied++
         preparation.tickNs += frame.tickNs
@@ -2133,25 +2025,50 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
             reportNow(TrideKitDiagnosticKind.RUNTIME, "tick", frame.failure?.let { it.message ?: it.toString() } ?: "no tick result")
             return
         }
-        trace("tick", result.mutations); trace("palettes", result.bonePalettes)
-        frame.failure?.let { report(TrideKitDiagnosticKind.RUNTIME, "prepare", "the frame's reads failed off the main thread: ${it.message ?: it}") }
+        frame.failure?.let(::reportReads)
         publishDiagnostics(result.diagnostics)
+        tickOwed = false
         val b = bridge
-        if (b != null && result.mutations.isNotEmpty()) {
-            pulls = frame.pulls
-            try {
-                dispatchRouted(frame.routed ?: route(result.mutations), b, false)
-            } finally {
-                pulls = null
-            }
-            b.needsRender = true
-        }
-        if (b != null) applyBonePalettes(result.bonePalettes, b)
-        preparation.misses += frame.pulls.misses
+        val exec = b?.frameExecutor
+        // The preparation thread took the packet after its tick.
+        if (b != null && exec != null) applyExecutor(b, exec)
         prunePictures()
         preparation.applyNs += System.nanoTime() - start
         policy.frameApplied()
         deliverSignals()
+        packAgain()
+    }
+
+    /**
+     * A standing scene's packet onto its view: no tick was made, so no statistic, signal or picture of a tick goes with
+     * it. The core packed nothing before a first tick: [stepStanding], and one more a second until a tick succeeds
+     * ([restStep]); where the caller may tick itself ([lands] `false`), the core is asked again after it.
+     */
+    private fun applyPack(frame: PreparedFrame, lands: Boolean) {
+        frame.failure?.let(::reportNotPacked)
+        val b = bridge
+        val exec = b?.frameExecutor
+        // Packed, it is the frame of the core's last tick: none is owed (another view's ticked before this one's failed).
+        if (frame.failure == null && !frame.unticked) tickOwed = false
+        if (b != null && exec != null) {
+            applyExecutor(b, exec)
+            if (frame.unticked && !isPlaying && !exec.isClosed && !executorEnded(executorApplied.status)) {
+                stepForRest(owesTick = true)
+                if (lands) stepStanding(exec) else queueExecutorPack()
+            }
+        }
+        deliverSignals()
+        packAgain()
+    }
+
+    private fun reportNotPacked(e: Exception) =
+        report(TrideKitDiagnosticKind.RUNTIME, "frameExecutor", "the standing scene was not packed: ${e.message ?: e}")
+
+    /** A pack asked for while a frame was in flight: the frame may have packed before what the pack has to carry. */
+    private fun packAgain() {
+        if (!executorPackAgain) return
+        executorPackAgain = false
+        queueExecutorPack()
     }
 
     /**
@@ -2174,8 +2091,17 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     /** Wait for the frame in flight without applying it — the next frame of the view applies it (tests). */
     internal fun awaitFrameInFlight() { inFlight?.await() }
 
-    /** One frame of the view with [dtMs], as the view's loop makes it, playing or not (tests). */
-    internal fun wakeOnce(dtMs: Float, maxStepMs: Float = MAX_DT_MS) { checkOpenOnMain(); if (build == null) wake(dtMs, maxStepMs, whilePlaying = false) }
+    /**
+     * One frame of the view with [dtMs], as the view's loop makes it, playing or not (tests). A standing scene's pack
+     * in flight is applied first, as before every synchronous step: the frame a check asks for is then a tick's, not a
+     * wake that found the pack unfinished and only carried its time.
+     */
+    internal fun wakeOnce(dtMs: Float, maxStepMs: Float = MAX_DT_MS) {
+        checkOpenOnMain()
+        if (build != null) return
+        if (inFlight?.pack == true) settleFrame()
+        wake(dtMs, maxStepMs, whilePlaying = false)
+    }
 
     public fun frameStats(): TrideFrameStats? {
         checkMain()
@@ -2188,222 +2114,23 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         val ms = { ns: Long -> ns / 1e6 }
         return mapOf(
             "wakes" to preparation.wakes.toDouble(), "applied" to preparation.applied.toDouble(),
-            "unfinished" to preparation.unfinished.toDouble(), "misses" to preparation.misses.toDouble(),
+            "unfinished" to preparation.unfinished.toDouble(),
             "queueTickMs" to ms(preparation.tickNs), "queuePullMs" to ms(preparation.pullNs),
             "applyMs" to ms(preparation.applyNs), "settleWaitMs" to ms(preparation.settleWaitNs),
+            // The longest call that applied the build or the executor, the most such calls of one display frame took
+            // together, and the share a frame has now (the names of TrideKit iOS).
+            "executorCallMs" to ms(frameShare.longestCallNs), "executorFrameMs" to ms(frameShare.longestFrameNs),
+            "executorShareMs" to ms(frameShare.wholeNs),
+            // The last build: still going (1), what the app's synchronous calls slept for it, and how much of that with
+            // nothing on its way.
+            "building" to if (build != null) 1.0 else 0.0, "buildSleptMs" to ms(syncWait?.sleptNs ?: 0L),
+            "buildSleptEmptyMs" to ms(syncWait?.emptyNs ?: 0L),
         )
     }
 
-    /** The tick's changes decoded and routed (pure: any thread — the node tables it reads change only at an attach). */
-    private fun route(mutations: List<TrideMutation>): RoutedMutations =
-        routeMutations(mutations.map { PointerMutation(it.pointer, decode(it)) }, resolver)
-
-    private fun decode(m: TrideMutation): Any? {
-        val v = TypedValues.decode(m)
-        if (v !is TypedValues.RawJson) return v
-        return try {
-            val raw = v.raw.trim()
-            when {
-                raw.startsWith("[") -> {
-                    val arr = JSONArray(raw)
-                    if ((0 until arr.length()).all { arr.opt(it) is Number }) DoubleArray(arr.length()) { arr.getDouble(it) } else raw
-                }
-                raw == "true" -> true
-                raw == "false" -> false
-                raw.startsWith("\"") -> JSONArray("[$raw]").getString(0)
-                else -> raw.toDoubleOrNull() ?: raw
-            }
-        } catch (e: Exception) { v.raw }
-    }
-
-    private class LightAcc {
-        var color: DoubleArray? = null; var intensity: Double? = null; var range: Double? = null
-        var inner: Double? = null; var outer: Double? = null
-    }
-    private class Lens { var yfov: Double? = null; var znear: Double? = null; var zfar: Double? = null; var focus: Double? = null; var aperture: Double? = null }
-
-    private fun dispatch(mutations: List<TrideMutation>, bridge: FilamentSceneBridge, complete: Boolean = false) =
-        dispatchRouted(route(mutations), bridge, complete)
-
-    private fun dispatchRouted(routed: RoutedMutations, bridge: FilamentSceneBridge, complete: Boolean) {
-        for (step in dispatchSteps(routed, bridge, complete)) step.run()
-    }
-
-    /**
-     * A tick's changes onto the bridge as steps, in order: nodes, then lights / cameras / environment / settings, each
-     * announced trunk, the pulse tables, each rebuilt datablock and bent node, then the looks. A frame runs them in a
-     * row; a build spreads its first tick's over display frames.
-     */
-    private fun dispatchSteps(routed: RoutedMutations, bridge: FilamentSceneBridge, complete: Boolean): List<BuildStep> {
-        val steps = ArrayList<BuildStep>()
-        steps += BuildStep("nodes") {
-            for (p in routed.problems) warnOnce(TrideKitDiagnosticKind.POINTER, "${p.pointer}", "${p.pointer}: ${p.message} [${p.code}]")
-        }
-        // Nodes through the pointer grammar into the persistent accumulator, a portion of the writes a step (a scene's
-        // whole first frame poses every node): each portion's moved nodes reach the bridge with it, a node a later
-        // portion moves again is set again — the last setting is the frame's, as all at once.
-        for (from in routed.node.indices step NODE_WRITES_PER_STEP) {
-            val portion = routed.node.subList(from, minOf(from + NODE_WRITES_PER_STEP, routed.node.size))
-            steps += BuildStep("nodes $from") { poseNodes(portion, bridge) }
-        }
-        steps += BuildStep("node visibility and weights") {
-            for (w in routed.drawVisible) {
-                val row = nodeIdToIndex[w.uid]
-                if (row == null) {
-                    warnOnce(TrideKitDiagnosticKind.POINTER, "/node/${w.uid}/drawVisible", "/node/${w.uid}/drawVisible: no node of the scene")
-                    continue
-                }
-                if (drawVisible[row] == w.visible) continue
-                drawVisible[row] = w.visible
-                bridge.setNodeVisible(row, w.visible)
-            }
-            for ((gltfIndex, lanes) in accumulator.morphWeights) {
-                val count = bridge.morphTargetCount(gltfIndex)
-                if (count <= 0) { warnOnce(TrideKitDiagnosticKind.POINTER, "$gltfIndex", "node $gltfIndex has no morph targets — its weights are ignored"); continue }
-                // A node's vector starts at its row's weights at rest: lanes nothing writes keep what the mesh was uploaded with.
-                val rest = recordScene?.let { r -> r.uidAt.getOrNull(gltfIndex)?.let(r.restWeights::get) }
-                val fold = morphWeights.fold(gltfIndex, count, rest, lanes)
-                for (lane in fold.rejected) warnOnce(TrideKitDiagnosticKind.POINTER, "$gltfIndex/$lane", "node $gltfIndex has no morph target $lane")
-                bridge.setMorphWeights(gltfIndex, fold.vector)
-            }
-            accumulator.morphWeights.clear()
-        }
-        steps += BuildStep("lights, cameras, environment, settings") {
-            dispatchViewState(routed, bridge, complete)
-            for (mm in routed.material) {
-                if (mm.materialSlug == null) warnOnce(TrideKitDiagnosticKind.POINTER, "material-index", "/materials/{i}/… writes by index are not applied on Android yet (${mm.subPath})")
-            }
-        }
-        // Palette looks written this tick (`/materialOverrides/{slug}/…`) → recolour from the runtime.
-        val dirtyPalettes = LinkedHashSet<String>()
-        val writtenLooks = HashSet<String>()
-        for (mm in routed.material) {
-            val slug = mm.materialSlug
-            if (slug != null) {
-                dirtyPalettes += slug
-                if (complete || !isGraphLeaf(mm.subPath)) writtenLooks += slug
-            }
-        }
-        // Generators: trunks announced this tick, then their pulse tables, then the palette recolours.
-        val announced = LinkedHashMap<String, Long?>()
-        for (a in routed.generatorGeometry) announced[a.id] = a.trunkEpoch
-        for ((id, trunk) in announced) steps += generatorSteps(id, bridge, trunk)
-        val flows = LinkedHashSet(routed.generatorFlow)
-        if (flows.isNotEmpty()) steps += BuildStep("pulse tables") { for (id in flows) uploadGeneratorFlow(id, bridge) }
-        // Rebuilt parametric datablocks — their nodes and their module meshes.
-        val dirtyDatablocks = LinkedHashSet(routed.datablockGeometry)
-        for (uid in dirtyDatablocks) steps += BuildStep("datablock $uid") { refreshParametric(uid, bridge) }
-        // After the rebuilds: a bent node draws what its deformers make of the new base.
-        val dirtyDeformed = LinkedHashSet(routed.deformedGeometry)
-        for (uid in dirtyDeformed) steps += BuildStep("bent $uid") { refreshDeformed(uid, bridge) }
-        steps += BuildStep("looks") {
-            for (slug in dirtyPalettes) recolourPalette(slug, slug in writtenLooks, bridge)
-            // The core's resolved glTF parameters, the scene meshes' instances, in batch order: a changed key makes
-            // the slug's instances again (with every parameter taken so far), the parameters after it land on them.
-            for (g in routed.gltfParams) when (g) {
-                is GltfParamWrite -> if ((bridge.generators?.setGltfParameter(g.slug, g.name, g.values) ?: 0) == 0) {
-                    warnOnce(TrideKitDiagnosticKind.POINTER, "/materialOverrides/${g.slug}/gltf/${g.name}",
-                        "material '${g.slug}': no glTF instance of it declares '${g.name}' — not drawn")
-                }
-                // A material that does not declare it draws as glTF says (`setInstanceState`): nothing to tell.
-                is InstanceStateWrite -> bridge.generators?.setInstanceState(g.slug, g.name, g.value)
-                is MaterialKeyWrite -> if (bridge.generators?.rekeyStandard(g.slug, g.key) == null) {
-                    warnOnce(TrideKitDiagnosticKind.POINTER, "/materialOverrides/${g.slug}/gltf/materialKey",
-                        "material '${g.slug}': its key changed, but no scene mesh here draws it in its glTF form")
-                }
-            }
-            // A glass write, once the meshes of the tick are made: a problem only where the built-in look draws it.
-            bridge.generators?.let { gen ->
-                for (p in glassProblems(routed.glass, gen::wearsBuiltInLook)) warnOnce(TrideKitDiagnosticKind.POINTER, p.pointer, "${p.pointer}: ${p.message} [${p.code}]")
-            }
-            refreshPhotoSlots(if (complete) null else dirtyPalettes, bridge)
-            // A mesh re-uploaded under a hidden host must stay hidden.
-            val anyHidden = drawVisible.values.any { !it }
-            if ((announced.isNotEmpty() || dirtyDatablocks.isNotEmpty() || dirtyDeformed.isNotEmpty()) && anyHidden) applyNodeVisibility(bridge)
-        }
-        return steps
-    }
-
-    /** [writes] through the pointer grammar into the accumulator, then the nodes they moved onto the bridge. */
-    private fun poseNodes(writes: List<PointerMutation>, bridge: FilamentSceneBridge) {
-        for (m in writes) {
-            when (val d = PointerDispatch.dispatch(m.pointer, m.value, resolver)) {
-                is Dispatch.Ok -> accumulator.apply(d.mutation)
-                is Dispatch.Fail -> warnOnce(TrideKitDiagnosticKind.POINTER, "${m.pointer}", "${m.pointer}: ${d.message}")
-            }
-        }
-        for (id in accumulator.dirty) {
-            val ov = accumulator.overrides[id] ?: continue
-            val base = baselines[id] ?: continue
-            val index = nodeIdToIndex[id] ?: continue
-            bridge.setNodeTRS(index, ov.position ?: base.position, resolveLeafRotation(ov, base.rotation, CoreRotation::quatOfEulerXYZ), ov.scale ?: base.scale)
-            // The node's own flag is not drawn: the core says each row's visibility (`drawVisible`, below).
-        }
-        accumulator.dirty.clear()
-    }
-
-    /** Lights, cameras, the active camera, the environment and the animatable render settings of a tick. */
-    private fun dispatchViewState(routed: RoutedMutations, bridge: FilamentSceneBridge, complete: Boolean) {
-        // Lights: their parameters, resolved by the core; a pair (the cones, the colour) arrives whole.
-        if (routed.light.isNotEmpty()) {
-            val accs = LinkedHashMap<String, LightAcc>()
-            for (lm in routed.light) {
-                if (!bridge.hasLight(lm.lightId)) { warnOnce(TrideKitDiagnosticKind.POINTER, lm.lightId, "light '${lm.lightId}' is not in the scene"); continue }
-                val acc = accs.getOrPut(lm.lightId) { LightAcc() }
-                when (lm.property) {
-                    "color" -> when {
-                        lm.component == null && lm.value is DoubleArray -> acc.color = lm.value
-                        else -> warnOnce(TrideKitDiagnosticKind.POINTER, "${lm.lightId}/color", "light '${lm.lightId}': a colour lane alone — the core sends the colour whole; not applied")
-                    }
-                    "intensity" -> (lm.value as? Double)?.let { acc.intensity = it }
-                    "range" -> (lm.value as? Double)?.let { acc.range = it }
-                    "innerConeAngle" -> (lm.value as? Double)?.let { acc.inner = it }
-                    "outerConeAngle" -> (lm.value as? Double)?.let { acc.outer = it }
-                }
-            }
-            for ((id, acc) in accs) {
-                acc.color?.let { bridge.setLightColor(id, it[0], it[1], it[2]) }
-                acc.intensity?.let { bridge.setLightIntensity(id, it) }
-                acc.range?.let { bridge.setLightRange(id, it) }
-                val inner = acc.inner
-                val outer = acc.outer
-                if (inner != null && outer != null) bridge.setLightCone(id, inner, outer)
-                else if (inner != null || outer != null) warnOnce(TrideKitDiagnosticKind.POINTER, "$id/cone", "light '$id': one cone angle alone — the core sends both; not applied")
-            }
-        }
-
-        // Cameras: the lens on the component (the pose is the node's).
-        if (routed.camera.isNotEmpty()) {
-            val lenses = LinkedHashMap<String, Lens>()
-            for (cm in routed.camera) {
-                if (!bridge.hasCamera(cm.cameraId)) { warnOnce(TrideKitDiagnosticKind.POINTER, cm.cameraId, "camera '${cm.cameraId}' is not in the scene"); continue }
-                when (cm.property) {
-                    "yfov" -> (cm.value as? Double)?.let { lenses.getOrPut(cm.cameraId) { Lens() }.yfov = it }
-                    "znear" -> (cm.value as? Double)?.let { lenses.getOrPut(cm.cameraId) { Lens() }.znear = it }
-                    "zfar" -> (cm.value as? Double)?.let { lenses.getOrPut(cm.cameraId) { Lens() }.zfar = it }
-                    "focusDistance" -> (cm.value as? Double)?.let { lenses.getOrPut(cm.cameraId) { Lens() }.focus = it }
-                    "aperture" -> (cm.value as? Double)?.let { lenses.getOrPut(cm.cameraId) { Lens() }.aperture = it }
-                }
-            }
-            for ((id, lens) in lenses) {
-                if (lens.yfov != null || lens.znear != null || lens.zfar != null) bridge.setCameraProjection(id, lens.yfov, lens.znear, lens.zfar)
-                lens.focus?.let { bridge.setCameraFocusDistance(id, it) }
-                lens.aperture?.let { bridge.setCameraAperture(id, it) }
-            }
-        }
-        routed.activeCamera?.let { bridge.setActiveCamera(it) }
-
-        // Environment (the core's frame read again after a write to one), then the animatable render settings
-        // (saturation, fog colour, bloom strength, pixelation).
-        if (routed.environment.isNotEmpty()) coreEnvironment()?.let { bridge.updateEnvironment(it) }
-        if (routed.renderSettings.isNotEmpty() || complete) {
-            val moved = liveRender.fold(routed.renderSettings, complete)
-            if (moved.saturation) bridge.setSaturation(liveRender.saturation)
-            if (moved.fog) liveRender.fogShown.let { bridge.setFogColor(it[0], it[1], it[2]) }
-            if (moved.bloom) bridge.setBloomStrength(liveRender.bloomStrength)
-            if (moved.pixelation) bridge.setPixelation(liveRender.pixelationEnabled, liveRender.pixelationSize)
-        }
-    }
+    /** A tick that ran and whose reads then threw off the main thread: its changes are applied without them. */
+    private fun reportReads(failure: Exception) =
+        report(TrideKitDiagnosticKind.RUNTIME, "prepare", "the frame's reads failed off the main thread: ${failure.message ?: failure}")
 
     /** A step's signals into [inbox], behind those an attach's step held. */
     private fun takeStepSignals(raised: List<SceneSignal>) {
@@ -2416,18 +2143,26 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
 
     /**
      * Hand this frame's signals to the handlers, in the runtime's order — the core's new notices first taken and
-     * queued, after each tick and failed call, on the main thread, outside any runtime call.
+     * queued, after each tick and failed call, on the main thread, outside any runtime call. One loop
+     * tells them all: when a handler steps the scene, every handler hears the signal at hand and the rest of its step
+     * before the new step's; when it resets the scene, the signal at hand, then the new life. Each leaves [inbox]
+     * before it is told: what is behind a handler that throws (to the caller) waits for the next delivery.
      */
     private fun deliverSignals() {
         CoreNotices.pull()
         queueCoreNotices()
-        if (inbox.isEmpty()) return
-        val batch = ArrayList(inbox)
-        inbox.clear()
-        for (s in batch) when (s) {
-            is SceneSignal.Event -> for (h in eventHandlers.values.toList()) h(s.event)
-            is SceneSignal.State -> for (h in stateHandlers.values.toList()) h(s.change)
-            is SceneSignal.Problem -> for (h in diagnosticHandlers.values.toList()) h(s.diagnostic)
+        if (telling) return
+        telling = true
+        try {
+            while (true) {
+                when (val s = inbox.removeFirstOrNull() ?: return) {
+                    is SceneSignal.Event -> for (h in eventHandlers.values.toList()) h(s.event)
+                    is SceneSignal.State -> for (h in stateHandlers.values.toList()) h(s.change)
+                    is SceneSignal.Problem -> for (h in diagnosticHandlers.values.toList()) h(s.diagnostic)
+                }
+            }
+        } finally {
+            telling = false
         }
     }
 
@@ -2445,9 +2180,11 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         private set
 
     /** What the scene draws only in part: added to [partialDrawNotice] (each reason once per build) and said once to [onDiagnostic]. */
-    private fun notePartialDraw(notice: String) {
-        partialDrawNotice = partialDrawNotice?.let { "$it; $notice" } ?: notice
-        report(TrideKitDiagnosticKind.RUNTIME, "partialDraw", notice)
+    private fun notePartialDraw(notice: String, code: String? = null) {
+        val said = partialDrawNotice
+        // Another view of the scene hears the same reasons again.
+        if (said == null || notice !in said) partialDrawNotice = said?.let { "$it; $notice" } ?: notice
+        report(TrideKitDiagnosticKind.RUNTIME, "partialDraw", notice, code)
     }
 
     /** A problem of the showing view (a refused render rate): [onDiagnostic] hears it once, at once. */
@@ -2457,11 +2194,14 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
     /**
      * Logged (`WARNING`; an evaluation's under `tride.eval`) and queued for [onDiagnostic] once per (kind, subject,
      * message); delivered after the frame. The core's notices are in the log already ([CoreNotices.pull]):
-     * [logged] keeps them out of it.
+     * [logged] keeps them out of it. [again]: a problem whose own rule says when it is told ([FirstShowStall]).
      */
-    private fun report(kind: TrideKitDiagnosticKind, subject: String, message: String, code: String? = null, logged: Boolean = true) {
+    private fun report(
+        kind: TrideKitDiagnosticKind, subject: String, message: String, code: String? = null, logged: Boolean = true,
+        again: Boolean = false,
+    ) {
         val d = TrideKitDiagnostic(kind, subject, message, code)
-        if (!reported.add(d)) return
+        if (!reported.add(d) && !again) return
         if (logged) {
             if (kind == TrideKitDiagnosticKind.EVALUATION) TrideLog.warning(TrideLog.EVAL) { "$subject: $message" }
             else TrideLog.warning(TAG) { message }
@@ -2490,9 +2230,32 @@ internal class SceneImpl(trdBytes: ByteArray) : AutoCloseable {
         deliverSignals()
     }
 
-    /** Loading problems met by the bridge and the generators (at attach and on later uploads). */
+    /** Problems met while the scene is loaded into a view. */
     private fun reportLoad(subject: String, message: String, code: String? = null) =
         report(TrideKitDiagnosticKind.LOAD, subject, message, code)
 
-    private fun warnOnce(kind: TrideKitDiagnosticKind, subject: String, message: String) = report(kind, subject, message)
+}
+
+/**
+ * A build's resource portion against its first tick's packet: the executor holds one prepared packet,
+ * so a first tick prepared while the portion still waits for the main thread's `apply` leaves its packet in the core.
+ * Whichever comes second — the portion's apply ([applied], main thread) or that refused prepare ([left], build thread) —
+ * has the packet prepared on the build thread.
+ */
+internal class ResourcePortion {
+    private val state = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The packet left behind the portion is being prepared on the build thread. */
+    @Volatile var onTheWay = false
+
+    /** Main thread, the portion applied: `true` once, when the first tick's packet was left behind it. */
+    fun applied(): Boolean = state.getAndUpdate { it or APPLIED } == LEFT
+
+    /** Build thread, the first tick's prepare found the portion waiting: `true` when it was applied since. */
+    fun left(): Boolean = state.getAndUpdate { it or LEFT } == APPLIED
+
+    private companion object {
+        const val APPLIED = 1
+        const val LEFT = 2
+    }
 }

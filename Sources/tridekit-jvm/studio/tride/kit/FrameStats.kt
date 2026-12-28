@@ -12,8 +12,8 @@
  *   - The counters only grow: a host takes the difference of two reads over the window it wants, and a second
  *     reader steals nothing.
  *   - `vsyncsMissed` counts display periods by which a frame that was due came after the vsync the render rate
- *     (`FramePacer`) would have woken it on: a rate that does not divide the screen's (50 or 45 on 60 Hz) and a
- *     low rate (30 on 120 Hz) are on time by construction; a view with nothing to draw counts nothing.
+ *     (`FramePacer`) would have woken it on: 50 or 45 on 60 Hz and 30 on 120 Hz are on time by construction; a view
+ *     with nothing to draw counts nothing. Its period: `FramePeriod.lateNs` where the host measures frames.
  *   - `gpuMillis` is the GPU time of the last frame Filament timed at the clock the GPU ran at then: a phone's GPU
  *     clock follows the load, so the number can fall while the frame rate falls too. On the shared engine the
  *     view drawn second carries its neighbour's GPU work too: the views' numbers are not added. It is no measure
@@ -32,7 +32,9 @@ package studio.tride.kit
  * @property framesDroppedByGpu frames Filament skipped because the GPU had not finished the ones before
  *   (`Renderer.beginFrame` answered `false`); on the desktop also frames not drawn because both read-backs of the
  *   frames before were still out.
- * @property vsyncsMissed display periods by which frames that were due came late: the main thread was busy.
+ * @property vsyncsMissed display periods by which frames that were due came late: the main thread was busy. A period
+ *   is, on Android, the frame the display gives, measured as frames come (before 0.26 that of the rate it says); on
+ *   the desktop that of `displayRefreshRate`. Until the measure is there a steady delay may be counted short.
  * @property stepsLate wakes that found the scene's background tick unfinished (always 0 when the scene ticks on
  *   the main thread).
  * @property gpuMillis GPU time of the last frame Filament timed (the median of its recent frames), in ms, at the

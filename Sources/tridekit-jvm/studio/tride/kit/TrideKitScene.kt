@@ -32,7 +32,7 @@ public class TrideKitScene(trdBytes: ByteArray) : AutoCloseable {
     // ---- The calls both platforms share: the same text in tridekit and tridekit-jvm (TrideKitSceneFacadeTest). ----
 
     /** The scene's implementation, shared by both platforms; every call below goes to it. */
-    internal val impl: SceneImpl = SceneImpl(trdBytes)
+    internal val impl: SceneImpl = SceneImpl.load(trdBytes)
 
     public companion object {
         /** The input a scene hears when the app names none: its probes are `audio.music.<probe>`. */
@@ -69,8 +69,9 @@ public class TrideKitScene(trdBytes: ByteArray) : AutoCloseable {
         set(value) { impl.tickMode = value }
 
     /**
-     * Why the scene is drawn only in part — a `requires` Android does not draw yet, a material without values the
-     * record does not carry yet, the reasons joined by `; `; `null` = drawn whole. Set when a view builds the scene. The same text went to [onDiagnostic] (`partialDraw`).
+     * Why the scene is drawn only in part — a kind of content or a material this TrideKit does not draw, a damaged map —
+     * the reasons joined by `; `; `null` = nothing said so far. What the renderer could not draw is known after the first
+     * frame, later than the view's `scene` setter returns: the same text goes to [onDiagnostic] (`partialDraw`) then.
      */
     public val partialDrawNotice: String? get() = impl.partialDrawNotice
 
@@ -334,17 +335,16 @@ public class TrideKitScene(trdBytes: ByteArray) : AutoCloseable {
     public fun nodeWorlds(): Map<String, FloatArray> = impl.nodeWorlds()
 
     /**
-     * The palette check (the parity gate): every palette the core handed last against the one gltfio's
-     * `updateBoneMatrices` makes of the worlds the attached view's TransformManager composed ([BonePaletteCheck]);
-     * `null` without a view.
+     * The executor's counters: a line of totals, then `kind applied refused skipped muted live` per kind of the
+     * frame table; empty without a view. For checks.
      */
     @TrideKitChecks
-    public fun bonePaletteCheck(): BonePaletteCheck.Result? = impl.bonePaletteCheck()
+    public fun frameExecutorCounts(): String = impl.frameExecutorCounts()
 
     /**
      * The background tick's counters since load: frames of the view, frames applied, frames that found the tick
-     * unfinished, runtime reads the frames missed, and ms the preparation thread ticked and read, the main thread
-     * applied and waited. For hosts measuring the scene.
+     * unfinished, and ms the preparation thread ticked and took the packet, the main thread applied and waited; and ms: the longest main-thread call that applied the scene's build or its frame executor,
+     * the most such calls of one display frame took together, the share a frame has. For hosts measuring the scene.
      */
     @TrideKitChecks
     public fun preparationReport(): Map<String, Double> = impl.preparationReport()

@@ -1,4 +1,4 @@
-# TrideKit for Android — Tride 0.25.1
+# TrideKit for Android — Tride 0.26.0
 
 Plays Tride scenes (`.trd`) in an Android app: the Tride runtime, Filament rendering (Vulkan on a phone,
 OpenGL ES on the emulator) and a Compose view over them. A scene is built in Tride Editor ([tride-editor](https://github.com/trideapp/tride-editor)) and exported
@@ -14,7 +14,7 @@ what is new — `CHANGELOG.md`.
 
 | | |
 |---|---|
-| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.25.1 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
+| Maven Central | `ws.tride:tride-core`, `tridekit`, `tridekit-compose`, `tridekit-multiplatform` 0.26.0 and the Filament they are built on, `ws.tride.filament:filament-android`, `gltfio-android`, `filament-utils-android` — `mavenCentral()`, no account or token |
 | `maven/` | the same packages as a Maven repository in a folder, to build offline |
 | GitHub Packages | the same packages as this repository's Maven packages — Gradle fetches them with a GitHub token |
 | Releases | `TridePlayer.apk` — the example player, ready to install |
@@ -80,7 +80,7 @@ dependencyResolutionManagement {
 
 ```kotlin
 android { defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "x86_64") } } }   // required, see the requirements
-dependencies { implementation("ws.tride:tridekit-compose:0.25.1") }
+dependencies { implementation("ws.tride:tridekit-compose:0.26.0") }
 ```
 
 3. Put a `.trd` exported from Tride Editor into `src/main/assets/` and show it:
@@ -114,7 +114,7 @@ fun SceneView() {
 
 Then `scene.setBinding("<name>", TrideValue.Number(value))` for the scene's inputs, `scene.trigger("<name>")`
 for its triggers, `scene.onEvent { … }` for the scene's events and `scene.onDiagnostic { … }` for problems it
-meets. Subscribe and write the first values before `play()`: the first step takes them and brings the
+meets (their codes: "Problem codes" in [Docs/API.md](Docs/API.md)). Subscribe and write the first values before `play()`: the first step takes them and brings the
 initial events (see "Order of calls and the first frame" in [Docs/API.md](Docs/API.md)). The whole API is in [Docs/API.md](Docs/API.md). Which Tride the app carries —
 `TrideKitScene.buildInfo` (release, commit, `.trd` format); attach it to bug reports.
 
@@ -140,7 +140,7 @@ if (mainBehind > 3) { /* your own work on the main thread is too long */ }
 |---|---|
 | `framesDrawn` | Frames handed to Filament |
 | `framesDroppedByGpu` | Frames Filament skipped because the GPU had not finished the ones before: **the GPU is behind**. On the desktop (`TrideKitOffscreen`) also frames not drawn while both read-backs of the frames before were out |
-| `vsyncsMissed` | Display periods by which frames that were due came late: **the main thread is behind**. A render rate that does not divide the screen's (50 or 45 on 60 Hz) or a low one (30 on 120 Hz) is on time; an on-demand view with nothing to draw counts nothing. Periods of the display's current rate: a screen that changes its rate (120 to 60 Hz) is followed |
+| `vsyncsMissed` | Display periods by which frames that were due came late: **the main thread is behind**. A render rate that does not divide the screen's (50 or 45 on 60 Hz) or a low one (30 on 120 Hz) is on time; an on-demand view with nothing to draw counts nothing. On Android, from 0.26, a period is the frame the screen gives, measured as frames come, not the rate it says: a Galaxy S21 says 120 Hz and often shows 60, so the same delay is about half the number 0.25 counted there (check a threshold of your own). Until the main thread has been free early in four frames, and again after the screen changes its rate, a frame in time is never counted and a steady delay may be counted short. On the desktop a period is that of `displayRefreshRate` |
 | `stepsLate` | Wakes that found the scene's background step unfinished (its own thread is behind) |
 | `gpuMillis` | GPU time of the last frame Filament timed (median of its recent ones), ms; `null` before three frames were timed or where the backend times none (OpenGL ES without timer queries measures until the GPU is done) |
 | `gpuFramesTimed`, `gpuMillisTotal` | Frames Filament timed on the GPU, each once, and their GPU time added up, ms (`null` until one was timed, always where the backend times none). A window's mean GPU time of a frame: the difference of `gpuMillisTotal` over that of `gpuFramesTimed` |
@@ -298,7 +298,7 @@ dependency in `commonMain`, the targets `android` and `jvm` (desktop).
 // shared/build.gradle.kts
 kotlin {
     sourceSets {
-        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.25.1") }
+        commonMain.dependencies { implementation("ws.tride:tridekit-multiplatform:0.26.0") }
     }
 }
 ```
@@ -325,7 +325,7 @@ comes in a runtime jar per platform, which the desktop app adds itself:
 ```kotlin
 // desktopApp/build.gradle.kts
 dependencies {
-    implementation("ws.tride:tridekit-jvm-runtime-macos-arm64:0.25.1")   // or tridekit-jvm-runtime-windows-x64
+    implementation("ws.tride:tridekit-jvm-runtime-macos-arm64:0.26.0")   // or tridekit-jvm-runtime-windows-x64
 }
 ```
 
@@ -366,3 +366,6 @@ A scene opens in the TrideKit of the same release and newer. In an older TrideKi
 editor that uses something TrideKit does not know does not open ("newer format": update Tride); any other
 scene from a newer editor opens with a warning that part of it may not show. Take the editor from the
 release with the same number in `tride-editor`.
+
+From 0.26 a picture in a scene file larger than 4096 px on a side is not drawn (`setImage` scales its own). The
+editor of 0.26 makes such a picture smaller when the scene is opened: open it there and export it again.

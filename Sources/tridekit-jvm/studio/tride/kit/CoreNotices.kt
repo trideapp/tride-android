@@ -7,7 +7,7 @@
  *     and write each to the log (`WARNING`, category `core`, Logcat tag `tride`); any thread.
  *   - `CoreNotices.since(cursor)` — the process list from a scene's cursor on, and the cursor after it.
  *   - `CoreNotices.diagnostic(message)` — a notice as a scene diagnostic (`RUNTIME`, code `core.notice`).
- *   - `CoreNotices.open(scene)` — a scene alive now (held weakly): new notices reach it on the main thread.
+ *   - `CoreNotices.open(scene)` — a whole scene, alive now (held weakly): new notices reach it on the main thread.
  *
  * Non-obvious constraints:
  *   - Pull, never push: the runtime queues notices (it may raise one under a scene's lock) and the bridge takes
@@ -55,7 +55,7 @@ internal object CoreNotices {
     fun diagnostic(message: String): TrideKitDiagnostic =
         TrideKitDiagnostic(TrideKitDiagnosticKind.RUNTIME, "core", message, CODE)
 
-    /** [scene] is open: it gets the notices pulled from now on (and the list so far, by its cursor). */
+    /** [scene], its constructor over, is open: it gets the notices pulled from now on (and the list so far, by its cursor). */
     fun open(scene: SceneImpl) = synchronized(lock) {
         scenes.removeAll { it.get() == null }
         scenes += WeakReference(scene)

@@ -4,7 +4,7 @@
  * java.util.logging,
  * the jar's own resources.
  *
- * Public API (internal): `mainQueue`, `isMainThread()`, `preparationQueue(name)`, `buildQueue(name)`, `hostLogLine`,
+ * Public API (internal): `mainQueue`, `isMainThread()`, `preparationQueue(name)`, `buildQueue(name)`, `answersThread(name, job)`, `hostLogLine`,
  * `hostDebugPinned`, `runtimeUnavailable`, `isEmulator()`, `loadHostNatives`, `fallbackBackend`, `hostEngineOptions`,
  * `hostKeepsPipelines`, `hostPipelinesUnsaved`, `hostDestroySwapChain`, `hostReleaseWindow`, `desktopBackend`, `filamentVersion`, `ResourceKitAssets`.
  *
@@ -62,6 +62,10 @@ internal fun preparationQueue(name: String): HostQueue = daemonQueue(name, Threa
 
 /** A single daemon thread [name] at normal priority (below the preparation thread's), and its queue. */
 internal fun buildQueue(name: String): HostQueue = daemonQueue(name, Thread.NORM_PRIORITY)
+
+/** A new daemon thread [name] for [job], below the build thread's priority. */
+internal fun answersThread(name: String, job: Runnable): Thread =
+    Thread(job, name).apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 }
 
 private fun daemonQueue(name: String, threadPriority: Int): HostQueue {
     val executor = Executors.newSingleThreadScheduledExecutor { r ->

@@ -84,7 +84,9 @@ public data class TrideKitDynamicResolution(
  * @property framesDroppedByGpu frames Filament skipped because the GPU had not finished the ones before (on the
  *   desktop also frames not drawn while both read-backs of the frames before were out): lower quality when this
  *   grows.
- * @property vsyncsMissed display periods by which frames that were due came late because the main thread was busy.
+ * @property vsyncsMissed display periods by which frames that were due came late because the main thread was busy. A
+ *   period is, on Android, the frame the display gives, measured as frames come (before 0.26 that of the rate it says);
+ *   on the desktop that of the view's refresh rate. Until the measure is there a steady delay may be counted short.
  * @property stepsLate wakes that found the scene's background tick unfinished.
  * @property gpuMillis GPU time of the last frame Filament timed, in ms, at the clock the GPU ran at; `null` before
  *   three frames were timed or where the backend times none. Not spare capacity: a phone's GPU clock follows the

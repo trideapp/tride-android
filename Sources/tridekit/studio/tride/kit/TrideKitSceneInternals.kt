@@ -7,8 +7,9 @@
  * `prepareStartedForChecks` /
  * `buildReport` / `detach` / `attachedBridge`, `onFrame` / `loopResumed` / `wakeOnce`,
  * `hasFrameInFlight` / `awaitFrameInFlight`, `isClosed`, `drawsTransparent`, `checkOpenOnMain`, `audio` /
- * `audioHeard`, `loadImage` / `keptPictures`, `viewportSize`, `frameTrace`, `tickCount`, `reportFromView`,
- * `deliverCoreNotices`.
+ * `audioHeard`, `loadImage` / `keptPictures`, `viewportSize`, `tickCount`, `reportFromView`,
+ * `deliverCoreNotices`, `drawnEntities` / `drawnCamera` (the checks' way to a drawn object),
+ * `frameExecutorApplies` (the executor's `apply` calls).
  */
 package studio.tride.kit
 
@@ -16,16 +17,14 @@ internal val TrideKitScene.attachedBridge: FilamentSceneBridge? get() = impl.att
 internal val TrideKitScene.audio: SceneAudioInputs get() = impl.audio
 internal val TrideKitScene.isClosed: Boolean get() = impl.isClosed
 internal val TrideKitScene.viewportSize: Pair<Float, Float> get() = impl.viewportSize
-internal var TrideKitScene.frameTrace: ((String) -> Unit)?
-    get() = impl.frameTrace
-    set(value) { impl.frameTrace = value }
 internal val TrideKitScene.hasFrameInFlight: Boolean get() = impl.hasFrameInFlight
 internal val TrideKitScene.tickCount: Long get() = impl.tickCount
 
 internal fun TrideKitScene.checkOpenOnMain() = impl.checkOpenOnMain()
-internal fun TrideKitScene.attach(bridge: FilamentSceneBridge, assets: KitAssets?) = impl.attach(bridge, assets)
+internal fun TrideKitScene.attach(bridge: FilamentSceneBridge, assets: KitAssets?, listener: SceneBuildListener? = null) = impl.attach(bridge, assets, listener)
 internal fun TrideKitScene.build(bridge: FilamentSceneBridge, assets: KitAssets?, listener: SceneBuildListener) = impl.build(bridge, assets, listener)
-internal fun TrideKitScene.stepBuild(bridge: FilamentSceneBridge, budgetNs: Long): Boolean = impl.stepBuild(bridge, budgetNs)
+internal fun TrideKitScene.stepBuild(bridge: FilamentSceneBridge, oneStep: Boolean = false): Boolean = impl.stepBuild(bridge, oneStep)
+internal fun TrideKitScene.displayFrame(frameTimeNanos: Long, periodNs: Long) = impl.displayFrame(frameTimeNanos, periodNs)
 internal fun TrideKitScene.isBuildingInto(bridge: FilamentSceneBridge): Boolean = impl.isBuildingInto(bridge)
 internal fun TrideKitScene.awaitBuildPrepared() = impl.awaitBuildPrepared()
 internal val TrideKitScene.nextBuildStep: String? get() = impl.nextBuildStep
@@ -47,3 +46,6 @@ internal fun TrideKitScene.keptPictures(name: String): Set<Long> = impl.keptPict
 internal suspend fun TrideKitScene.loadImage(name: String, decode: () -> HostPixels): TrideImageResult = impl.loadImage(name, decode)
 internal fun TrideKitScene.reportFromView(subject: String, message: String) = impl.reportFromView(subject, message)
 internal fun TrideKitScene.deliverCoreNotices() = impl.deliverCoreNotices()
+internal fun TrideKitScene.drawnEntities(): Map<String, Int> = impl.drawnEntities()
+internal fun TrideKitScene.drawnCamera(): String? = impl.drawnCamera()
+internal val TrideKitScene.frameExecutorApplies: Long get() = impl.executorApplies

@@ -1,60 +1,22 @@
 /**
- * `SharedEngine` — the one Filament engine of the process per backend, and what its views share:
- * gltfio's ubershader provider, the kit's built-in material packages, the scenes' node material packages and
- * the lighting maps' cube with its spherical harmonics.
+ * `SharedEngine` — the one Filament engine of the process per backend, and what its views share: gltfio's ubershader
+ * provider, what the scenes' frame executors hold in common (`frameExecutors`) and the Renderers.
  *
- * Public API (internal):
- *   - `SharedEngine.acquire(backend)` — the engine of that backend (`AUTO` resolved by the caller), made on
- *     first use; a backend whose builder throws falls back to OpenGL once and for good. `release()` — the view
- *     let go; `views` counts them.
- *   - `builtIn(name, bytes)` — a kit package by name, built once and kept while the engine lives.
- *   - `acquirePackage(package)` / `releasePackage(material)` — a scene's package by the SHA-256 of its bytes (taken
- *     off the main thread with them, `KeyedBytes`), destroyed when its last user lets go (its instances are gone by
- *     then: Filament refuses otherwise).
- *   - `acquireIblMap(ktx)` / `releaseIblMap(map)` — a lighting map's cube and SH, the same way. Each view builds
- *     its own `IndirectLight` over them: its intensity and rotation are the view's.
- *   - `watch(queue)` / `unwatch(queue)` — a view's "own frame queued" probe; `takeRenderer(preferred)` — a Renderer
- *     for a view: a retired one ([preferred] first), else a new one; `retire(renderer)` — a Renderer let go of, kept
- *     for the next view or destroyed later (below); `afterQueue(action)` — [action] on the main thread once what is
- *     queued now has executed (a TextureView's SurfaceTexture released behind its swap chain);
- *     `releaseWindow(window, behindQueue)` — the window reference a destroyed swap chain handed over
- *     (`hostDestroySwapChain`), given back behind the queue or at once (the caller waited for the queue).
- *   - `SharedEngine.destroyUnused()` — every engine without views destroyed (a background memory trim, `MemoryTrim`);
- *     the next view makes a new one.
- *   - `drewFrame()` — a view drew a frame (the pipeline cache's janitor, below).
- *   - Checks: `retiredRenderers`, `renderers` (made and not destroyed, retired ones included), `swapChains`,
- *     `windowsReleased` / `windowsPending` (window references given back, and handed over but not yet),
- *     `janitorRuns` / `idleTicks` (the janitor's main-thread runs, the frames it skipped), `isDestroyed`, `builder`
- *     (how an engine is built).
+ * Public API (internal): `acquire(backend)` / `release()`; `takeRenderer(preferred)` / `retire(renderer)`; `watch` /
+ * `unwatch` (a view's "own frame queued" probe); `afterQueue(action)`; `releaseWindow(window, behindQueue)`;
+ * `destroyUnused()` (engines without views, on a background memory trim); `drewFrame()`; counters for checks.
  *
  * Non-obvious constraints:
- *   - The engine lives on the thread that made it (Filament: `FEngine::shutdown` asserts it; the engine is not
- *     thread safe) — the main thread, where every Filament call of the kit runs; another thread is refused, at
- *     `acquire` too, before an engine is made. The fallback of a backend holds after a memory trim.
- *   - With no views the engine stays, with its provider and built-ins, until a background memory trim; scene
- *     packages and maps do not pile up — each goes with its last user.
- *   - Destroying it: the queue is waited for (the app is in the background), what waited behind it runs, then
- *     the retired Renderers, the built-ins and the provider go before the engine.
- *   - Filament's `destroyRenderer` waits for the engine's whole queue (`FRenderer::terminate`), a neighbour's
- *     compile included: 8–99 ms of the main thread on a phone while a scene plays. A retired Renderer is destroyed
- *     on the main thread once a fence put behind the queue has signalled and no watched view has a frame queued:
- *     what is left to wait for then is no frame. A view drawing every vsync always has one queued (the driver runs
- *     a frame behind, waiting for the display), so while a scene plays the retired ones wait, and the next view
- *     that needs a Renderer takes one of them: a view far from the screen and back gets its own again, and the
- *     Renderers alive are as many as views held one at once (and the idle one, below). With Vulkan, Filament
- *     1.77.1 gives each Renderer 4 of its 32 timer queries and crashes making a ninth (1.81 binds timers per
- *     frame, without a limit).
- *   - Vulkan frees what was destroyed only when the driver ticks: after a swap chain or Renderer goes, an idle
- *     Renderer of the engine skips a few frames so that nothing given back waits for the next drawn frame.
- *   - A Vulkan engine on Android keeps its pipeline cache in a file (`hostEngineOptions`); Filament writes
- *     it after 120 driver collections without a new pipeline and says whether pipelines wait for that write
- *     (`hostPipelinesUnsaved`). A view that stops drawing (`ON_DEMAND`, paused, a clock at 1 fps) gives too few
- *     collections, so once no view draws and their frames have executed, the idle Renderer skips frames while
- *     pipelines wait (about 6 s after new ones) and stops when the file holds them; while views draw, their frames
- *     collect and the janitor sleeps.
- *   - A window reference goes back only once the driver is past the swap chain's destroy (queued commands may still
- *     use the window), and nothing waits for it: behind a fence of the queue, or with the engine gone (its queue
- *     waited for). Each reference is given back once.
+ *   - The engine lives on the thread that made it, the main one (`FEngine::shutdown` asserts it); another is refused.
+ *     A backend whose builder throws falls back to OpenGL for good, a memory trim included.
+ *   - `destroyRenderer` waits for the engine's whole queue (8–99 ms on a phone while a scene plays), so a Renderer let
+ *     go of is kept for the next view and destroyed only once a fence behind the queue signalled and no watched view
+ *     has a frame queued. With Vulkan, Filament 1.77.1 crashes making a ninth Renderer (4 of 32 timer queries each).
+ *   - Vulkan frees what was destroyed only when the driver ticks: an idle Renderer skips a few frames after a swap
+ *     chain or Renderer goes.
+ *   - The pipeline cache's file (`hostEngineOptions`) is written after 120 driver collections without a new pipeline:
+ *     while no view draws and pipelines wait (`hostPipelinesUnsaved`), the idle Renderer skips frames (the janitor).
+ *   - A window reference goes back once, when the driver is past the swap chain's destroy.
  *   - A lost GPU context is not seen: Filament 1.77.1 on Android gives no signal.
  */
 package studio.tride.kit
@@ -62,27 +24,16 @@ package studio.tride.kit
 import com.google.android.filament.Engine
 import com.google.android.filament.Fence
 import com.google.android.filament.Filament
-import com.google.android.filament.Material
 import com.google.android.filament.Renderer
-import com.google.android.filament.Texture
 import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.gltfio.UbershaderProvider
-import com.google.android.filament.utils.KTX1Loader
 import com.google.android.filament.utils.Utils
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.IdentityHashMap
 
 private const val TAG = TrideLog.BRIDGE
 /** Filament's 1D colour grading LUT — Standard comes out byte for byte (the 3D LUT loses the top). */
 private const val ONE_DIMENSIONAL_LUT = "engine.color_grading.use_1d_lut"
 
 internal class SharedEngine private constructor(val engine: Engine, val backend: Engine.Backend) {
-    /** A lighting map's prefiltered cube and its 9 × 3 spherical harmonics. */
-    class IblMap(val cube: Texture, val sh: FloatArray)
-
-    private class Counted<T>(val key: String, val value: T, var users: Int)
-
     private val owner: Thread = Thread.currentThread()
 
     /** The engine keeps its pipelines in a file across runs: idle collections while they wait for their write. */
@@ -99,22 +50,27 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
      */
     val emulatorGl: Boolean = backend == Engine.Backend.OPENGL && isEmulator()
 
-    /** gltfio's ubershader provider: the record's standard-form instances are made through it. */
+    /** gltfio's ubershader provider: the executors make the scenes' standard-form instances through it. */
     val ubershaders: UbershaderProvider = UbershaderProvider(engine)
 
     /** The views on this engine now. */
     var views = 0
         private set
 
-    private val builtIns = HashMap<String, Material>()
-    private val packages = HashMap<String, Counted<Material>>()
-    private val packageOf = IdentityHashMap<Material, Counted<Material>>()
-    private val maps = HashMap<String, Counted<IblMap>>()
+    /** What the engine's frame executors share, made on the first ask; 0 where there is no executor. */
+    val frameExecutors: Long
+        get() {
+            onOwner()
+            if (frameShare == 0L && !isDestroyed) frameShare = FrameExecutor.engineShare(engine, ubershaders, noShadows = emulatorGl)
+            return frameShare
+        }
+    private var frameShare = 0L
 
-    /** Scene packages and lighting maps held now (checks: a build let go leaves none of its own). */
-    internal val packagesHeld: Int get() = packages.size
-    internal val iblMapsHeld: Int get() = maps.size
-    private val mapOf = IdentityHashMap<IblMap, Counted<IblMap>>()
+    /** Memory is short: what the frame executors keep for a later look and no view shows goes; the views stay. */
+    private fun trimFrameExecutors() {
+        onOwner()
+        FrameExecutor.trimEngineShare(frameShare)
+    }
 
     /** Renderers made and not destroyed yet (retired ones included), swap chains alive (checks). */
     var renderers = 0
@@ -130,64 +86,6 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
         onOwner()
         check(views > 0) { "SharedEngine released more often than acquired" }
         views--
-    }
-
-    /**
-     * Kit package [name] (`tride/materials/<name>.filamat` of the library, one per process), built on first ask;
-     * `null` when [bytes] has none. A package Filament refuses throws, and is asked again next time.
-     */
-    fun builtIn(name: String, bytes: () -> ByteArray?): Material? {
-        onOwner()
-        builtIns[name]?.let { return it }
-        val payload = bytes()?.takeIf { it.isNotEmpty() } ?: return null
-        return Material.Builder().payload(direct(payload), payload.size).build(engine).also { builtIns[name] = it }
-    }
-
-    /** A scene's package, shared by its bytes; throws when Filament refuses it. Each call is one user. */
-    fun acquirePackage(pkg: KeyedBytes): Material {
-        onOwner()
-        val key = pkg.key
-        packages[key]?.let { it.users++; return it.value }
-        val bytes = pkg.bytes
-        val material = Material.Builder().payload(direct(bytes), bytes.size).build(engine)
-        val entry = Counted(key, material, 1)
-        packages[key] = entry
-        packageOf[material] = entry
-        return material
-    }
-
-    /** One user of [material] let go — its instances destroyed already; the last one destroys it. */
-    fun releasePackage(material: Material) {
-        onOwner()
-        val entry = packageOf[material] ?: return
-        if (--entry.users > 0) return
-        packages.remove(entry.key)
-        packageOf.remove(material)
-        engine.destroyMaterial(material)
-    }
-
-    /** A lighting map's cube and SH, shared by its KTX bytes; `null` when the KTX carries no SH. Each call is one user. */
-    fun acquireIblMap(keyed: KeyedBytes): IblMap? {
-        onOwner()
-        val key = keyed.key
-        maps[key]?.let { it.users++; return it.value }
-        val ktx = keyed.bytes
-        val sh = KTX1Loader.getSphericalHarmonics(direct(ktx)) ?: return null
-        val map = IblMap(KTX1Loader.createTexture(engine, direct(ktx)), sh)
-        val entry = Counted(key, map, 1)
-        maps[key] = entry
-        mapOf[map] = entry
-        return map
-    }
-
-    /** One user of [map] let go — its `IndirectLight` destroyed already; the last one destroys the cube. */
-    fun releaseIblMap(map: IblMap) {
-        onOwner()
-        val entry = mapOf[map] ?: return
-        if (--entry.users > 0) return
-        maps.remove(entry.key)
-        mapOf.remove(map)
-        engine.destroyTexture(map.cube)
     }
 
     /** A view's probe: its own newest frame may not be executed yet. */
@@ -389,12 +287,11 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
         ticking = false
         janitor?.let { engine.destroyRenderer(it) }
         janitor = null
-        for (m in builtIns.values) engine.destroyMaterial(m)
-        builtIns.clear()
-        // No view: no scene package or map is held (each goes with its last user).
-        for (p in packages.values) engine.destroyMaterial(p.value)
-        for (m in maps.values) engine.destroyTexture(m.value.cube)
-        packages.clear(); packageOf.clear(); maps.clear(); mapOf.clear()
+        // The executors' share (every executor closed with its view) before the provider it borrows.
+        if (FrameExecutor.releaseEngineShare(frameShare) != FrameExecutor.OK) {
+            TrideLog.error(TAG) { "frame executors still open as the engine goes" }
+        }
+        frameShare = 0L
         ubershaders.destroyMaterials()
         ubershaders.destroy()
         engine.destroy()
@@ -402,9 +299,6 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
         TrideLog.info(TAG) { "Filament engine on $backend destroyed, no view on it (%.1f ms)".format((System.nanoTime() - t0) / 1e6) }
         return true
     }
-
-    /** Scene packages and maps held now (checks: they go with their last user). */
-    internal val sceneResourceCount: Int get() = packages.size + maps.size
 
     private fun onOwner() =
         check(Thread.currentThread() === owner) { "the Filament engine is used off the thread that made it (${owner.name})" }
@@ -461,6 +355,10 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
             return gone.size
         }
 
+        /** What the engines' frame executors keep and no view shows goes (a memory trim, the views stay). */
+        @Synchronized
+        fun trimFrameExecutors() { for (e in engines.values) e.trimFrameExecutors() }
+
         /** How an engine is built (checks replace it to make a backend fail). */
         internal var builder: (Engine.Backend) -> Engine = ::build
 
@@ -492,8 +390,5 @@ internal class SharedEngine private constructor(val engine: Engine, val backend:
             TrideLog.info(TAG) { "Filament $filamentVersion engine on ${engine.backend}, shared by the process's views" }
             return SharedEngine(engine, used)
         }
-
-        private fun direct(bytes: ByteArray): ByteBuffer =
-            ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder()).put(bytes).also { it.flip() }
     }
 }

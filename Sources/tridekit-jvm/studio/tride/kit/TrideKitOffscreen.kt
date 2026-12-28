@@ -1,30 +1,23 @@
 /**
- * `TrideKitOffscreen` — a scene drawn without a window on the desktop JVM (step 1: a copy of each frame): Filament draws
- * into a headless swap chain, each frame is read back (`readPixels`) and handed to the app, which shows it in its
- * own UI (Compose Desktop: a Skia image in a `DrawScope`). The desktop's counterpart of Android's
- * `FilamentSurfaceView`: the same bridge, the same frame rule, no window of its own.
+ * `TrideKitOffscreen` — a scene drawn without a window on the desktop JVM: Filament draws into a headless swap chain,
+ * each frame is read back (`readPixels`) and handed to the app, which shows it in its own UI (Compose Desktop: a Skia
+ * image). The desktop's counterpart of Android's `FilamentSurfaceView`: the same bridge, the same frame rule.
  *
  * Public API: `TrideKitOffscreen(scene)`, `resize(widthPx, heightPx, pixelsPerDp)`, `frame(frameTimeNanos)` (any
- * monotonic clock: only its differences step the scene) →
- * whether a frame was drawn, `preferredFps` (frames drawn a second, Android's rule), `displayRefreshRate` (the
- * screen the frames go to, for Filament's pace), `filamentRefreshRate` / `filamentInterval` (checks), `onFrame` (the read-back pixels, `TrideKitFrame`), `wantsFrames` / `onWake` (a frame
- * loop may stand while the scene is still), `close()`; `TrideKitFrame`
- * (`width`, `height`, `rgba` — premultiplied RGBA8, sRGB, rows from the TOP).
+ * monotonic clock) → whether a frame was drawn, `preferredFps`, `displayRefreshRate`, `onFrame` (`TrideKitFrame`:
+ * premultiplied RGBA8, sRGB, rows from the top), `wantsFrames` / `onWake`, `close()`.
  *
  * Non-obvious constraints:
- *   - Main thread only (Compose Desktop's: the AWT event thread), as the scene requires.
- *   - Up to two frames are being read back at once; a frame due while both are out is drawn again later (the
- *     scene still ticks). `onFrame` runs on the main thread; its frame's buffer is reused once it returns.
- *   - The frame rule is Android's: a playing scene (or TAA's jitter) draws every frame, a still one only when
- *     something changed (`needsRender`). While `wantsFrames` is `false` the app need not call `frame` at all;
- *     `onWake` says when to start again (a change to draw, `play()`, a new size — the first one too).
- *   - Rows come top first: Metal and Vulkan read back the top row first (Filament's `readPixels` counts only its
- *     offsets from the bottom left; OpenGL alone would give the bottom row first, and the desktop does not use it).
+ *   - Main thread only (the AWT event thread), as the scene requires.
+ *   - Up to two frames are read back at once; one due while both are out is drawn later (the scene still ticks) and
+ *     counts in `framesDroppedByGpu`. A frame's buffer is reused once `onFrame` returns.
+ *   - A playing scene draws every frame, a still one when something changed and while its picture settles. While
+ *     `wantsFrames` is `false` the app need not call `frame`; `onWake` says when to start again.
+ *   - Metal and Vulkan read back the top row first (OpenGL would not; the desktop does not use it).
+ *   - The constructor builds the scene and does not wait long for a part of its first frame that does not come
+ *     (`SyncWait`): the next `frame` calls finish it, none is drawn before it is whole.
  *   - The scene is the caller's: `close()` lets go of the view, never of the scene.
- *   - The scene's frame statistics count here as on Android, in periods of `displayRefreshRate` (60 unless the app
- *     says its screen's): a due frame's late wake, and a gap in the app's frame calls while it wanted frames (its
- *     main thread was busy; a loop that stood because nothing was wanted counts nothing). A due frame not drawn
- *     because both read-backs are still out counts in `framesDroppedByGpu`, as a frame Filament skips.
+ *   - `vsyncsMissed` counts in periods of `displayRefreshRate`; a loop that stood with nothing wanted counts nothing.
  */
 package studio.tride.kit
 
@@ -69,12 +62,15 @@ public class TrideKitOffscreen(private val scene: TrideKitScene) : AutoCloseable
     public var onFrame: ((TrideKitFrame) -> Unit)? = null
 
     /**
-     * The next `frame` may draw or step the scene: it plays, something changed, TAA's jitter, or a read-back is still
-     * out. `false` = the app's frame loop may stand until [onWake].
+     * The next `frame` may draw or step the scene: it plays, something changed, its picture still settles, or a
+     * read-back is still out. `false` = the app's frame loop may stand until [onWake].
      */
     public val wantsFrames: Boolean
-        get() = !closed && !scene.isClosed && width > 0 &&
-            (scene.isPlaying || bridge.needsRender || bridge.temporalAntiAliasing || busy.any { it })
+        get() = !closed && !scene.isClosed && width > 0 && (scene.isBuildingInto(bridge) || busy.any { it } ||
+            shows && (scene.isPlaying || bridge.needsRender))
+
+    /** The scene is built in this view: not one whose first frame failed after the constructor returned, or that moved on. */
+    private val shows: Boolean get() = scene.attachedBridge === bridge
 
     /** On the main thread when [wantsFrames] may have turned `true`: a change to draw, `play()` or a new size. */
     public var onWake: (() -> Unit)?
@@ -209,6 +205,16 @@ public class TrideKitOffscreen(private val scene: TrideKitScene) : AutoCloseable
     /** One display frame at [frameTimeNanos]: the scene steps, and draws when due; `true` = a frame was drawn. */
     public fun frame(frameTimeNanos: Long): Boolean {
         if (closed || scene.isClosed || width == 0) return false
+        // The scene's share of this display frame (half of it, as on Android): the frame begins now, on the share's
+        // clock (`System.nanoTime`); the app's frame clock may count from another origin.
+        scene.displayFrame(System.nanoTime(), FramePeriod.said(displayRefreshRate))
+        // The scene's first frame still waits for its rest: a share of its build, nothing ticked or drawn until it is whole.
+        if (scene.isBuildingInto(bridge) && scene.stepBuild(bridge)) {
+            lastFrameTimeNanos = 0L
+            wantedFrames = false
+            return false
+        }
+        if (!shows) return false
         // The loop stood (a still scene wants no frames): the pace starts again, as Android's view does on its loop.
         // A gap while frames were wanted is the app's main thread late: its periods beyond one wake are missed.
         val stoodNanos = 2 * maxOf(1_000_000_000L / (pacer.fps ?: 60), 16_666_667L)
@@ -221,7 +227,7 @@ public class TrideKitOffscreen(private val scene: TrideKitScene) : AutoCloseable
         lastFrameTimeNanos = frameTimeNanos
         if (!pacer.admit(frameTimeNanos)) { wantedFrames = wantsFrames; return false }
         scene.onFrame(frameTimeNanos, pacer.maxStepMs)
-        val due = bridge.needsRender || scene.isPlaying || bridge.temporalAntiAliasing
+        val due = bridge.needsRender || scene.isPlaying
         if (due) bridge.frameCounters.frameDue(pacer.lateVsyncs + stallLate)
         wantedFrames = wantsFrames
         if (!due) return false
